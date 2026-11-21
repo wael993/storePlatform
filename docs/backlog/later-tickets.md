@@ -26,6 +26,11 @@ Shipped / do not re-open:
 **Labels:** frontend, input, number-format, selling-invoice, daily-action  
 **Implement:** later (hotfix already shipped on Quick Entry)
 
+**Checked 2026-11-21:** typing `40000` with no comma stores `40000` (owner).
+That path has no separator, so the parser leaves it alone. A grouped value is
+still wrong: the last comma is the decimal, so `40,000` becomes `40.00` and
+`4,000` becomes `4.00`. Ticket stays for paste / grouped input.
+
 ### Summary
 
 Live amount fields that display `mapFee` / `formatNumber` (en-US commas) and
@@ -116,7 +121,7 @@ or after this component, without changing stored amounts.
 ## FE-OFF-1 — Review pending offline changes (not just a count)
 
 **Type:** Feature  
-**Priority:** Medium  
+**Priority:** High (important)  
 **Labels:** frontend, offline, outbox, ux  
 
 ### Summary
@@ -138,38 +143,3 @@ from both banners.
 - [ ] Rows: entity, operation, title, time, status (+ `lastError` if failed).
 - [ ] Count matches `pending` + `failed` only.
 - [ ] No new Dexie table; no discard / per-row retry in this ticket.
-
----
-
-## INV-SET-1 — Store invoice logo/QR via object storage (not Base64)
-
-**Type:** Tech debt / architecture  
-**Priority:** Low  
-
-### Goal
-
-Upload logo/QR to object storage; API/DB store URLs only. Migrate existing
-Base64 values. Keep PDF/header rendering working.
-
----
-
-## PROD-BARCODE-1 — Merge duplicate products from the 2026-09-22 import
-
-**Type:** Data cleanup · **Priority:** Low · **Found:** PG-MIG-3 rehearsal, tenant `oneDollar` (2026-11-17)
-
-### Problem
-
-414 products share 175 barcodes (same names, up to 8 per barcode), all created by the repeated
-import of 2026-09-22 (Mongo era, before the import commit was one transaction). A barcode scan can
-hit any of them; stock and sales are split across the copies.
-
-### Do
-
-1. List per barcode: products, stock per warehouse, invoice / buying / movement references.
-2. Owner picks the product to keep per barcode (default: the one with sales, else the oldest).
-3. One transaction per barcode: move references and stock to the kept product, delete the rest
-   (stock summed per warehouse, average cost qty-weighted via `store-domain`).
-
-### Out of scope
-
-Preventing it again: the import commit is already transactional (smoke 5.4).

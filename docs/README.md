@@ -16,20 +16,24 @@ Before each implementation, read the matching files under [`architecture/`](arch
 
 ## Backlog (still open)
 
+Important now: [FE-OFF-1](backlog/later-tickets.md) (review pending offline changes),
+the [invoice-number lock scan](backlog/postgres-audit.md) (`latestInvoiceSequence`),
+and [password reset](backlog/reset-pass.md) (in clarification — do not build the design in that file).
+
 | Area | File | Open work (short) |
 | --- | --- | --- |
-| Roadmap | [roadmap.md](backlog/roadmap.md) | Close the Postgres switch → structure → clean code |
-| Postgres | [postgres-audit.md](backlog/postgres-audit.md) | Smoke findings S-1/5/7/8 + S-4 retest (row 2.5); Part B checks (indexes, security, backup 9.3/9.8, monitoring); proofs P1, P3–P10 |
-| QA | [smoke-test-plan.md](backlog/smoke-test-plan.md) | Smoke test from zero (★ = critical path) |
+| Roadmap | [roadmap.md](backlog/roadmap.md) | PG-MIG-4-AFTER is later → smoke → Mongo ops leftovers → structure → clean code |
+| Postgres | [postgres-audit.md](backlog/postgres-audit.md) | S-4 logout-all failed again; S-1/5/7/8; Part B checks; proofs P1, P3–P5, P8–P10. Backup 9.3 / 9.8 / P7 done |
+| QA | [smoke-test-plan.md](backlog/smoke-test-plan.md) | Smoke test from zero (★ = critical path). Row 2.5 failed (S-4) |
 | eLearning | [elearning-onboarding.md](backlog/elearning-onboarding.md) | EL-1 Welcome-page card linking to the PDF folder |
 | Warehouse | [warehouse-tickets.md](backlog/warehouse-tickets.md) | Polish only: WH-ARCH-1/3/7/9/10 |
-| Product / nav | [product.md](backlog/product.md) | Daily rename, unit exchange, optimistic UI, return/replace, import + profit follow-ups |
-| FE / offline | [later-tickets.md](backlog/later-tickets.md) | FE-NUM-1, FE-MONEY-1, FE-OFF-1, INV-SET-1, PROD-BARCODE-1 |
+| Product / nav | [product.md](backlog/product.md) | Daily rename, optimistic UI, return/replace, import + profit follow-ups |
+| FE / offline | [later-tickets.md](backlog/later-tickets.md) | FE-OFF-1 (important), FE-NUM-1 (grouped paste still wrong), FE-MONEY-1 |
 | Dashboard | [dashboard.md](backlog/dashboard.md) | RIVO nav rename, charts, activity, trends, DASH-030, Owner dashboard, SEC-001…003 |
-| RIVO | [reference/report-ai.md](reference/report-ai.md) | RA-BUG-1…7 + build-next list (kept in the reference) |
+| RIVO | [reference/report-ai.md](reference/report-ai.md) | RA-BUG-1, 3, 4 (still UTC), 5 (still mismatches), 6, 7 + build-next list. RA-BUG-2 is intended |
 | Permissions | [permissions-refactor.md](backlog/permissions-refactor.md) | PERM-1 session capabilities |
 | Auth | [rate-limit.md](backlog/rate-limit.md) | AUTH-RATE-1 login rate limit (Redis, real client IP) |
-| Auth | [reset-pass.md](backlog/reset-pass.md) | Password reset via Superadmin |
+| Auth | [reset-pass.md](backlog/reset-pass.md) | Password reset via Superadmin — in clarification, architecture not accepted |
 | Demo | [demo-tenant.md](backlog/demo-tenant.md) | Self-service demo tenants (not started; spec predates Postgres) |
 
 ## Reference (shipped — read before changing)

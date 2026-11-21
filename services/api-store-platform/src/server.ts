@@ -1,4 +1,4 @@
-import { closeDb } from './db'
+import { closeDb, getDb } from './db'
 import { config } from './config/config'
 import { startTokenCleanupCron } from './cron/cleanExpiredTokens'
 import { startNegativeQuantitySnapshotCron } from './cron/snapshotNegativeQuantity'
@@ -8,6 +8,9 @@ import { startBackupCron } from './cron/backups'
 import { redisCache } from './shared/cache/redisCache'
 import logger, { EntityType } from './shared/logger/logger'
 import { createApp } from './app'
+
+// fail at boot, not on the first request, when DATABASE_URL is missing
+getDb()
 
 const app = createApp()
 

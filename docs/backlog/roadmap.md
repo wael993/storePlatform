@@ -4,38 +4,36 @@ Production runs on Postgres since 2026-11-20 (one window, all tenants). Owner de
 no rollback to Mongo; Mongo and Mongoose are removed from the code (PG-MIG-6). Test checklist:
 [smoke-test-plan.md](smoke-test-plan.md); open audit items: [postgres-audit.md](postgres-audit.md).
 
-**Order:** close the switch (watch, clean up, remove Mongo) → restructure → clean code.
-Restructuring before Mongo is gone means moving code that is about to be deleted.
+**Order:** after-window cleanup is later → finish smoke → Mongo ops leftovers → restructure → clean code.
+Restructuring before the frozen Mongo cluster is archived means moving code that ops still has to cut.
 
 | # | Phase | Ticket | Depends on |
 | --- | --- | --- | --- |
-| 1 | After-window tasks | PG-MIG-4-AFTER | — |
+| 1 | After-window tasks (later) | PG-MIG-4-AFTER | — |
 | 2 | Finish smoke test | QA-SMOKE-1 | — |
-| 3 | Tenant backup on real providers | BACKUP-LIVE-1 | — |
-| 4 | Mongo leftovers (ops) | PG-MIG-6 | — |
-| 5 | Project structure for growth | ARCH-STRUCT-1 | — |
-| 6 | Simplify the code | CODE-CLEAN-1 | 5 (per module, as it moves) |
+| 3 | Mongo leftovers (ops) | PG-MIG-6 | — |
+| 4 | Project structure for growth | ARCH-STRUCT-1 | — |
+| 5 | Simplify the code | CODE-CLEAN-1 | 4 (per module, as it moves) |
 
-Rules: every bug found gets a fix **and** a test that fails without the fix. Phases 5–6 move
+Rules: every bug found gets a fix **and** a test that fails without the fix. Phases 4–5 move
 module by module, each shipped and smoke-tested before the next.
 
 ---
 
 ## PG-MIG-4-AFTER — Close the switch
 
+**Status:** later (owner 2026-11-21).
+
 - Delete the production copies from staging (GDPR; audit 10.10).
-- Retest smoke 2.5 on production (S-4, log out of all devices).
 - Watch Render logs daily until 2026-12-04 for `23505`, `40P01`, timeouts; watch DB CPU / RAM.
-- Audit 9.3 / 9.8: copy outside Render (check `scripts/backup-db.sh`) + one real restore test.
+
+Logout-all is [S-4](postgres-audit.md) (failed again), not part of this later list.
+Tenant backup on real Drive / Dropbox / OneDrive accounts is done on staging and production
+([`../reference/backup.md`](../reference/backup.md)); the BACKUP-LIVE-1 ticket is removed.
 
 ## QA-SMOKE-1 — Finish the smoke test
 
 Finish the unticked rows in [smoke-test-plan.md](smoke-test-plan.md). Later: automate the critical path (Playwright).
-
-## BACKUP-LIVE-1 — Tenant backup against real accounts
-
-Shipped on Postgres (`reference/backup.md`), tested locally only. Run backup + restore on
-staging against real Google Drive / Dropbox / OneDrive accounts, then your own all-tenant copy.
 
 ## PG-MIG-6 — Mongo leftovers
 

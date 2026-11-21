@@ -36,7 +36,7 @@ None of these came from the Postgres migration. Fixed rows (S-2, S-3, S-6) remov
 
 | # | Smoke row | What happened / what is wrong | Type (bug / missing / UX) | Priority | Fix state |
 | --- | --- | --- | --- | --- | --- |
-| S-4 | 2.5 | Log out of all devices: other browser stays logged in. Likely cause: `logoutAll` deletes refresh tokens but does not bump `tokenVersion` (change password does), so the 15-min access token keeps working | bug (security) | High | fixed 2026-11-17: `logoutAll` bumps `tokenVersion` with the token delete in one transaction (`group4Writes.pg.test.ts`); retest smoke 2.5 after deploy |
+| S-4 | 2.5 | Log out of all devices: the other browser stays logged in | bug (security) | High | failed again 2026-11-21. The API does bump `tokenVersion` with the refresh-token delete (`logoutAll`, `group4Writes.pg.test.ts`). The web app never calls it: `useLogoutAllMutation` is exported and no screen uses it, and there is no “log out of all devices” control. Logout only posts `logout` for the current browser |
 | S-1 | 1.3 | Allowed pages / offline toggle only apply after logout + login, not after reload; dashboard cannot be removed (confirm intended) | bug / UX | Low | later |
 | S-5 | 3.1 | Same currency twice: not stored, but request is a fetch instead of a POST and no error is shown | bug / UX | Low | later |
 | S-7 | 6.9 | Daily actions: edit (`QuickEntryModal`) and delete (invoice list, party activity) exist — retest from there. Expenses: edit/delete exist in the API only, no screen uses them | retest / missing UI | Medium | later: expense edit / delete screens to be added in the frontend |
@@ -111,16 +111,16 @@ Tenant backup runs on Postgres (`reference/backup.md`); this section rates the w
 | # | Check | Status | Priority | Evidence / note |
 | --- | --- | --- | --- | --- |
 | 9.1 | Automatic backups | ✅ | — | Render Point-in-Time Recovery on `store-platform-prod-db` ($6 plan, owner 2026-11-18). |
-| 9.2 | Retention policy | ⚠️ | High | Only **3 days** back. A problem found on day 4 cannot be undone. Fix: 9.3. |
-| 9.3 | Copy stored outside the production provider | ❌ | High | None. Fix: daily `pg_dump` to storage outside Render, kept longer than 3 days. Start in the first days after PG-MIG-4. |
+| 9.2 | Retention policy | ⚠️ | — | Render point-in-time recovery is still 3 days for the whole database. The longer copy is the tenant backup on the provider (retention 1–30, default 3). |
+| 9.3 | Copy stored outside the production provider | ✅ | — | Tenant backup stores the archive on Google Drive, Dropbox, or OneDrive (`reference/backup.md`). Owner 2026-11-21. |
 | 9.4 | Backups encrypted | 🔍 | | |
 | 9.5 | Who can access backups | 🔍 | | |
 | 9.6 | Point-in-time recovery | ⚠️ | Medium | Yes, but **whole database only**: the restore creates a new database at a chosen time (🔍 confirm it never overwrites the live one). Per-tenant restore exists via the tenant backup feature (`reference/backup.md`, Postgres, format v2). |
 | 9.7 | RPO / RTO written down | | | |
-| 9.8 | Real restore test done, app runs on it | ❌ | High | Never done. Fix: restore to a new database, start staging against it, smoke, delete it (P7). In the first days after the switch. |
+| 9.8 | Real restore test done, app runs on it | ✅ | — | Tenant backup restore run on staging and production (owner 2026-11-21). |
 | 9.9 | Recovery runbook | | | |
 
-**Mongo is not a backup.** Since the switch (2026-11-20) only Postgres receives writes; rolling back to Mongo (possible until 2026-12-04) loses every write since. Check whether `scripts/backup-db.sh` covers 9.3.
+**Mongo is not a backup.** Since the switch (2026-11-20) only Postgres receives writes. Rollback to Mongo is off (owner 2026-11-21).
 
 ### PG-AUDIT-10 — Migrations and deployment (brief §13)
 
@@ -176,7 +176,7 @@ Tenant backup runs on Postgres (`reference/backup.md`); this section rates the w
 - **M2 Database constraints.** NOT NULL on the filled key columns; CHECK prices ≥ 0, rates > 0,
   line quantities > 0; composite FKs `(tenant_id, business id)`. Migrations in `drizzle/`; run on
   a production copy first.
-- **Invoice-number lock scan (PG-AUDIT-6).** `latestInvoiceSequence` (`db/repos/invoices.ts`) reads
+- **Invoice-number lock scan (PG-AUDIT-6). Important.** `latestInvoiceSequence` (`db/repos/invoices.ts`) reads
   every number of the tenant while holding the lock. Move max/parse into SQL before tenants reach
   tens of thousands of invoices.
 
@@ -192,7 +192,7 @@ Tenant backup runs on Postgres (`reference/backup.md`); this section rates the w
 | P4 | Currency conversions create correct, auditable entries | Exchange tests with snapshot rates and fees | |
 | P5 | Failure inside a transaction rolls back everything | Failure-injection test per flow | |
 | P6 | Retries / resends do not duplicate | Same client id twice → one record | ✓ 2026-11-17 staging: offline batch sent 4× → each sale once |
-| P7 | A backup restores and the app runs on it | Restore drill on a fresh instance + smoke critical path | |
+| P7 | A backup restores and the app runs on it | Tenant backup restore on staging and production | ✓ 2026-11-21 owner: staging and production |
 | P8 | Migrations deploy without data loss or long downtime | Migrate a production copy, time it, verify | |
 | P9 | Core queries and reports are fast enough | `EXPLAIN ANALYZE` numbers on a production-sized copy | |
 | P10 | A new sales channel needs no foundation rebuild | Design note: listing / reservation / channel tables fit the schema as additions | |

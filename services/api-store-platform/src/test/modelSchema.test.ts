@@ -7,6 +7,7 @@ import {
 	Schema,
 	ValidationError,
 } from '../db/modelSchema'
+import { tenantScopedSchema } from '../shared/documents/tenantScopedModel'
 
 const Line = new Schema({
 	productId: { type: String, required: true, trim: true },
@@ -143,5 +144,26 @@ describe('buildDocument', () => {
 		expect(
 			() => new Schema({ name: { type: String, get: () => 'x' } }),
 		).toThrow('unsupported option "get" at name')
+	})
+
+	it('keeps the UUID id of a row the SQL stock code created', () => {
+		const id = '0b9c6f0e-3a7e-4f6b-9a63-2f1d8c4e5a71'
+
+		expect(build({ _id: id, code: 'A' })._id).toBe(id)
+	})
+
+	it('keeps a plain user id in createdBy when the model declares it as a string', () => {
+		const schema = new Schema({ createdBy: { type: String, required: true } })
+
+		tenantScopedSchema(schema)
+		const Note = defineModel('ModelSchemaTestNote', schema)
+
+		const doc = buildDocument(
+			Note,
+			{ tenantId: 't1', createdBy: 'user-1' },
+			{ isNew: true },
+		)
+
+		expect(doc.createdBy).toBe('user-1')
 	})
 })

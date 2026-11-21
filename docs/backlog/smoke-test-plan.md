@@ -35,7 +35,7 @@ task · blank = not run. Problems found go to [Issues found](#issues-found) (S-n
 | 2.2 ★ | Wrong password                            | Refused, clear message          | ✓   |       |
 | 2.3   | Leave tab open 15+ min, then click around | Still logged in (token refresh) |     |       |
 | 2.4   | Change password                           | Other browser is logged out     | ✓   |       |
-| 2.5   | Log out; log out of all devices           | Both browsers logged out        | ✗   | S-4   |
+| 2.5   | Log out; log out of all devices           | Both browsers logged out        | ✗   | S-4 failed again 2026-11-21. No logout-all control in the app |
 
 ## 3. Setup (owner)
 

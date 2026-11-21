@@ -1,4 +1,5 @@
 import { randomBytes } from 'crypto'
+import { validate as isUuid } from 'uuid'
 
 /**
  * Write rules for documents (trim, defaults, enums, min/max, required, unknown fields dropped).
@@ -187,6 +188,11 @@ export class Schema {
 
 			// Mongoose keeps a typed field over an added nested one (Report's string `updatedBy`)
 			if (field.kind === 'nested' && existing && existing.kind !== 'nested') {
+				continue
+			}
+
+			// Report stores `createdBy` as a plain user id; the added audit subdocument must not replace it
+			if (field.kind === 'embedded' && existing?.kind === 'string') {
 				continue
 			}
 
@@ -469,7 +475,10 @@ const buildSchema = (
 	const prefix = path ? `${path}.` : ''
 	const output = buildFields(schema.fields, source, prefix, context)
 
-	if (schema.generatesId) {
+	// rows the SQL stock code creates (inventory) carry a UUID id, not an ObjectId
+	if (schema.generatesId && isUuid(source._id)) {
+		output._id = source._id
+	} else if (schema.generatesId) {
 		output._id = buildValue(
 			{ kind: 'objectId', rules: { default: newObjectId } },
 			source._id ?? undefined,
