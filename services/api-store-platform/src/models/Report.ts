@@ -1,7 +1,7 @@
-import mongoose, { Document, Schema } from 'mongoose'
+import { defineModel, Schema } from '../db/modelSchema'
 import { tenantScopedSchema } from '../shared/mongodb/tenantScopedModel'
 
-export interface IReport extends Document {
+export interface IReport {
 	tenantId: string
 	reportId: string
 	name: string
@@ -15,7 +15,7 @@ export interface IReport extends Document {
 	updatedAt: Date
 }
 
-const ReportSchema: Schema<IReport> = new mongoose.Schema(
+const ReportSchema = new Schema(
 	{
 		reportId: {
 			type: String,
@@ -60,4 +60,4 @@ const ReportSchema: Schema<IReport> = new mongoose.Schema(
 
 tenantScopedSchema(ReportSchema)
 
-export const Report = mongoose.model<IReport>('Report', ReportSchema)
+export const Report = defineModel('Report', ReportSchema)

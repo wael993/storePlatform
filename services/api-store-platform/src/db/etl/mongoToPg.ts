@@ -32,11 +32,6 @@ export type Spec = {
 
 const ALWAYS_IGNORED = new Set(['_id', '__v'])
 
-const isBson = (value: unknown, type: string) =>
-	typeof value === 'object' &&
-	value !== null &&
-	(value as { _bsontype?: string })._bsontype === type
-
 const toNumericString = (value: unknown): string => {
 	if (typeof value === 'number') {
 		if (!Number.isFinite(value)) {
@@ -46,7 +41,7 @@ const toNumericString = (value: unknown): string => {
 		return String(value) // exact repr of the stored double, no rounding
 	}
 
-	if (isBson(value, 'Decimal128') || typeof value === 'string') {
+	if (typeof value === 'string') {
 		return String(value)
 	}
 
@@ -70,17 +65,12 @@ const coerce = (columnType: string, value: unknown): unknown => {
 		case 'PgArray':
 			return (value as unknown[]).map(item => String(item))
 		case 'PgJsonb':
-			return JSON.parse(JSON.stringify(value)) // ObjectId → hex, Date → ISO
+			return JSON.parse(JSON.stringify(value)) // Date → ISO
 
 		default:
-			return String(value) // text, date strings, ObjectId → hex
+			return String(value) // text, date strings
 	}
 }
-
-const objectIdTime = (id: unknown): Date | undefined =>
-	isBson(id, 'ObjectId')
-		? (id as { getTimestamp(): Date }).getTimestamp()
-		: undefined
 
 type Actor = { _id?: unknown; displayName?: string; role?: string }
 
@@ -115,9 +105,7 @@ export const mapRow = (
 	}
 
 	if (source.createdAt === undefined) {
-		source.createdAt =
-			objectIdTime(doc._id) ??
-			(doc.createdBy as { createdAt?: Date })?.createdAt
+		source.createdAt = (doc.createdBy as { createdAt?: Date })?.createdAt
 	}
 
 	if (source.updatedAt === undefined) {
@@ -140,7 +128,7 @@ export const mapRow = (
 			}
 
 			if (value === undefined || column.notNull) {
-				continue // let the column default apply, like a Mongoose default
+				continue // let the column default apply
 			}
 		}
 
@@ -309,7 +297,6 @@ export const SPECS: Spec[] = [
 			reviewedByName: sub(doc, 'reviewedBy').displayName,
 		}),
 	},
-	{ model: 'Roles', table: t.roles, scope: 'global' },
 	{
 		model: 'SubscriptionPaymentSettings',
 		table: t.subscriptionPaymentSettings,

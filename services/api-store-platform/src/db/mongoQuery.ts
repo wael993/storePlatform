@@ -1,6 +1,6 @@
 import { and, or, sql, SQL } from 'drizzle-orm'
 import { AnyPgColumn, getTableConfig, PgTable } from 'drizzle-orm/pg-core'
-import { Model } from 'mongoose'
+import type { Model } from './modelSchema'
 
 import {
 	ALL_TENANTS,
@@ -41,8 +41,11 @@ import * as t from './schema'
  */
 
 type Filter = Record<string, unknown>
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-type AnyModel = Model<any>
+type AnyModel = Model
+
+/** The sort directions `orderOf` understands (Mongo's spellings). */
+export type SortOrder = 1 | -1 | 'asc' | 'desc' | 'ascending' | 'descending'
+export type Sort = Record<string, SortOrder>
 
 type ChildLink = {
 	table: PgTable

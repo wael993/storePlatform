@@ -79,7 +79,7 @@ export const isUniqueViolation = (error: unknown) =>
 
 /**
  * Deliberate "no tenant filter" for global lookups: a tenant by its domain, a
- * refresh token by its hash, platform tables (roles, newsroom, payment settings).
+ * refresh token by its hash, platform tables (newsroom, payment settings).
  * A missing tenant id still fails closed; only this marker opts out.
  */
 export const ALL_TENANTS = Symbol('all tenants')

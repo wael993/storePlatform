@@ -36,7 +36,7 @@ rules in `packages/store-domain` (mirrored in `services/api-store-platform/src/s
   (en, ar, de), keyed by that code. The English `message` is for logs only.
 - New code goes in the same file as the sibling you cloned (e.g. a new entry type = new branch next to
   the existing ones in `api.controller.ts`, including the sync replay chain). A new folder only when that
-  sibling already lives in one. Splitting the big files waits for ARCH-STRUCT-1 (after Mongo is removed).
+  sibling already lives in one. Splitting the big files waits for ARCH-STRUCT-1.
 - Same rule twice → one helper in `store-domain` / `shared`. Delete dead code; no commented-out code.
 - A test name reads as a sentence about behavior: `refuses a sale when stock is short`.
 
@@ -69,7 +69,7 @@ rules in `packages/store-domain` (mirrored in `services/api-store-platform/src/s
 
 ## Known gaps
 
-- Production on Postgres since 2026-11-20. Mongo code (`src/models`, `src/shared/mongodb`,
-  `mongoose`) is dead but still present until PG-MIG-6 (after 2026-12-04); `config.ts` still
-  requires a Mongo URI. Don't add new code on it.
+- Production on Postgres since 2026-11-20; Mongo and Mongoose are gone (2026-11-21). Write rules
+  (trim, defaults, enums, min/max, required) are the field definitions in `src/models/*`, enforced by
+  `src/db/modelSchema.ts` (a Mongoose-compatible subset; an unknown option throws when the model loads).
 - Concurrency end to end: `npm run stress` against staging.

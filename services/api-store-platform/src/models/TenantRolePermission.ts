@@ -1,7 +1,7 @@
-import mongoose, { Document, Model, Schema } from 'mongoose'
+import { defineModel, Model, Schema } from '../db/modelSchema'
 import { TenantRole } from '../shared/tenant'
 
-export interface ITenantRolePermission extends Document {
+export interface ITenantRolePermission {
 	tenantId: string
 	role: Exclude<TenantRole, 'owner'>
 	see: string[]
@@ -9,7 +9,7 @@ export interface ITenantRolePermission extends Document {
 	updatedAt: Date
 }
 
-const TenantRolePermissionSchema = new Schema<ITenantRolePermission>(
+const TenantRolePermissionSchema = new Schema(
 	{
 		tenantId: { type: String, required: true, index: true, trim: true },
 		role: {
@@ -22,13 +22,9 @@ const TenantRolePermissionSchema = new Schema<ITenantRolePermission>(
 	{ timestamps: true },
 )
 
-TenantRolePermissionSchema.index({ tenantId: 1, role: 1 }, { unique: true })
-
-const TenantRolePermission: Model<ITenantRolePermission> =
-	mongoose.models.TenantRolePermission ||
-	mongoose.model<ITenantRolePermission>(
-		'TenantRolePermission',
-		TenantRolePermissionSchema,
-	)
+const TenantRolePermission: Model = defineModel(
+	'TenantRolePermission',
+	TenantRolePermissionSchema,
+)
 
 export default TenantRolePermission

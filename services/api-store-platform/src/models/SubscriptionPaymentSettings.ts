@@ -1,4 +1,4 @@
-import mongoose, { Model, Schema } from 'mongoose'
+import { defineModel, Model, Schema } from '../db/modelSchema'
 
 export const SUBSCRIPTION_PAYMENT_SETTINGS_ID = 'default'
 
@@ -19,7 +19,7 @@ export interface ISubscriptionPaymentSettings {
 	updatedAt: Date
 }
 
-const methodSchema = new Schema<SubscriptionPaymentMethod>(
+const methodSchema = new Schema(
 	{
 		id: { type: String, required: true, trim: true },
 		name: { type: String, required: true, trim: true, maxlength: 80 },
@@ -29,7 +29,7 @@ const methodSchema = new Schema<SubscriptionPaymentMethod>(
 	{ _id: false },
 )
 
-const schema = new Schema<ISubscriptionPaymentSettings>(
+const schema = new Schema(
 	{
 		settingsId: {
 			type: String,
@@ -45,11 +45,9 @@ const schema = new Schema<ISubscriptionPaymentSettings>(
 	{ timestamps: true, versionKey: false },
 )
 
-const SubscriptionPaymentSettings: Model<ISubscriptionPaymentSettings> =
-	mongoose.models.SubscriptionPaymentSettings ||
-	mongoose.model<ISubscriptionPaymentSettings>(
-		'SubscriptionPaymentSettings',
-		schema,
-	)
+const SubscriptionPaymentSettings: Model = defineModel(
+	'SubscriptionPaymentSettings',
+	schema,
+)
 
 export default SubscriptionPaymentSettings

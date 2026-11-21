@@ -2,7 +2,7 @@ import { closeDb } from '../db'
 import { insertDoc } from '../db/docs'
 import { pgFindOneAndUpdate } from '../db/mongoQuery'
 import bcrypt from 'bcrypt'
-import User from '../models/User'
+import User, { IUser } from '../models/User'
 import Tenant from '../models/Tenant'
 import {
 	DEFAULT_TENANT_DOMAIN,
@@ -73,7 +73,7 @@ async function createInitialUsers() {
 				role: userData.role,
 				avatarColorId: userData.avatarColorId,
 				createdBy: { _id: 'seed', displayName: 'seed', createdAt: new Date() },
-			})) as unknown as InstanceType<typeof User>
+			})) as unknown as IUser
 
 			console.log(
 				`✅ ${userData.role.toUpperCase()} user created successfully!`,

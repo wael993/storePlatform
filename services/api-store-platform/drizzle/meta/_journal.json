@@ -43,6 +43,13 @@
       "when": 1795093022605,
       "tag": "0005_backup_restore_heartbeat",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1795292507929,
+      "tag": "0006_drop_roles",
+      "breakpoints": true
     }
   ]
 }

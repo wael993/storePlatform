@@ -1,7 +1,7 @@
-import mongoose, { Document, Schema } from 'mongoose'
+import { defineModel, Schema } from '../db/modelSchema'
 import { tenantScopedSchema } from '../shared/mongodb/tenantScopedModel'
 
-export interface IOfflineSyncState extends Document {
+export interface IOfflineSyncState {
 	tenantId: string
 	nextBlockStart: number
 	minOnlineInvoiceNumber: number
@@ -9,7 +9,7 @@ export interface IOfflineSyncState extends Document {
 	minOnlineBuyingInvoiceNumber?: number
 }
 
-const OfflineSyncStateSchema: Schema<IOfflineSyncState> = new mongoose.Schema(
+const OfflineSyncStateSchema = new Schema(
 	{
 		nextBlockStart: {
 			type: Number,
@@ -34,10 +34,8 @@ const OfflineSyncStateSchema: Schema<IOfflineSyncState> = new mongoose.Schema(
 )
 
 tenantScopedSchema(OfflineSyncStateSchema)
-OfflineSyncStateSchema.path('tenantId').index(false)
-OfflineSyncStateSchema.index({ tenantId: 1 }, { unique: true })
 
-export const OfflineSyncState = mongoose.model<IOfflineSyncState>(
+export const OfflineSyncState = defineModel(
 	'OfflineSyncState',
 	OfflineSyncStateSchema,
 )

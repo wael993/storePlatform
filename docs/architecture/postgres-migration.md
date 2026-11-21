@@ -2,7 +2,9 @@
 
 Status: **Done.** Accepted 2026-11-07; production on Postgres since 2026-11-20 (one window, all tenants).
 Historical record. The Decisions table and the porting notes still explain why the code looks the way it
-does. Remaining cleanup (remove Mongo, PG-MIG-6): [`../backlog/roadmap.md`](../backlog/roadmap.md).
+does. Mongo, Mongoose, the ETL scripts and `api:diff` were removed on 2026-11-21 (PG-MIG-6); the
+commands below are history. Write validation now runs in `src/db/modelSchema.ts` (same rules, same
+definitions). Leftovers: [`../backlog/roadmap.md`](../backlog/roadmap.md).
 
 ## Why
 
@@ -93,7 +95,7 @@ Everything moves; nothing stays on Mongo.
 | OfflineSyncState, SyncMutation | store | ETL **required**: idempotency must survive cutover |
 | Tenant | platform | write lock column lives here |
 | User, RefreshToken | platform | refresh tokens may be dropped at cutover (forces re-login), simpler than migrating |
-| Role (`Role.ts`) | platform | global roles |
+| Role (`Role.ts`) | platform | never read; table dropped in `0006_drop_roles` (PG-MIG-6) |
 | SubscriptionPaymentSettings, SubscriptionRenewalRequest | platform | billing |
 | NewsroomTopic, NewsroomReleaseNote, NewsroomChange, NewsroomUserState (`Newsroom.ts`) | platform | |
 
@@ -154,7 +156,7 @@ How the code reaches Postgres:
   keep Mongoose validation, casting and defaults (Mongoose = validation-only library until PG-MIG-6).
 - Direct queries: `pgFind` / `pgFindOne` / `pgDeleteMany` / `pgUpdateMany` (`src/db/mongoQuery.ts`) take
   the same Mongo filter objects; semantics are checked against a real Mongo in
-  `mongoQuery.pg.test.ts` (CI runs a throwaway mongod). Unsupported operators throw.
+  `mongoQuery.pg.test.ts` (results recorded from a real Mongo 7 before it was removed). Unsupported operators throw.
 - Atomic writes: `db/repos/inventory.ts`, `db/repos/invoices.ts`, `db/repos/sync.ts`,
   `shared/cashAccounts/ledgerService.pg.ts`.
 - Startup: `docker-entrypoint.sh` requires `DATABASE_URL` and runs `dist/scripts/db-migrate.js`.
@@ -261,7 +263,8 @@ read or written by the API (connection still opened at boot until PG-MIG-6).
   removed, `docker-entrypoint.sh` no longer checks the Mongo URL). `BUSINESS_PLATFORM_MONGO_DB_CONNECTION_STRING`
   must still be set (any value; `config.ts` requires it) until PG-MIG-6, for `pg:etl` and Mongoose models.
 - `Roles` is write-only (only `seed-roles` / `init-collections` write it; nothing reads it): not
-  ported, deleted in PG-MIG-6 together with `drop-stale-indexes` (Mongo-only).
+  ported, deleted in PG-MIG-6 together with `drop-stale-indexes` (Mongo-only); the empty
+  `platform.roles` table was dropped by migration `0006_drop_roles`.
 - `api:diff` group-4-on-Mongo vs Postgres, as shop user and as super admin: all responses equal
   (`zobani-sy` platform row skipped: old-format data). Live check on the Postgres build: login,
   refresh rotation, reused token refused, wrong password, logout-all. Write paths:

@@ -1,7 +1,7 @@
 # Roadmap — after the Postgres switch
 
-Production runs on Postgres since 2026-11-20 (one window, all tenants). Rollback to Mongo is
-possible until 2026-12-04; after that, Mongo goes. Test checklist:
+Production runs on Postgres since 2026-11-20 (one window, all tenants). Owner decision 2026-11-21:
+no rollback to Mongo; Mongo and Mongoose are removed from the code (PG-MIG-6). Test checklist:
 [smoke-test-plan.md](smoke-test-plan.md); open audit items: [postgres-audit.md](postgres-audit.md).
 
 **Order:** close the switch (watch, clean up, remove Mongo) → restructure → clean code.
@@ -12,8 +12,8 @@ Restructuring before Mongo is gone means moving code that is about to be deleted
 | 1 | After-window tasks | PG-MIG-4-AFTER | — |
 | 2 | Finish smoke test | QA-SMOKE-1 | — |
 | 3 | Tenant backup on real providers | BACKUP-LIVE-1 | — |
-| 4 | Remove Mongo | PG-MIG-6 | 1 + 2026-12-04 passed with no rollback |
-| 5 | Project structure for growth | ARCH-STRUCT-1 | 4 |
+| 4 | Mongo leftovers (ops) | PG-MIG-6 | — |
+| 5 | Project structure for growth | ARCH-STRUCT-1 | — |
 | 6 | Simplify the code | CODE-CLEAN-1 | 5 (per module, as it moves) |
 
 Rules: every bug found gets a fix **and** a test that fails without the fix. Phases 5–6 move
@@ -37,18 +37,15 @@ Finish the unticked rows in [smoke-test-plan.md](smoke-test-plan.md). Later: aut
 Shipped on Postgres (`reference/backup.md`), tested locally only. Run backup + restore on
 staging against real Google Drive / Dropbox / OneDrive accounts, then your own all-tenant copy.
 
-## PG-MIG-6 — Remove MongoDB
+## PG-MIG-6 — Mongo leftovers
 
-1. Remove Mongoose models (`src/models/*`), `shared/mongodb/*`, dead `withTenantScope`
-   branches, Mongo-only scripts (`seed-roles`, `init-collections`, `drop-stale-indexes`).
-   Model names are still used as keys in `PG_MODELS` (`db/ownership.ts`): replace, don't break.
-2. `src/config/config.ts` stops requiring `BUSINESS_PLATFORM_MONGO_DB_CONNECTION_STRING`.
-3. Drop `mongoose` from `package.json`; CI (`mongoQuery.pg.test.ts`, `MONGO_TEST_URL`) and
-   `docker-compose.ci.yml` stop starting Mongo.
-4. Remove the `tenants.dataStore` mongo option.
-5. Ops: archive / delete the frozen Mongo cluster.
+Code is done (2026-11-21): no Mongo connection, scripts, CI service, `mongoose` package or
+`platform.roles` table (migration `0006_drop_roles`). Write rules now run in
+`src/db/modelSchema.ts`, proven equal to Mongoose on every model before the switch.
+Left:
 
-**Done when:** API typecheck, lint, tests green without mongoose; API boots without a Mongo URI.
+1. Ops: remove the `BUSINESS_PLATFORM_MONGO_*` env vars from Render; archive / delete the frozen
+   Mongo cluster (tag `mongo-final` + `~/backups/mongo-2026-11-20` stay the only way back).
 
 ## ARCH-STRUCT-1 — Project structure that can grow
 

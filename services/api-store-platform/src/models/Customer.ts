@@ -1,7 +1,7 @@
-import mongoose, { Schema, Document } from 'mongoose'
+import { defineModel, Schema } from '../db/modelSchema'
 import { tenantScopedSchema } from '../shared/mongodb/tenantScopedModel'
 
-export interface ICustomer extends Document {
+export interface ICustomer {
 	tenantId: string
 	customerId: string
 	internalCode?: string
@@ -29,7 +29,7 @@ export interface ICustomer extends Document {
 	}>
 }
 
-const CustomerSchema = new Schema<ICustomer>({
+const CustomerSchema = new Schema({
 	customerId: { type: String, required: true, index: true, unique: true },
 	internalCode: { type: String, uppercase: true },
 	name: { type: String, required: true, index: true },
@@ -57,6 +57,5 @@ const CustomerSchema = new Schema<ICustomer>({
 })
 
 tenantScopedSchema(CustomerSchema)
-CustomerSchema.index({ tenantId: 1, customerId: 1 }, { unique: true })
 
-export const Customer = mongoose.model<ICustomer>('Customer', CustomerSchema)
+export const Customer = defineModel('Customer', CustomerSchema)

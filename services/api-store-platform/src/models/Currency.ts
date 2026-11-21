@@ -1,7 +1,8 @@
-import mongoose, { Document, Schema } from 'mongoose'
+import { defineModel, Schema } from '../db/modelSchema'
 import { tenantScopedSchema } from '../shared/mongodb/tenantScopedModel'
 
-export interface ICurrency extends Document<string> {
+export interface ICurrency {
+	_id: string
 	currencyId: string
 	tenantId: string
 	name: string
@@ -20,7 +21,7 @@ export interface ICurrency extends Document<string> {
 	}
 }
 
-const CurrencySchema = new Schema<ICurrency>({
+const CurrencySchema = new Schema({
 	_id: { type: String, required: true },
 	currencyId: { type: String, required: true, index: true },
 	internalCode: { type: String, uppercase: true },
@@ -28,6 +29,5 @@ const CurrencySchema = new Schema<ICurrency>({
 })
 
 tenantScopedSchema(CurrencySchema)
-CurrencySchema.index({ tenantId: 1, currencyId: 1 }, { unique: true })
 
-export const Currency = mongoose.model<ICurrency>('Currency', CurrencySchema)
+export const Currency = defineModel('Currency', CurrencySchema)

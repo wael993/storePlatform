@@ -1,7 +1,7 @@
-import mongoose, { Document, Schema } from 'mongoose'
+import { defineModel, Schema } from '../db/modelSchema'
 import { tenantScopedSchema } from '../shared/mongodb/tenantScopedModel'
 
-export interface ICashLedgerEntry extends Document {
+export interface ICashLedgerEntry {
 	tenantId: string
 	ledgerEntryId: string
 	warehouseId: string
@@ -31,7 +31,7 @@ export interface ICashLedgerEntry extends Document {
 	updatedAt: Date
 }
 
-const CashLedgerEntrySchema: Schema<ICashLedgerEntry> = new mongoose.Schema(
+const CashLedgerEntrySchema = new Schema(
 	{
 		ledgerEntryId: {
 			type: String,
@@ -102,27 +102,7 @@ const CashLedgerEntrySchema: Schema<ICashLedgerEntry> = new mongoose.Schema(
 
 tenantScopedSchema(CashLedgerEntrySchema)
 
-CashLedgerEntrySchema.index(
-	{ tenantId: 1, idempotencyKey: 1 },
-	{ unique: true },
-)
-
-CashLedgerEntrySchema.index({ tenantId: 1, ledgerEntryId: 1 }, { unique: true })
-CashLedgerEntrySchema.index({
-	tenantId: 1,
-	referenceType: 1,
-	referenceId: 1,
-})
-
-CashLedgerEntrySchema.index({ tenantId: 1, cashAccountId: 1, createdAt: -1 })
-CashLedgerEntrySchema.index({
-	tenantId: 1,
-	warehouseId: 1,
-	accountType: 1,
-	createdAt: -1,
-})
-
-export const CashLedgerEntry = mongoose.model<ICashLedgerEntry>(
+export const CashLedgerEntry = defineModel(
 	'CashLedgerEntry',
 	CashLedgerEntrySchema,
 )

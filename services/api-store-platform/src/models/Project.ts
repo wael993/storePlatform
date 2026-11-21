@@ -1,7 +1,8 @@
-import mongoose, { Schema, Document } from 'mongoose'
+import { defineModel, Schema } from '../db/modelSchema'
 import { tenantScopedSchema } from '../shared/mongodb/tenantScopedModel'
 
-export interface IProject extends Document {
+export interface IProject {
+	_id: string
 	tenantId: string
 	projectId: string
 	internalCode?: string
@@ -23,7 +24,7 @@ export interface IProject extends Document {
 	}
 }
 
-const ProjectSchema = new Schema<IProject>(
+const ProjectSchema = new Schema(
 	{
 		projectId: { type: String, required: true, index: true, unique: true },
 		internalCode: { type: String, uppercase: true },
@@ -34,6 +35,5 @@ const ProjectSchema = new Schema<IProject>(
 )
 
 tenantScopedSchema(ProjectSchema)
-ProjectSchema.index({ tenantId: 1, projectId: 1 }, { unique: true })
 
-export const Project = mongoose.model<IProject>('Project', ProjectSchema)
+export const Project = defineModel('Project', ProjectSchema)

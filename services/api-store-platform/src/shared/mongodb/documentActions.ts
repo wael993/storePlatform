@@ -1,20 +1,22 @@
-import { Model } from 'mongoose'
-import { withTenantScope } from './tenantScopedModel'
+import type { Model } from '../../db/modelSchema'
 import { RequestContext } from '../types'
 import { TenantResource, ensureTenantAccess, getTenantContext } from '../tenant'
 import { BusinessLogicError } from '../../middleware/errorHandler'
 import { ERROR_CODES } from '../errorCodes'
 import logger, { EntityType } from '../logger/logger'
-import { SortOrder } from 'mongoose'
 import { COLLECTION_NAMES } from '../general'
 import { deleteDocs, insertDoc, updateDoc } from '../../db/docs'
-import { whereOf, pgDeleteMany, pgFind, pgFindOne } from '../../db/mongoQuery'
-import { asMongoSession, asTx, isPgModel, Session } from '../../db/ownership'
+import {
+	whereOf,
+	pgDeleteMany,
+	pgFind,
+	pgFindOne,
+	Sort,
+} from '../../db/mongoQuery'
+import type { DbTx } from '../../db'
 import { specForModel } from '../../db/docs'
 
-type Sort = Record<string, SortOrder>
-
-export type EntityModel = Model<any>
+export type EntityModel = Model
 
 const STRING_AUDIT_RESOURCES = new Set<TenantResource>([
 	COLLECTION_NAMES.REPORTS,
@@ -104,14 +106,7 @@ export const getDocuments = async <T>(
 	await ensureTenantAccess(requestContext, collectionName)
 	const tenantContext = getTenantContext(requestContext)
 
-	if (isPgModel(model)) {
-		return (await pgFind(model, tenantContext.tenantId, {}, { sort })) as T[]
-	}
-
-	return withTenantScope(model.find(), tenantContext.tenantId)
-		.sort(sort)
-		.lean<T[]>()
-		.exec()
+	return (await pgFind(model, tenantContext.tenantId, {}, { sort })) as T[]
 }
 
 export const getDocumentByField = async <T>(
@@ -119,27 +114,17 @@ export const getDocumentByField = async <T>(
 	resource: TenantResource,
 	model: EntityModel,
 	{ fieldName, fieldValue }: Record<string, string>,
-	session?: Session,
+	session?: DbTx,
 ): Promise<T | null> => {
 	await ensureTenantAccess(requestContext, resource)
 	const tenantContext = getTenantContext(requestContext)
 
-	if (isPgModel(model)) {
-		return (await pgFindOne(
-			model,
-			tenantContext.tenantId,
-			{ [fieldName]: fieldValue },
-			{ db: asTx(session) },
-		)) as T | null
-	}
-
-	const mongoSession = asMongoSession(session)
-	const query = withTenantScope(
-		model.findOne({ [fieldName]: fieldValue }),
+	return (await pgFindOne(
+		model,
 		tenantContext.tenantId,
-	)
-
-	return (mongoSession ? query.session(mongoSession) : query).lean<T>().exec()
+		{ [fieldName]: fieldValue },
+		{ db: session },
+	)) as T | null
 }
 
 export const createDocument = async (
@@ -147,7 +132,7 @@ export const createDocument = async (
 	resource: TenantResource,
 	model: EntityModel,
 	payload: Record<string, unknown>,
-	session?: Session,
+	session?: DbTx,
 ): Promise<{ _id: string }> => {
 	logger.debug(`Starting createDocument for resource: ${resource}`, {
 		entity: EntityType.MONGODB,
@@ -178,25 +163,9 @@ export const createDocument = async (
 		},
 	)
 
-	if (isPgModel(model)) {
-		const created = await insertDoc(model, documentToCreate, asTx(session))
+	const created = await insertDoc(model, documentToCreate, session)
 
-		return { _id: String(created._id) }
-	}
-
-	const created = await new model(documentToCreate).save({
-		session: asMongoSession(session),
-	})
-
-	logger.debug(
-		`Created MongoDB document successfully: ${JSON.stringify(created)}`,
-		{
-			entity: EntityType.MONGODB,
-			documentId: created.id,
-		},
-	)
-
-	return { _id: created.id }
+	return { _id: String(created._id) }
 }
 
 export const updateDocument = async (
@@ -205,7 +174,7 @@ export const updateDocument = async (
 	model: EntityModel,
 	id: string,
 	payload: Record<string, unknown>,
-	session?: Session,
+	session?: DbTx,
 ) => {
 	await ensureTenantAccess(requestContext, resource)
 	const tenantContext = getTenantContext(requestContext)
@@ -213,49 +182,17 @@ export const updateDocument = async (
 	const idField = RESOURCE_ID_FIELD[resource]
 	const updatePayload = omitIdentityFields(payload)
 
-	if (isPgModel(model)) {
-		const updated = await updateDoc(
-			model,
-			tenantContext.tenantId,
-			whereOf(specForModel(model).table, { [idField]: id }),
-			{
-				...updatePayload,
-				tenantId: tenantContext.tenantId,
-				updatedBy: buildUpdatedBy(requestContext, resource),
-			},
-			asTx(session),
-		)
-
-		if (!updated) {
-			throw new BusinessLogicError(
-				ERROR_CODES.DOCUMENTS.DOCUMENT_UPDATE_ERROR,
-				`${resource} not found.`,
-			)
-		}
-
-		return updated
-	}
-
-	const mongoSession = asMongoSession(session)
-
-	const query = withTenantScope(
-		model.findOneAndUpdate(
-			{ [idField]: id },
-			{
-				$set: {
-					...updatePayload,
-					tenantId: tenantContext.tenantId,
-					updatedBy: buildUpdatedBy(requestContext, resource),
-				},
-			},
-			{ new: true, runValidators: true },
-		),
+	const updated = await updateDoc(
+		model,
 		tenantContext.tenantId,
+		whereOf(specForModel(model).table, { [idField]: id }),
+		{
+			...updatePayload,
+			tenantId: tenantContext.tenantId,
+			updatedBy: buildUpdatedBy(requestContext, resource),
+		},
+		session,
 	)
-
-	const updated = await (
-		mongoSession ? query.session(mongoSession) : query
-	).lean()
 
 	if (!updated) {
 		throw new BusinessLogicError(
@@ -272,36 +209,20 @@ export const deleteDocument = async (
 	resource: TenantResource,
 	model: EntityModel,
 	id: string,
-	session?: Session,
+	session?: DbTx,
 ) => {
 	await ensureTenantAccess(requestContext, resource)
 	const { tenantId } = getTenantContext(requestContext)
 
 	const idField = RESOURCE_ID_FIELD[resource]
 
-	if (isPgModel(model)) {
-		// Locks then deletes: of two parallel deletes, the second finds nothing (like findOneAndDelete).
-		const table = specForModel(model).table
-		const [deleted] = await deleteDocs(
-			table,
-			tenantId,
-			whereOf(table, { [idField]: id }),
-			asTx(session),
-		)
-
-		if (!deleted) {
-			throw new BusinessLogicError(
-				ERROR_CODES.DOCUMENTS.DOCUMENT_DELETE_ERROR,
-				`${resource} not found.`,
-			)
-		}
-
-		return deleted
-	}
-
-	const deleted = await withTenantScope(
-		model.findOneAndDelete({ [idField]: id }).lean(),
+	// Locks then deletes: of two parallel deletes, the second finds nothing (like findOneAndDelete).
+	const table = specForModel(model).table
+	const [deleted] = await deleteDocs(
+		table,
 		tenantId,
+		whereOf(table, { [idField]: id }),
+		session,
 	)
 
 	if (!deleted) {
@@ -330,14 +251,9 @@ export const deleteDocuments = async (
 	const { tenantId } = getTenantContext(requestContext)
 
 	const valuesToDelete = Array.from(new Set(fieldValues))
-	const deleted = isPgModel(model)
-		? await pgDeleteMany(model, tenantId, {
-				[fieldName]: { $in: valuesToDelete },
-			})
-		: await model
-				.deleteMany({ [fieldName]: { $in: valuesToDelete } })
-				.setOptions({ __tenantContext: { tenantId } })
-				.exec()
+	const deleted = await pgDeleteMany(model, tenantId, {
+		[fieldName]: { $in: valuesToDelete },
+	})
 
 	if (deleted.deletedCount === 0) {
 		throw new BusinessLogicError(

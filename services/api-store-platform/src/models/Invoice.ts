@@ -1,4 +1,4 @@
-import mongoose, { Document, Schema } from 'mongoose'
+import { defineModel, Schema } from '../db/modelSchema'
 import { tenantScopedSchema } from '../shared/mongodb/tenantScopedModel'
 import {
 	InvoicePaymentStatus,
@@ -40,7 +40,7 @@ export interface IInvoiceCurrencyAmount {
 	discount: number
 }
 
-export interface IInvoice extends Document {
+export interface IInvoice {
 	tenantId: string
 	invoiceId: string
 	invoiceNumber: string
@@ -79,7 +79,7 @@ export interface IInvoice extends Document {
 	}
 }
 
-const InvoiceItemSchema = new Schema<IInvoiceItem>(
+const InvoiceItemSchema = new Schema(
 	{
 		productId: { type: String, required: true, trim: true },
 		name: { type: String, required: true, trim: true },
@@ -95,7 +95,7 @@ const InvoiceItemSchema = new Schema<IInvoiceItem>(
 	{ _id: false },
 )
 
-const InvoiceCashTenderSchema = new Schema<IInvoiceCashTender>(
+const InvoiceCashTenderSchema = new Schema(
 	{
 		currencyId: { type: String, required: true, trim: true },
 		tenderedAmount: { type: Number, required: true, min: 0 },
@@ -105,7 +105,7 @@ const InvoiceCashTenderSchema = new Schema<IInvoiceCashTender>(
 	{ _id: false },
 )
 
-const InvoiceCurrencyAmountSchema = new Schema<IInvoiceCurrencyAmount>(
+const InvoiceCurrencyAmountSchema = new Schema(
 	{
 		currencyId: { type: String, required: true, trim: true },
 		name: { type: String, required: true, trim: true },
@@ -122,7 +122,7 @@ const InvoiceCurrencyAmountSchema = new Schema<IInvoiceCurrencyAmount>(
 	{ _id: false },
 )
 
-const InvoiceSchema: Schema<IInvoice> = new mongoose.Schema(
+const InvoiceSchema = new Schema(
 	{
 		invoiceId: {
 			type: String,
@@ -220,7 +220,5 @@ const InvoiceSchema: Schema<IInvoice> = new mongoose.Schema(
 )
 
 tenantScopedSchema(InvoiceSchema)
-InvoiceSchema.index({ tenantId: 1, invoiceNumber: 1 })
-InvoiceSchema.index({ tenantId: 1, warehouseId: 1 })
 
-export const Invoice = mongoose.model<IInvoice>('Invoice', InvoiceSchema)
+export const Invoice = defineModel('Invoice', InvoiceSchema)

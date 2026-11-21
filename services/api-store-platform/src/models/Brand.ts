@@ -1,7 +1,7 @@
-import mongoose, { Schema, Document } from 'mongoose'
+import { defineModel, Schema } from '../db/modelSchema'
 import { tenantScopedSchema } from '../shared/mongodb/tenantScopedModel'
 
-export interface IBrand extends Document {
+export interface IBrand {
 	tenantId: string
 	brandId: string
 	name: string
@@ -20,7 +20,7 @@ export interface IBrand extends Document {
 	updatedAt: Date
 }
 
-const BrandSchema = new Schema<IBrand>({
+const BrandSchema = new Schema({
 	brandId: { type: String, required: true },
 	name: { type: String, required: true, index: true },
 	description: { type: String },
@@ -39,6 +39,5 @@ const BrandSchema = new Schema<IBrand>({
 })
 
 tenantScopedSchema(BrandSchema)
-BrandSchema.index({ tenantId: 1, brandId: 1 }, { unique: true })
 
-export const Brand = mongoose.model<IBrand>('Brand', BrandSchema)
+export const Brand = defineModel('Brand', BrandSchema)

@@ -202,7 +202,7 @@ async function createInitialCustomers() {
 		process.exit(1)
 	} finally {
 		await closeDb()
-		console.log('MongoDB disconnected')
+		console.log('Database disconnected')
 	}
 }
 

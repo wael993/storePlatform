@@ -1,4 +1,4 @@
-import mongoose, { Document, Schema } from 'mongoose'
+import { defineModel, Schema } from '../db/modelSchema'
 
 import {
 	NEWSROOM_CHANGE_TYPE,
@@ -15,7 +15,7 @@ type NewsroomActor = {
 	updatedAt?: Date
 }
 
-export interface INewsroomTopic extends Document {
+export interface INewsroomTopic {
 	topicId: string
 	name: string
 	nameKey: string
@@ -23,7 +23,7 @@ export interface INewsroomTopic extends Document {
 	updatedAt: Date
 }
 
-export interface INewsroomReleaseNote extends Document {
+export interface INewsroomReleaseNote {
 	releaseNoteId: string
 	title: string
 	description: string
@@ -38,7 +38,7 @@ export interface INewsroomReleaseNote extends Document {
 	updatedAt: Date
 }
 
-export interface INewsroomChange extends Document {
+export interface INewsroomChange {
 	changeId: string
 	releaseNoteId: string
 	title: string
@@ -51,7 +51,7 @@ export interface INewsroomChange extends Document {
 	updatedAt: Date
 }
 
-export interface INewsroomUserState extends Document {
+export interface INewsroomUserState {
 	userId: string
 	newsroomItemId: string
 	pinned: boolean
@@ -61,7 +61,7 @@ export interface INewsroomUserState extends Document {
 	updatedAt: Date
 }
 
-const TopicSchema = new Schema<INewsroomTopic>(
+const TopicSchema = new Schema(
 	{
 		topicId: { type: String, required: true, unique: true },
 		name: { type: String, required: true, trim: true },
@@ -70,7 +70,7 @@ const TopicSchema = new Schema<INewsroomTopic>(
 	{ timestamps: true },
 )
 
-const ReleaseNoteSchema = new Schema<INewsroomReleaseNote>(
+const ReleaseNoteSchema = new Schema(
 	{
 		releaseNoteId: { type: String, required: true, unique: true },
 		title: { type: String, required: true, trim: true },
@@ -101,7 +101,7 @@ const ReleaseNoteSchema = new Schema<INewsroomReleaseNote>(
 	{ timestamps: true },
 )
 
-const ChangeSchema = new Schema<INewsroomChange>(
+const ChangeSchema = new Schema(
 	{
 		changeId: { type: String, required: true, unique: true },
 		releaseNoteId: { type: String, required: true, index: true },
@@ -118,7 +118,7 @@ const ChangeSchema = new Schema<INewsroomChange>(
 	{ timestamps: true },
 )
 
-const UserStateSchema = new Schema<INewsroomUserState>(
+const UserStateSchema = new Schema(
 	{
 		userId: { type: String, required: true, trim: true },
 		newsroomItemId: { type: String, required: true, trim: true },
@@ -129,22 +129,13 @@ const UserStateSchema = new Schema<INewsroomUserState>(
 	{ timestamps: true },
 )
 
-UserStateSchema.index({ userId: 1, newsroomItemId: 1 }, { unique: true })
-ReleaseNoteSchema.index({ status: 1, releaseDateTime: -1 })
-
-export const NewsroomTopic = mongoose.model<INewsroomTopic>(
-	'NewsroomTopic',
-	TopicSchema,
-)
-export const NewsroomReleaseNote = mongoose.model<INewsroomReleaseNote>(
+export const NewsroomTopic = defineModel('NewsroomTopic', TopicSchema)
+export const NewsroomReleaseNote = defineModel(
 	'NewsroomReleaseNote',
 	ReleaseNoteSchema,
 )
-export const NewsroomChange = mongoose.model<INewsroomChange>(
-	'NewsroomChange',
-	ChangeSchema,
-)
-export const NewsroomUserState = mongoose.model<INewsroomUserState>(
+export const NewsroomChange = defineModel('NewsroomChange', ChangeSchema)
+export const NewsroomUserState = defineModel(
 	'NewsroomUserState',
 	UserStateSchema,
 )

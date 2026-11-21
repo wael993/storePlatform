@@ -1,7 +1,6 @@
 import { sql } from 'drizzle-orm'
 import {
 	bigint,
-	bigserial,
 	boolean,
 	index,
 	integer,
@@ -85,19 +84,6 @@ export const refreshTokens = platform.table(
 	},
 	t => [index().on(t.tenantId, t.userId)],
 )
-
-export const roles = platform.table('roles', {
-	id: text().primaryKey(), // uppercase role key, not an ObjectId
-	seq: bigserial({ mode: 'number' }).notNull(), // insertion order (see columns.ts)
-	name: text().notNull(),
-	resources: jsonb().notNull().default({}),
-	include: text()
-		.array()
-		.notNull()
-		.default(sql`'{}'`),
-	frontendResources: jsonb().notNull().default({}),
-	...timestamps,
-})
 
 export const subscriptionPaymentSettings = platform.table(
 	'subscription_payment_settings',

@@ -1,8 +1,9 @@
-import mongoose, { Schema, Document } from 'mongoose'
+import { defineModel, Schema } from '../db/modelSchema'
 import { tenantScopedSchema } from '../shared/mongodb/tenantScopedModel'
 import { USER_ROLES, UserRole } from '../shared/tenant'
 
-export interface IUser extends Document {
+export interface IUser {
+	_id: string
 	tenantId: string
 	userId: string
 	displayName: string
@@ -29,7 +30,7 @@ interface UserData {
 	lastName: string
 }
 
-const UserSchema: Schema<IUser> = new mongoose.Schema(
+const UserSchema = new Schema(
 	{
 		userId: {
 			type: String,
@@ -97,10 +98,6 @@ const UserSchema: Schema<IUser> = new mongoose.Schema(
 
 tenantScopedSchema(UserSchema)
 
-UserSchema.index({ tenantId: 1, email: 1 }, { unique: true })
-UserSchema.index({ tenantId: 1, userId: 1 }, { unique: true })
-UserSchema.index({ tenantId: 1, displayName: 1 }, { unique: true })
-
-const User = mongoose.model<IUser>('User', UserSchema)
+const User = defineModel('User', UserSchema)
 
 export default User

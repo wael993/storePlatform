@@ -1,12 +1,12 @@
 import { readdirSync } from 'fs'
-import mongoose from 'mongoose'
 import path from 'path'
 import { describe, expect, it } from 'vitest'
 import { getTableConfig, PgTable } from 'drizzle-orm/pg-core'
 
+import { modelNames } from '../db/modelSchema'
 import * as schema from '../db/schema'
 
-/** Mongoose model name → Postgres table (`schema.table`). A new model must be added here. */
+/** Model name → Postgres table (`schema.table`). A new model must be added here. */
 const MODEL_TABLES: Record<string, string> = {
 	Brand: 'store.brands',
 	BuyingInvoice: 'store.buying_invoices',
@@ -43,7 +43,6 @@ const MODEL_TABLES: Record<string, string> = {
 	Tenant: 'platform.tenants',
 	User: 'platform.users',
 	RefreshToken: 'platform.refresh_tokens',
-	Roles: 'platform.roles',
 	SubscriptionPaymentSettings: 'platform.subscription_payment_settings',
 	SubscriptionRenewalRequest: 'platform.subscription_renewal_requests',
 	NewsroomTopic: 'platform.newsroom_topics',
@@ -66,9 +65,7 @@ describe('Postgres schema covers every Mongo model', () => {
 
 		const tableNames = new Set(tables.map(t => `${t.schema}.${t.name}`))
 
-		expect(mongoose.modelNames().sort()).toEqual(
-			Object.keys(MODEL_TABLES).sort(),
-		)
+		expect(modelNames().sort()).toEqual(Object.keys(MODEL_TABLES).sort())
 
 		for (const table of Object.values(MODEL_TABLES)) {
 			expect(tableNames).toContain(table)

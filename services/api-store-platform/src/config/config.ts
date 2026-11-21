@@ -8,14 +8,8 @@ import {
 
 dotenv.config({ path: path.resolve(process.cwd(), '.env') })
 
-const connectionString =
-	process.env.BUSINESS_PLATFORM_MONGO_DB_CONNECTION_STRING?.trim()
 const jwtSecret = process.env.JWT_SECRET?.trim()
 const refreshSecret = process.env.REFRESH_TOKEN_SECRET?.trim()
-
-if (!connectionString) {
-	throw new Error('Missing BUSINESS_PLATFORM_MONGO_DB_CONNECTION_STRING.')
-}
 
 if (!jwtSecret) {
 	throw new Error('Missing JWT_SECRET.')
@@ -44,17 +38,6 @@ const subscriptionWarningDays = parseInt(
 export const config = {
 	environment: process.env.NODE_ENV || 'dev',
 	logLevel: process.env.LOG_LEVEL ?? 'DEBUG',
-	enableChangeStream: false,
-	mongoDB: {
-		authContext: {
-			username: process.env.BUSINESS_PLATFORM_MONGO_DB_USERNAME || '',
-			password: process.env.BUSINESS_PLATFORM_MONGO_DB_PASSWORD || '',
-		},
-		connectionString,
-		databaseName:
-			process.env.BUSINESS_PLATFORM_MONGO_DB_DATABASE_NAME ||
-			'bsp-BUSINESS-platform-store-dev',
-	},
 	redis: {
 		enabled:
 			process.env.REDIS_ENABLED === 'true' &&

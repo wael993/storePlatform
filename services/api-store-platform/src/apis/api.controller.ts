@@ -32,12 +32,11 @@ import {
 	isRestoreLockLive,
 	restoreChangedSince,
 } from '../shared/backup/constants'
-import { isPgModel } from '../db/ownership'
 import bcrypt from 'bcrypt'
 import express from 'express'
 import { isAfter } from 'date-fns'
 import { v4 as uuidv4 } from 'uuid'
-import mongoose from 'mongoose'
+import { isObjectId } from '../db/modelSchema'
 
 import { config } from '../config/config'
 import {
@@ -97,7 +96,6 @@ import {
 	ratesFromCurrencySettings,
 	type CostCurrencyRate,
 } from '../shared/inventoryCost'
-import { withTenantScope } from '../shared/mongodb/tenantScopedModel'
 import { resolveDailyActionRate } from '../shared/dailyActionRate'
 import { resolveSyncClientId } from '../shared/uuid'
 import {
@@ -5390,11 +5388,7 @@ export default class ProductController {
 		const tenantContext = getTenantContext(requestContext)
 		const filter = { updatedAt: { $gte: since }, ...extraQuery }
 
-		if (isPgModel(model)) {
-			return pgFind(model, tenantContext.tenantId, filter)
-		}
-
-		return withTenantScope(model.find(filter).lean(), tenantContext.tenantId)
+		return pgFind(model, tenantContext.tenantId, filter)
 	}
 
 	private async getDocumentsSinceIfSee(
@@ -5820,7 +5814,7 @@ export default class ProductController {
 		}
 
 		// Legacy brands used Mongo _id as brandId
-		if (!mongoose.isValidObjectId(brandId)) {
+		if (!isObjectId(brandId)) {
 			return null
 		}
 

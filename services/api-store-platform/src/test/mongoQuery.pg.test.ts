@@ -1,10 +1,8 @@
-import { randomUUID } from 'crypto'
-import mongoose from 'mongoose'
+import { randomBytes, randomUUID } from 'crypto'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { closeDb, getDb } from '../db'
 import { Doc, MapResult, mapDocs, SPECS } from '../db/etl/mongoToPg'
-import { normalize } from '../db/etl/compare'
 import { pgFind, pgUpdateMany } from '../db/mongoQuery'
 import { DailyAction } from '../models/DailyAction'
 import { Invoice } from '../models/Invoice'
@@ -13,11 +11,10 @@ import { Product } from '../models/Products'
 import { Customer } from '../models/Customer'
 
 /**
- * Differential check: the same documents in a real Mongo and (via the ETL
- * mapping) in Postgres; every filter must return the same documents in the
- * same order. Needs DATABASE_URL and MONGO_TEST_URL (a throwaway mongod).
+ * pgFind / pgUpdateMany answer Mongo filters like Mongo did. The expected results
+ * were recorded from a real Mongo 7 with these fixtures (PG-MIG-6, 2026-11-21).
  */
-const enabled = Boolean(process.env.DATABASE_URL && process.env.MONGO_TEST_URL)
+const enabled = Boolean(process.env.DATABASE_URL)
 const tenantId = `t-${randomUUID()}`
 const at = (day: number) => new Date(Date.UTC(2026, 0, day))
 
@@ -141,119 +138,209 @@ const CASES: Array<{
 	filter: Doc
 	sort?: Doc
 	select?: string
+	/** business ids, in order; recorded from a real Mongo before it was removed */
+	expected: string[]
 }> = [
-	{ model: 'DailyAction', filter: {}, sort: { invoiceDate: -1 } },
-	{ model: 'DailyAction', filter: {}, sort: { invoiceDate: 1 } },
-	{ model: 'DailyAction', filter: { customerId: null } },
-	{ model: 'DailyAction', filter: { customerId: { $ne: 'c1' } } },
-	{ model: 'DailyAction', filter: { customerId: { $in: ['c1', null] } } },
-	{ model: 'DailyAction', filter: { customerId: { $nin: ['c1'] } } },
-	{ model: 'DailyAction', filter: { supplierId: { $exists: true } } },
-	{ model: 'DailyAction', filter: { supplierId: { $exists: false } } },
+	{
+		model: 'DailyAction',
+		filter: {},
+		sort: { invoiceDate: -1 },
+		expected: ['a2', 'a5', 'a3', 'a1', 'a4'],
+	},
+	{
+		model: 'DailyAction',
+		filter: {},
+		sort: { invoiceDate: 1 },
+		expected: ['a4', 'a1', 'a3', 'a2', 'a5'],
+	},
+	{
+		model: 'DailyAction',
+		filter: { customerId: null },
+		expected: ['a2', 'a3', 'a5'],
+	},
+	{
+		model: 'DailyAction',
+		filter: { customerId: { $ne: 'c1' } },
+		expected: ['a2', 'a3', 'a4', 'a5'],
+	},
+	{
+		model: 'DailyAction',
+		filter: { customerId: { $in: ['c1', null] } },
+		expected: ['a1', 'a2', 'a3', 'a5'],
+	},
+	{
+		model: 'DailyAction',
+		filter: { customerId: { $nin: ['c1'] } },
+		expected: ['a2', 'a3', 'a4', 'a5'],
+	},
+	{
+		model: 'DailyAction',
+		filter: { supplierId: { $exists: true } },
+		expected: ['a2'],
+	},
+	{
+		model: 'DailyAction',
+		filter: { supplierId: { $exists: false } },
+		expected: ['a1', 'a3', 'a4', 'a5'],
+	},
 	{
 		model: 'DailyAction',
 		filter: { invoiceDate: { $gte: at(2), $lte: at(3) } },
+		expected: ['a2', 'a3', 'a5'],
 	},
-	{ model: 'DailyAction', filter: { exchangeRateToPrimary: { $gt: 0.5 } } },
-	{ model: 'DailyAction', filter: { entryType: { $in: [] } } },
-	{ model: 'DailyAction', filter: { entryType: { $nin: [] } } },
+	{
+		model: 'DailyAction',
+		filter: { exchangeRateToPrimary: { $gt: 0.5 } },
+		expected: ['a1', 'a2'],
+	},
+	{ model: 'DailyAction', filter: { entryType: { $in: [] } }, expected: [] },
+	{
+		model: 'DailyAction',
+		filter: { entryType: { $nin: [] } },
+		expected: ['a1', 'a2', 'a3', 'a4', 'a5'],
+	},
 	{
 		model: 'DailyAction',
 		filter: { $or: [{ customerId: 'c1' }, { supplierId: 's1' }] },
+		expected: ['a1', 'a2'],
 	},
-	{ model: 'DailyAction', filter: { $nor: [{ entryType: 'RECEIPT_ENTRY' }] } },
+	{
+		model: 'DailyAction',
+		filter: { $nor: [{ entryType: 'RECEIPT_ENTRY' }] },
+		expected: ['a2', 'a3', 'a5'],
+	},
 	{
 		model: 'DailyAction',
 		filter: { customerName: { $regex: '^ali', $options: 'i' } },
+		expected: ['a1', 'a4'],
 	},
 	{
 		model: 'DailyAction',
 		filter: { 'createdBy._id': 'u-1' },
 		select: 'actionId customerName',
+		expected: ['a1', 'a2', 'a3', 'a4', 'a5'],
 	},
 	{
 		model: 'Products',
 		filter: { 'price.retailPrice': { $gte: 5 } },
 		sort: { 'price.retailPrice': -1 },
+		expected: ['pr3', 'pr1'],
 	},
-	{ model: 'Products', filter: { 'price.purchasePrice': { $exists: false } } },
-	{ model: 'Products', filter: { 'price.currency': 'USD', status: 'active' } },
+	{
+		model: 'Products',
+		filter: { 'price.purchasePrice': { $exists: false } },
+		expected: ['pr3'],
+	},
+	{
+		model: 'Products',
+		filter: { 'price.currency': 'USD', status: 'active' },
+		expected: ['pr1'],
+	},
 	// byte order like Mongo: 'Pot' < 'Tea' < 'pot' (language order would put 'pot' first)
-	{ model: 'Products', filter: {}, sort: { name: 1 } },
-	{ model: 'Products', filter: {}, sort: { name: -1 } },
-	{ model: 'Customer', filter: { 'openingBalances.direction': 'we_owe' } },
+	{
+		model: 'Products',
+		filter: {},
+		sort: { name: 1 },
+		expected: ['pr3', 'pr1', 'pr2'],
+	},
+	{
+		model: 'Products',
+		filter: {},
+		sort: { name: -1 },
+		expected: ['pr2', 'pr1', 'pr3'],
+	},
+	{
+		model: 'Customer',
+		filter: { 'openingBalances.direction': 'we_owe' },
+		expected: ['cu2'],
+	},
 	{
 		model: 'Customer',
 		filter: { 'openingBalances.currencyId': { $in: ['usd', 'syp'] } },
+		expected: ['cu1', 'cu2'],
 	},
 	// RegExp values are pattern matches (barcode collision check uses them)
-	{ model: 'Products', filter: { name: /^TEA$/i } },
+	{ model: 'Products', filter: { name: /^TEA$/i }, expected: ['pr1'] },
 	{
 		model: 'Products',
 		filter: { $or: [{ name: /^pot$/i }, { name: /^zzz$/ }] },
+		expected: ['pr2', 'pr3'],
 	},
-	{ model: 'Products', filter: { name: /^nothing-matches$/i } },
+	{ model: 'Products', filter: { name: /^nothing-matches$/i }, expected: [] },
 	// Today's Actions filters entry types this way (buildCaseInsensitiveRegexList)
 	{
 		model: 'DailyAction',
 		filter: {
 			entryType: { $in: [/^receipt_entry$/i, /^PAYMENT_ENTRY$/i] },
 		},
+		expected: ['a1', 'a2', 'a4'],
 	},
 	{
 		model: 'DailyAction',
 		filter: { entryType: { $nin: [/^receipt_entry$/i] } },
+		expected: ['a2', 'a3', 'a5'],
 	},
-	{ model: 'Supplier', filter: { aliases: { $in: [/^X$/i] } } },
-	{ model: 'Supplier', filter: { aliases: /^X$/i } },
-	{ model: 'Supplier', filter: { aliases: { $regex: '^y', $options: 'i' } } },
-	{ model: 'Supplier', filter: { aliases: 'x' } },
-	{ model: 'Supplier', filter: { aliases: { $in: ['y', 'z'] } } },
-	{ model: 'Invoice', filter: { 'items.productId': { $in: ['p1', 'p9'] } } },
-	{ model: 'Invoice', filter: { 'tenders.currencyId': 'usd' } },
-	{ model: 'Invoice', filter: { status: { $nin: ['draft', 'cancelled'] } } },
+	{
+		model: 'Supplier',
+		filter: { aliases: { $in: [/^X$/i] } },
+		expected: ['s1'],
+	},
+	{ model: 'Supplier', filter: { aliases: /^X$/i }, expected: ['s1'] },
+	{
+		model: 'Supplier',
+		filter: { aliases: { $regex: '^y', $options: 'i' } },
+		expected: ['s1'],
+	},
+	{ model: 'Supplier', filter: { aliases: 'x' }, expected: ['s1'] },
+	{
+		model: 'Supplier',
+		filter: { aliases: { $in: ['y', 'z'] } },
+		expected: ['s1'],
+	},
+	{
+		model: 'Invoice',
+		filter: { 'items.productId': { $in: ['p1', 'p9'] } },
+		expected: ['i1'],
+	},
+	{
+		model: 'Invoice',
+		filter: { 'tenders.currencyId': 'usd' },
+		expected: ['i1'],
+	},
+	{
+		model: 'Invoice',
+		filter: { status: { $nin: ['draft', 'cancelled'] } },
+		expected: ['i1', 'i3'],
+	},
 ]
 
-const MODELS: Record<string, mongoose.Model<any>> = {
-	DailyAction,
-	Supplier,
-	Invoice,
-	Products: Product,
-	Customer,
-} // eslint-disable-line @typescript-eslint/no-explicit-any
+const MODELS = { DailyAction, Supplier, Invoice, Products: Product, Customer }
 
-describe.skipIf(!enabled)('mongoQuery matches Mongo semantics', () => {
-	let conn: mongoose.Connection
+const BUSINESS_ID: Record<keyof typeof MODELS, string> = {
+	DailyAction: 'actionId',
+	Supplier: 'supplierId',
+	Invoice: 'invoiceId',
+	Products: 'productId',
+	Customer: 'customerId',
+}
 
+describe.skipIf(!enabled)('mongoQuery answers Mongo filters like Mongo', () => {
 	beforeAll(async () => {
-		conn = await mongoose
-			.createConnection(process.env.MONGO_TEST_URL!)
-			.asPromise()
-
 		for (const [name, docs] of Object.entries(FIXTURES)) {
-			const collection = conn.collection(MODELS[name].collection.collectionName)
 			const createdBy = { _id: 'u-1', displayName: 'Ana', createdAt: at(1) }
 			const stored = docs.map(doc => ({
-				_id: new mongoose.Types.ObjectId(),
+				_id: randomBytes(12).toString('hex'),
 				tenantId,
 				createdBy,
 				...doc,
 			}))
-
-			await collection.insertMany(stored)
-
 			const result: MapResult = {
 				rows: new Map(),
 				unmapped: new Map(),
 				errors: [],
 			}
 
-			// same path real data takes: raw Mongo doc → ETL rows
-			mapDocs(
-				SPECS.find(s => s.model === MODELS[name].modelName)!,
-				stored,
-				result,
-			)
+			mapDocs(SPECS.find(s => s.model === name)!, stored, result)
 
 			for (const [table, rows] of result.rows) {
 				if (rows.length)
@@ -265,45 +352,41 @@ describe.skipIf(!enabled)('mongoQuery matches Mongo semantics', () => {
 	})
 
 	afterAll(async () => {
-		await conn?.dropDatabase()
-		await conn?.close()
 		await closeDb()
 	})
 
-	it.each(CASES)('$model $filter', async ({ model, filter, sort, select }) => {
-		const Model = MODELS[model]
-		let query = conn
-			.collection(Model.collection.collectionName)
-			.find({ tenantId, ...filter })
+	it.each(CASES)(
+		'$model $filter',
+		async ({ model, filter, sort, select, expected }) => {
+			const name = model as keyof typeof MODELS
+			const found = await pgFind(MODELS[name], tenantId, filter, {
+				sort,
+				select,
+			})
 
-		if (sort) query = query.sort(sort as never)
+			expect(found.map(doc => doc[BUSINESS_ID[name]])).toEqual(expected)
+		},
+	)
 
-		const fromMongo = (await query.toArray()) as Doc[]
-		const fromPg = await pgFind(Model, tenantId, filter, { sort, select })
-		const ids = (docs: Doc[]) => docs.map(doc => String(doc._id))
+	it('returns only the selected fields plus _id', async () => {
+		const found = await pgFind(
+			DailyAction,
+			tenantId,
+			{},
+			{ select: 'actionId customerName' },
+		)
 
-		expect(ids(fromPg)).toEqual(ids(fromMongo))
-
-		if (select) {
-			const projection = Object.fromEntries(select.split(' ').map(f => [f, 1]))
-			const mongoProjected = (await conn
-				.collection(Model.collection.collectionName)
-				.find({ tenantId, ...filter }, { projection })
-				.toArray()) as Doc[]
-
-			expect(normalize(fromPg)).toEqual(normalize(mongoProjected))
-		}
+		expect(found.map(({ _id, ...rest }) => [typeof _id, rest])).toEqual([
+			['string', { actionId: 'a1', customerName: 'Ali' }],
+			['string', { actionId: 'a2' }],
+			['string', { actionId: 'a3' }],
+			['string', { actionId: 'a4', customerName: 'ALINA' }],
+			['string', { actionId: 'a5' }],
+		])
 	})
 
-	it('$addToSet appends only when missing, like Mongo', async () => {
-		const collection = conn.collection(Supplier.collection.collectionName)
-
+	it('$addToSet appends only when missing', async () => {
 		for (const alias of ['y', 'z']) {
-			await collection.updateMany(
-				{ tenantId, supplierId: { $in: ['s1', 's3'] } },
-				{ $addToSet: { aliases: alias } },
-			)
-
 			await pgUpdateMany(
 				Supplier,
 				tenantId,
@@ -312,15 +395,18 @@ describe.skipIf(!enabled)('mongoQuery matches Mongo semantics', () => {
 			)
 		}
 
-		const mongo = await collection
-			.find({ tenantId })
-			.sort({ supplierId: 1 })
-			.toArray()
-		const pg = await pgFind(Supplier, tenantId, {}, { sort: { supplierId: 1 } })
-
-		expect(pg.map(doc => doc.aliases ?? null)).toEqual(
-			mongo.map(doc => doc.aliases ?? null),
+		const suppliers = await pgFind(
+			Supplier,
+			tenantId,
+			{},
+			{ sort: { supplierId: 1 } },
 		)
+
+		expect(suppliers.map(doc => doc.aliases ?? null)).toEqual([
+			['x', 'y', 'z'],
+			[],
+			['y', 'z'],
+		])
 	})
 
 	it('refuses what it cannot translate', async () => {

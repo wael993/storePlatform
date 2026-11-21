@@ -1,4 +1,4 @@
-import mongoose, { Document, Schema } from 'mongoose'
+import { defineModel, Schema } from '../db/modelSchema'
 import { tenantScopedSchema } from '../shared/mongodb/tenantScopedModel'
 import { LabelTemplateResponse } from '../shared/types/api'
 
@@ -91,7 +91,7 @@ export const SYSTEM_LABEL_LAYOUT: LabelLayout = {
 	],
 }
 
-export interface ILabelTemplate extends Document {
+export interface ILabelTemplate {
 	tenantId: string
 	templateId: string
 	name: string
@@ -111,7 +111,7 @@ export interface ILabelTemplate extends Document {
 	}
 }
 
-const LabelFieldSchema = new Schema<LabelField>(
+const LabelFieldSchema = new Schema(
 	{
 		id: { type: String, required: true },
 		type: { type: String, required: true, enum: LABEL_FIELD_TYPES },
@@ -126,7 +126,7 @@ const LabelFieldSchema = new Schema<LabelField>(
 	{ _id: false },
 )
 
-const LabelLayoutSchema = new Schema<LabelLayout>(
+const LabelLayoutSchema = new Schema(
 	{
 		width: { type: Number, required: true },
 		height: { type: Number, required: true },
@@ -135,7 +135,7 @@ const LabelLayoutSchema = new Schema<LabelLayout>(
 	{ _id: false },
 )
 
-const LabelTemplateSchema = new Schema<ILabelTemplate>(
+const LabelTemplateSchema = new Schema(
 	{
 		templateId: { type: String, required: true },
 		name: { type: String, required: true, trim: true },
@@ -146,18 +146,8 @@ const LabelTemplateSchema = new Schema<ILabelTemplate>(
 )
 
 tenantScopedSchema(LabelTemplateSchema)
-LabelTemplateSchema.path('tenantId').index(false)
-LabelTemplateSchema.index({ tenantId: 1, templateId: 1 }, { unique: true })
-LabelTemplateSchema.index(
-	{ tenantId: 1 },
-	{ unique: true, partialFilterExpression: { isDefault: true } },
-)
 
-export const LabelTemplate = mongoose.model<ILabelTemplate>(
-	'LabelTemplate',
-	LabelTemplateSchema,
-	'labelTemplates',
-)
+export const LabelTemplate = defineModel('LabelTemplate', LabelTemplateSchema)
 
 export const isLabelFieldType = (value: string): value is LabelFieldType =>
 	LABEL_FIELD_TYPES.includes(value as LabelFieldType)

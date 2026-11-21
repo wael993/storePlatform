@@ -1,6 +1,5 @@
 import { and, eq, sql, SQL } from 'drizzle-orm'
 import { getTableConfig, PgTable } from 'drizzle-orm/pg-core'
-import { Model } from 'mongoose'
 
 import {
 	ALL_TENANTS,
@@ -13,6 +12,7 @@ import {
 	TenantScope,
 } from '.'
 import { Doc, MapResult, mapDocs, Row, Spec, SPECS } from './etl/mongoToPg'
+import { buildDocument, Model } from './modelSchema'
 import * as t from './schema'
 
 /**
@@ -522,23 +522,17 @@ export const findDoc = async (
 	(await findDocs(table, tenantId, { where, limit: 1, db, lock }))[0] ?? null
 
 /**
- * Create one document like `new Model(payload).save()`: the Mongoose model still
- * validates, casts and fills defaults (no connection needed), then the ETL
- * mapping writes the row and its children. A field with no column is an error.
- * shortcut: Mongoose kept as a validation-only library; replace in PG-MIG-6.
+ * Create one document: the model's rules (`modelSchema.ts`) validate, cast and fill
+ * defaults, then the ETL mapping writes the row and its children.
+ * A field with no column is an error.
  */
 export const insertDoc = async (
-	model: Model<any>, // eslint-disable-line @typescript-eslint/no-explicit-any
+	model: Model,
 	payload: Doc,
 	db: Executor = getDb(),
 ): Promise<Doc> => {
 	const spec = specForModel(model)
-	const document = new model(payload)
-
-	document.initializeTimestamps?.() // like save(): createdAt/updatedAt in the returned doc too
-	await document.validate()
-
-	const plain = document.toObject() as Doc
+	const plain = buildDocument(model, payload, { isNew: true })
 	const rows = writeRows(spec, plain)
 
 	await db.insert(spec.table).values((rows.get(spec.table) ?? []) as never)
@@ -549,7 +543,7 @@ export const insertDoc = async (
 		}
 	}
 
-	return { ...plain, _id: String(plain._id) }
+	return plain
 }
 
 const writeRows = (spec: Spec, plain: Doc) => {
@@ -601,7 +595,7 @@ const deleteChildren = async (
  * replaces child arrays, returns the updated lean doc or null when nothing matched.
  */
 export const updateDoc = (
-	model: Model<any>, // eslint-disable-line @typescript-eslint/no-explicit-any
+	model: Model,
 	tenantId: TenantScope,
 	where: SQL,
 	payload: Doc,
@@ -613,11 +607,12 @@ export const updateDoc = (
 
 		if (!existing) return null
 
-		const document = new model({ ...existing, ...payload })
-
-		await document.validate(Object.keys(payload))
-
-		const rows = writeRows(spec, document.toObject() as Doc)
+		const document = buildDocument(
+			model,
+			{ ...existing, ...payload },
+			{ isNew: false, onlyPaths: Object.keys(payload) },
+		)
+		const rows = writeRows(spec, document)
 		const changes: Row = { ...(rows.get(spec.table) ?? [])[0] }
 		const idColumn = column(spec.table, 'id')
 
@@ -662,9 +657,7 @@ export const deleteDocs = (
 		return docs
 	})
 
-export const specForModel = (
-	model: Model<any>, // eslint-disable-line @typescript-eslint/no-explicit-any
-): Spec => {
+export const specForModel = (model: Model): Spec => {
 	const spec = SPECS.find(s => s.model === model.modelName)
 
 	if (!spec) throw new Error(`no Postgres table for model ${model.modelName}`)
@@ -674,7 +667,7 @@ export const specForModel = (
 
 /** `Model.insertMany(docs)` equivalent (validated one by one, like `create`). */
 export const insertDocs = async (
-	model: Model<any>, // eslint-disable-line @typescript-eslint/no-explicit-any
+	model: Model,
 	docs: Doc[],
 	db: Executor = getDb(),
 	// eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -691,7 +684,7 @@ export const insertDocs = async (
  * back (validated, row locked). Throws when the row is gone, like Mongoose.
  */
 export const saveDoc = async (
-	model: Model<any>, // eslint-disable-line @typescript-eslint/no-explicit-any
+	model: Model,
 	tenantId: TenantScope,
 	doc: Doc,
 	tx?: DbTx,

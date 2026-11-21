@@ -1,7 +1,7 @@
-import mongoose, { Schema, Document } from 'mongoose'
+import { defineModel, Schema } from '../db/modelSchema'
 import { tenantScopedSchema } from '../shared/mongodb/tenantScopedModel'
 
-export interface ICategory extends Document {
+export interface ICategory {
 	tenantId: string
 	name: string
 	categoryId: string
@@ -21,7 +21,7 @@ export interface ICategory extends Document {
 	}
 }
 
-const CategorySchema = new Schema<ICategory>({
+const CategorySchema = new Schema({
 	name: { type: String, required: true, index: true },
 	categoryId: { type: String, required: true, index: true },
 	description: { type: String },
@@ -30,5 +30,4 @@ const CategorySchema = new Schema<ICategory>({
 
 tenantScopedSchema(CategorySchema)
 
-CategorySchema.index({ tenantId: 1, categoryId: 1 }, { unique: true })
-export const Category = mongoose.model<ICategory>('Category', CategorySchema)
+export const Category = defineModel('Category', CategorySchema)

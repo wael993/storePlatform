@@ -1,5 +1,5 @@
 import { and, asc, eq, isNull, notInArray, or, sql } from 'drizzle-orm'
-import { Types } from 'mongoose'
+import { newObjectId } from '../modelSchema'
 
 import { DbTx, Executor, getDb, inTransaction, requireTenantId } from '..'
 import { BusinessLogicError } from '../../middleware/errorHandler'
@@ -203,7 +203,7 @@ export const raiseInvoiceNumberFloors = async (db: DbTx, tenantId: string) => {
 	await db
 		.insert(sync)
 		.values({
-			id: new Types.ObjectId().toHexString(),
+			id: newObjectId(),
 			tenantId: requireTenantId(tenantId),
 			nextBlockStart: selling,
 			minOnlineInvoiceNumber: selling,
@@ -245,7 +245,7 @@ const reserveOfflineBlock = async (
 	const [row] = await db
 		.insert(sync)
 		.values({
-			id: new Types.ObjectId().toHexString(),
+			id: newObjectId(),
 			tenantId: requireTenantId(tenantId),
 			[nextKey]: latest + blockSize,
 			[floorKey]: latest + blockSize,

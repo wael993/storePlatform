@@ -1,8 +1,8 @@
-import mongoose, { Schema, Document } from 'mongoose'
+import { defineModel, Schema } from '../db/modelSchema'
 import { tenantScopedSchema } from '../shared/mongodb/tenantScopedModel'
 import { InvoicePaymentStatus, InvoiceStatus } from '../shared/globalEnums'
 
-export interface ISellingInvoiceItem extends Document {
+export interface ISellingInvoiceItem {
 	tenantId: string
 	sellingInvoiceId: string
 	customerId?: string
@@ -40,7 +40,7 @@ export interface ISellingInvoiceItem extends Document {
 	}
 }
 
-const SellingInvoiceItemSchema = new Schema<ISellingInvoiceItem>({
+const SellingInvoiceItemSchema = new Schema({
 	sellingInvoiceId: { type: String, required: true, index: true },
 	customerId: { type: String },
 	invoiceNumber: { type: String, required: true, index: true },
@@ -61,12 +61,8 @@ const SellingInvoiceItemSchema = new Schema<ISellingInvoiceItem>({
 })
 
 tenantScopedSchema(SellingInvoiceItemSchema)
-SellingInvoiceItemSchema.index(
-	{ tenantId: 1, sellingInvoiceId: 1 },
-	{ unique: true, sparse: true },
-)
 
-export const SellingInvoiceItem = mongoose.model<ISellingInvoiceItem>(
+export const SellingInvoiceItem = defineModel(
 	'SellingInvoiceItem',
 	SellingInvoiceItemSchema,
 )

@@ -1,4 +1,4 @@
-import mongoose, { Schema, Document } from 'mongoose'
+import { defineModel, Schema } from '../db/modelSchema'
 
 export const COLUMN_CONFIG_LIST_TYPES = [
 	'products',
@@ -18,7 +18,7 @@ export interface IColumnConfig {
 	isDefault: boolean
 }
 
-export interface IUserSettings extends Document {
+export interface IUserSettings {
 	tenantId: string
 	userId: string
 	productsPerPage: number
@@ -29,7 +29,7 @@ export interface IUserSettings extends Document {
 	updatedAt: Date
 }
 
-const UserSettingsSchema: Schema<IUserSettings> = new mongoose.Schema(
+const UserSettingsSchema = new Schema(
 	{
 		tenantId: {
 			type: String,
@@ -80,10 +80,5 @@ const UserSettingsSchema: Schema<IUserSettings> = new mongoose.Schema(
 )
 
 // Create a compound index for tenant and user to ensure uniqueness
-UserSettingsSchema.index({ tenantId: 1, userId: 1 }, { unique: true })
 
-export default mongoose.model<IUserSettings>(
-	'UserSettings',
-	UserSettingsSchema,
-	'userSettings',
-)
+export default defineModel('UserSettings', UserSettingsSchema)

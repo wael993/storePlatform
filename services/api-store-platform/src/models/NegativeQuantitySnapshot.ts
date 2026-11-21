@@ -1,4 +1,4 @@
-import mongoose, { Document, Schema } from 'mongoose'
+import { defineModel, Schema } from '../db/modelSchema'
 import { tenantScopedSchema } from '../shared/mongodb/tenantScopedModel'
 
 export const NEGATIVE_QUANTITY_DIGEST = 'NEGATIVE_QUANTITY_DIGEST'
@@ -23,7 +23,7 @@ export const isProductDigestType = (
 	typeof value === 'string' &&
 	PRODUCT_DIGEST_TYPES.includes(value as ProductDigestType)
 
-export interface INegativeQuantitySnapshot extends Document {
+export interface INegativeQuantitySnapshot {
 	tenantId: string
 	type: ProductDigestType
 	runAt: Date
@@ -37,36 +37,33 @@ export interface INegativeQuantitySnapshot extends Document {
 	}
 }
 
-const NegativeQuantitySnapshotSchema: Schema<INegativeQuantitySnapshot> =
-	new mongoose.Schema(
-		{
-			type: {
-				type: String,
-				required: true,
-				enum: PRODUCT_DIGEST_TYPES,
-			},
-			runAt: {
-				type: Date,
-				required: true,
-			},
-			productIds: {
-				type: [String],
-				required: true,
-			},
-			count: {
-				type: Number,
-				required: true,
-				min: 1,
-			},
+const NegativeQuantitySnapshotSchema = new Schema(
+	{
+		type: {
+			type: String,
+			required: true,
+			enum: PRODUCT_DIGEST_TYPES,
 		},
-		{ timestamps: true },
-	)
+		runAt: {
+			type: Date,
+			required: true,
+		},
+		productIds: {
+			type: [String],
+			required: true,
+		},
+		count: {
+			type: Number,
+			required: true,
+			min: 1,
+		},
+	},
+	{ timestamps: true },
+)
 
 tenantScopedSchema(NegativeQuantitySnapshotSchema)
-NegativeQuantitySnapshotSchema.index({ tenantId: 1, type: 1 }, { unique: true })
 
-export const NegativeQuantitySnapshot =
-	mongoose.model<INegativeQuantitySnapshot>(
-		'NegativeQuantitySnapshot',
-		NegativeQuantitySnapshotSchema,
-	)
+export const NegativeQuantitySnapshot = defineModel(
+	'NegativeQuantitySnapshot',
+	NegativeQuantitySnapshotSchema,
+)

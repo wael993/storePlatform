@@ -1,6 +1,6 @@
-import mongoose, { Document, Schema } from 'mongoose'
+import { defineModel, Schema } from '../db/modelSchema'
 
-export interface IInvoiceSettings extends Document {
+export interface IInvoiceSettings {
 	tenantId: string
 	noMergeInvoiceLines: boolean
 	allowOversell: boolean
@@ -16,7 +16,7 @@ export interface IInvoiceSettings extends Document {
 	updatedAt: Date
 }
 
-const InvoiceSettingsSchema = new Schema<IInvoiceSettings>(
+const InvoiceSettingsSchema = new Schema(
 	{
 		tenantId: {
 			type: String,
@@ -77,8 +77,4 @@ const InvoiceSettingsSchema = new Schema<IInvoiceSettings>(
 	{ timestamps: true },
 )
 
-export default mongoose.model<IInvoiceSettings>(
-	'InvoiceSettings',
-	InvoiceSettingsSchema,
-	'invoiceSettings',
-)
+export default defineModel('InvoiceSettings', InvoiceSettingsSchema)

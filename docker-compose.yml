@@ -1,10 +1,9 @@
-# Root .env → api (Mongo, JWT, Redis, AI). Same DB as npm run dev when .env matches services/api-store-platform/.env
+# Root .env → api (DATABASE_URL, JWT, Redis, AI). Same DB as npm run dev when .env matches services/api-store-platform/.env
 services:
   api:
     build:
       context: .
       dockerfile: services/api-store-platform/Dockerfile
-    # on-failure: the example Mongo URI exits 0 and must stay stopped
     restart: on-failure
     ports:
       - '3001:3001'

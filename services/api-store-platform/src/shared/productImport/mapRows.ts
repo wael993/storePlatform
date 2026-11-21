@@ -19,7 +19,7 @@ export type SourceRow = {
 	values?: Record<string, string>
 }
 
-/** Copy fields — `{ ...mongooseSubdoc }` drops getter-backed `values`. */
+/** Plain copy of a stored source row, plus the file it came from. */
 export const toPlainSourceRow = (
 	row: {
 		fileName: string

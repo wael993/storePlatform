@@ -1,7 +1,7 @@
-import { Decimal128, ObjectId } from 'mongodb'
 import { describe, expect, it } from 'vitest'
 
 import { MapResult, mapDocs, SPECS } from '../db/etl/mongoToPg'
+import { newObjectId } from '../db/modelSchema'
 import * as t from '../db/schema'
 
 const spec = (model: string) => SPECS.find(s => s.model === model)!
@@ -16,7 +16,7 @@ const run = (model: string, docs: Record<string, unknown>[]) => {
 
 describe('Mongo → Postgres ETL mapping', () => {
 	it('keeps money exact and flattens price', () => {
-		const _id = new ObjectId()
+		const _id = newObjectId()
 		const { rows, unmapped } = run('Products', [
 			{
 				_id,
@@ -29,17 +29,17 @@ describe('Mongo → Postgres ETL mapping', () => {
 		])
 		const row = rows.get(t.products)![0]
 
-		expect(row.id).toBe(_id.toHexString())
+		expect(row.id).toBe(_id)
 		expect(row.retailPrice).toBe('0.30000000000000004') // no rounding
 		expect(row.purchasePrice).toBe('2')
 		expect(row.priceCurrency).toBe('USD')
 		expect(row.createdById).toBe('u-1')
-		expect(row.createdAt).toEqual(_id.getTimestamp()) // model had no timestamps
+		expect(row.createdAt).toEqual(new Date(0)) // no timestamps: falls back to createdBy.createdAt
 		expect(unmapped.size).toBe(0)
 	})
 
 	it('explodes invoice arrays into child rows linked to the parent id', () => {
-		const _id = new ObjectId()
+		const _id = newObjectId()
 		const { rows } = run('Invoice', [
 			{
 				_id,
@@ -53,7 +53,7 @@ describe('Mongo → Postgres ETL mapping', () => {
 					{
 						currencyId: 'c-1',
 						name: 'USD',
-						exchangeRate: Decimal128.fromString('1.25'),
+						exchangeRate: '1.25',
 						isPrimary: true,
 						amount: 6,
 						paidAmount: 6,
@@ -68,8 +68,8 @@ describe('Mongo → Postgres ETL mapping', () => {
 		const items = rows.get(t.invoiceItems)!
 
 		expect(items.map(i => [i.position, i.productId, i.invoiceRowId])).toEqual([
-			[0, 'p-1', _id.toHexString()],
-			[1, 'p-2', _id.toHexString()],
+			[0, 'p-1', _id],
+			[1, 'p-2', _id],
 		])
 
 		expect(items[0].tenantId).toBe('ten-1')
@@ -81,7 +81,7 @@ describe('Mongo → Postgres ETL mapping', () => {
 	it('turns the cash balances map into one row per currency', () => {
 		const { rows } = run('CashAccount', [
 			{
-				_id: new ObjectId(),
+				_id: newObjectId(),
 				tenantId: 'ten-1',
 				cashAccountId: 'ca-1',
 				warehouseId: 'w-1',
@@ -110,7 +110,7 @@ describe('Mongo → Postgres ETL mapping', () => {
 	it('reports fields that would be dropped instead of losing them', () => {
 		const { unmapped } = run('Unit', [
 			{
-				_id: new ObjectId(),
+				_id: newObjectId(),
 				tenantId: 'ten-1',
 				unitId: 'u',
 				name: 'kg',
@@ -124,7 +124,7 @@ describe('Mongo → Postgres ETL mapping', () => {
 	it('drops only the listed legacy fields', () => {
 		const { rows, unmapped } = run('Products', [
 			{
-				_id: new ObjectId(),
+				_id: newObjectId(),
 				tenantId: 'ten-1',
 				productId: 'p-1',
 				name: 'Tea',

@@ -18,7 +18,7 @@ Before each implementation, read the matching files under [`architecture/`](arch
 
 | Area | File | Open work (short) |
 | --- | --- | --- |
-| Roadmap | [roadmap.md](backlog/roadmap.md) | Close the Postgres switch → remove Mongo (after 2026-12-04) → structure → clean code |
+| Roadmap | [roadmap.md](backlog/roadmap.md) | Close the Postgres switch → structure → clean code |
 | Postgres | [postgres-audit.md](backlog/postgres-audit.md) | Smoke findings S-1/5/7/8 + S-4 retest (row 2.5); Part B checks (indexes, security, backup 9.3/9.8, monitoring); proofs P1, P3–P10 |
 | QA | [smoke-test-plan.md](backlog/smoke-test-plan.md) | Smoke test from zero (★ = critical path) |
 | eLearning | [elearning-onboarding.md](backlog/elearning-onboarding.md) | EL-1 Welcome-page card linking to the PDF folder |
