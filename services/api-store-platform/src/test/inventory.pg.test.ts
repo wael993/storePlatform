@@ -9,7 +9,7 @@ import {
 	claimWarehouseTransferLegs,
 	purchaseInventoryAdjustment,
 } from '../db/repos/inventory'
-import { pgFind } from '../db/mongoQuery'
+import { pgFind } from '../db/filterQuery'
 import { inventories } from '../db/schema'
 import { Inventory } from '../models/Inventory'
 import { StockMoving } from '../models/StockMovings'

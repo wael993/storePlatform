@@ -1,5 +1,5 @@
 import { BusinessLogicError } from '../../middleware/errorHandler'
-import { pgFind, pgFindOne, pgFindOneAndUpdate } from '../../db/mongoQuery'
+import { pgFind, pgFindOne, pgFindOneAndUpdate } from '../../db/filterQuery'
 import { BuyingInvoice } from '../../models/BuyingInvoices'
 import { Customer, type ICustomer } from '../../models/Customer'
 import { DailyAction } from '../../models/DailyAction'
@@ -7,10 +7,10 @@ import { Invoice } from '../../models/Invoice'
 import { SellingInvoiceItem } from '../../models/SellingInvoices'
 import { ERROR_CODES } from '../../shared/errorCodes'
 import logger, { EntityType } from '../../shared/logger/logger'
-import MongodbController from '../../shared/mongodb/mongodbController'
+import DocumentController from '../../shared/documents/documentController'
 import {
 	filterByWarehouseAcl,
-	warehouseAclMongoFilter,
+	warehouseAclFilter,
 } from '../../shared/warehouseAccess'
 import { loadCashCurrencyRates } from '../../shared/cashAccounts/posting'
 import CurrencySettings from '../../models/CurrencySettings'
@@ -85,7 +85,7 @@ export const omitReceivableIfHidden = (
 
 export default class CustomerController {
 	constructor(
-		private mongoDbClient: MongodbController,
+		private documentController: DocumentController,
 		private invoiceCollaborator: CustomerInvoiceCollaborator,
 	) {}
 
@@ -103,7 +103,7 @@ export default class CustomerController {
 		// not cached: totals depend on the caller's warehouse scope
 		const tenantId = this.getTenantId(requestContext)
 
-		const customers = await this.mongoDbClient.getDocuments({
+		const customers = await this.documentController.getDocuments({
 			requestContext,
 			collectionName: COLLECTION_NAMES.CUSTOMERS,
 			model: Customer,
@@ -111,7 +111,7 @@ export default class CustomerController {
 		})
 
 		// ACL scope, same as the detail page; other warehouses' invoices stay in Postgres
-		const warehouseAcl = warehouseAclMongoFilter(requestContext) ?? {}
+		const warehouseAcl = warehouseAclFilter(requestContext) ?? {}
 		const dailyActions = await this.invoiceCollaborator.getDailyActions(
 			requestContext,
 			{},
@@ -208,7 +208,7 @@ export default class CustomerController {
 		requestContext: RequestContext,
 	): Promise<CustomerResponse | null> {
 		const customer =
-			await this.mongoDbClient.getDocumentByField<CustomerDocument>(
+			await this.documentController.getDocumentByField<CustomerDocument>(
 				requestContext,
 				COLLECTION_NAMES.CUSTOMERS,
 				Customer,
@@ -336,20 +336,20 @@ export default class CustomerController {
 		}
 
 		logger.info('Saving customer to database.', {
-			entity: EntityType.MONGODB,
+			entity: EntityType.DATABASE,
 			tenantId: tenantContext.tenantId,
 			customerId,
 			name,
 		})
 
-		const createCustomerResponse = await this.mongoDbClient.createDocument(
+		const createCustomerResponse = await this.documentController.createDocument(
 			{ collectionName: COLLECTION_NAMES.CUSTOMERS, data: customerData },
 			Customer,
 			requestContext,
 		)
 
 		logger.info('Customer created successfully.', {
-			entity: EntityType.MONGODB,
+			entity: EntityType.DATABASE,
 			tenantId: tenantContext.tenantId,
 			customerId,
 			name,
@@ -509,7 +509,7 @@ export default class CustomerController {
 			)
 		}
 
-		const deleteResponse = await this.mongoDbClient.deleteDocument(
+		const deleteResponse = await this.documentController.deleteDocument(
 			{ collectionName: COLLECTION_NAMES.CUSTOMERS, id: customerId },
 			requestContext,
 			Customer,
@@ -543,7 +543,7 @@ export default class CustomerController {
 			}
 
 			try {
-				await this.mongoDbClient.deleteDocument(
+				await this.documentController.deleteDocument(
 					{ collectionName: COLLECTION_NAMES.CUSTOMERS, id: customerId },
 					requestContext,
 					Customer,

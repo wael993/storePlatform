@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { MapResult, mapDocs, SPECS } from '../db/etl/mongoToPg'
+import { MapResult, mapDocs, SPECS } from '../db/docRows'
 import { newObjectId } from '../db/modelSchema'
 import * as t from '../db/schema'
 
@@ -14,7 +14,7 @@ const run = (model: string, docs: Record<string, unknown>[]) => {
 	return result
 }
 
-describe('Mongo → Postgres ETL mapping', () => {
+describe('document → Postgres rows mapping', () => {
 	it('keeps money exact and flattens price', () => {
 		const _id = newObjectId()
 		const { rows, unmapped } = run('Products', [

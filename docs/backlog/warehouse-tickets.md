@@ -131,7 +131,7 @@ Document the two write errors:
 
 ### Do only if product wants warehouse-local last price
 
-`$match` invoices with `warehouseMongoFilter` (WH-ARCH-2). If effective scope is `null`, keep tenant-wide (owner).
+`$match` invoices with `warehouseFilter` (WH-ARCH-2). If effective scope is `null`, keep tenant-wide (owner).
 
 ### Acceptance
 

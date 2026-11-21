@@ -1,5 +1,5 @@
 import { defineModel, Schema } from '../db/modelSchema'
-import { tenantScopedSchema } from '../shared/mongodb/tenantScopedModel'
+import { tenantScopedSchema } from '../shared/documents/tenantScopedModel'
 import { LabelTemplateResponse } from '../shared/types/api'
 
 export const SYSTEM_LABEL_TEMPLATE_ID = 'system'

@@ -1,4 +1,4 @@
-import type { Sort } from '../../db/mongoQuery'
+import type { Sort } from '../../db/filterQuery'
 import type { DbTx } from '../../db'
 
 import logger, { EntityType } from '../logger/logger'
@@ -59,7 +59,7 @@ interface DeleteDocumentsContext {
 	fieldValues: string[]
 }
 
-export default class MongodbController {
+export default class DocumentController {
 	public async getDocuments<T>({
 		requestContext,
 		collectionName,
@@ -77,7 +77,7 @@ export default class MongodbController {
 			)
 
 			logger.debug(`List documents for resource: ${collectionName}`, {
-				entity: EntityType.MONGODB,
+				entity: EntityType.DATABASE,
 				userId: requestContext.userId,
 				sort,
 			})
@@ -86,7 +86,7 @@ export default class MongodbController {
 		} catch (error: any) {
 			logger.error(
 				`Error listing documents for resource ${collectionName}: ${error?.message || error}`,
-				{ entity: EntityType.MONGODB, userId: requestContext.userId },
+				{ entity: EntityType.DATABASE, userId: requestContext.userId },
 			)
 
 			throw error
@@ -94,7 +94,7 @@ export default class MongodbController {
 			const endTime = new Date().getTime()
 
 			logger.debug(`LIST ${collectionName}: ${endTime - startTime} ms`, {
-				entity: EntityType.MONGODB,
+				entity: EntityType.DATABASE,
 			})
 		}
 	}
@@ -123,7 +123,7 @@ export default class MongodbController {
 			logger.debug(
 				`Get document by field for resource: ${resource}, field: ${fieldName}`,
 				{
-					entity: EntityType.MONGODB,
+					entity: EntityType.DATABASE,
 					userId: requestContext.userId,
 					fieldName,
 					fieldValue,
@@ -135,7 +135,7 @@ export default class MongodbController {
 			logger.error(
 				`Error getting document by field for resource ${resource}, field ${fieldName}: ${error?.message || error}`,
 				{
-					entity: EntityType.MONGODB,
+					entity: EntityType.DATABASE,
 					userId: requestContext.userId,
 					fieldName,
 					fieldValue,
@@ -147,7 +147,7 @@ export default class MongodbController {
 			const endTime = new Date().getTime()
 
 			logger.debug(`READ_ONE ${resource}: ${endTime - startTime} ms`, {
-				entity: EntityType.MONGODB,
+				entity: EntityType.DATABASE,
 			})
 		}
 	}
@@ -158,7 +158,7 @@ export default class MongodbController {
 		requestContext: RequestContext,
 	): Promise<{ _id: string }> {
 		logger.debug(`Creating document for resource: ${collectionName}`, {
-			entity: EntityType.MONGODB,
+			entity: EntityType.DATABASE,
 			userId: requestContext.userId,
 			data,
 		})
@@ -174,7 +174,7 @@ export default class MongodbController {
 		logger.debug(
 			`Created document for resource: ${collectionName} with id: ${result._id}`,
 			{
-				entity: EntityType.MONGODB,
+				entity: EntityType.DATABASE,
 				result,
 			},
 		)

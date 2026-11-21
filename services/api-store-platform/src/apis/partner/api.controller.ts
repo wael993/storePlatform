@@ -1,5 +1,5 @@
 import { v4 as uuidv4 } from 'uuid'
-import { pgFind, pgFindOne } from '../../db/mongoQuery'
+import { pgFind, pgFindOne } from '../../db/filterQuery'
 
 import { BusinessLogicError } from '../../middleware/errorHandler'
 import { BuyingInvoice } from '../../models/BuyingInvoices'
@@ -8,7 +8,7 @@ import { Invoice } from '../../models/Invoice'
 import { Partner } from '../../models/Partner'
 import { ERROR_CODES } from '../../shared/errorCodes'
 import logger, { EntityType } from '../../shared/logger/logger'
-import MongodbController from '../../shared/mongodb/mongodbController'
+import DocumentController from '../../shared/documents/documentController'
 import { filterByWarehouseAcl } from '../../shared/warehouseAccess'
 import { loadCashCurrencyRates } from '../../shared/cashAccounts/posting'
 import type { CostCurrencyRate } from '../../shared/inventoryCost'
@@ -51,7 +51,7 @@ export type PartnerDailyActionCollaborator = {
 
 export default class PartnerController {
 	constructor(
-		private mongoDbClient: MongodbController,
+		private documentController: DocumentController,
 		private dailyActions: PartnerDailyActionCollaborator,
 	) {}
 
@@ -69,7 +69,7 @@ export default class PartnerController {
 		// not cached: entries depend on the caller's warehouse scope
 		const tenantId = this.getTenantId(requestContext)
 
-		const partners = await this.mongoDbClient.getDocuments({
+		const partners = await this.documentController.getDocuments({
 			requestContext,
 			collectionName: COLLECTION_NAMES.PARTNERS,
 			model: Partner,
@@ -123,7 +123,7 @@ export default class PartnerController {
 		requestContext: RequestContext,
 	): Promise<PartnersResponse['data'][number] | null> {
 		const partner =
-			await this.mongoDbClient.getDocumentByField<PartnerDocument>(
+			await this.documentController.getDocumentByField<PartnerDocument>(
 				requestContext,
 				COLLECTION_NAMES.PARTNERS,
 				Partner,
@@ -283,20 +283,20 @@ export default class PartnerController {
 		}
 
 		logger.info('Saving partner to database.', {
-			entity: EntityType.MONGODB,
+			entity: EntityType.DATABASE,
 			tenantId: tenantContext.tenantId,
 			partnerId: partnerData._id,
 			name,
 		})
 
-		const createPartnerResponse = await this.mongoDbClient.createDocument(
+		const createPartnerResponse = await this.documentController.createDocument(
 			{ collectionName: COLLECTION_NAMES.PARTNERS, data: partnerData },
 			Partner,
 			requestContext,
 		)
 
 		logger.info('Partner created successfully.', {
-			entity: EntityType.MONGODB,
+			entity: EntityType.DATABASE,
 			tenantId: tenantContext.tenantId,
 			partnerId: partnerData._id,
 			name,
@@ -383,7 +383,7 @@ export default class PartnerController {
 			)
 		}
 
-		const deleteResponse = await this.mongoDbClient.deleteDocument(
+		const deleteResponse = await this.documentController.deleteDocument(
 			{ collectionName: COLLECTION_NAMES.PARTNERS, id: partnerId },
 			requestContext,
 			Partner,
@@ -417,7 +417,7 @@ export default class PartnerController {
 			}
 
 			try {
-				await this.mongoDbClient.deleteDocument(
+				await this.documentController.deleteDocument(
 					{ collectionName: COLLECTION_NAMES.PARTNERS, id: partnerId },
 					requestContext,
 					Partner,

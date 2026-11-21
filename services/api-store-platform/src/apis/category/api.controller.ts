@@ -1,10 +1,10 @@
-import { pgFind, pgFindOne } from '../../db/mongoQuery'
+import { pgFind, pgFindOne } from '../../db/filterQuery'
 import { BusinessLogicError } from '../../middleware/errorHandler'
 import { Category } from '../../models/Category'
 import { Product } from '../../models/Products'
 import { ERROR_CODES } from '../../shared/errorCodes'
 import logger, { EntityType } from '../../shared/logger/logger'
-import MongodbController from '../../shared/mongodb/mongodbController'
+import DocumentController from '../../shared/documents/documentController'
 import { redisCache } from '../../shared/cache/redisCache'
 import { COLLECTION_NAMES } from '../../shared/general'
 import { SEE } from '../../shared/seeCatalog'
@@ -23,7 +23,7 @@ import {
 } from '../../shared/types'
 
 export default class CategoryController {
-	constructor(private mongoDbClient: MongodbController) {}
+	constructor(private documentController: DocumentController) {}
 
 	private getTenantId(requestContext: RequestContext): string {
 		return requestContext.tenantId || 'global'
@@ -49,7 +49,7 @@ export default class CategoryController {
 			redisCache.buildCategoryListKey(tenantId),
 			tenantId,
 			async (): Promise<CategoriesResponse> => {
-				const categories = await this.mongoDbClient.getDocuments({
+				const categories = await this.documentController.getDocuments({
 					requestContext,
 					collectionName: COLLECTION_NAMES.CATEGORIES,
 					model: Category,
@@ -84,7 +84,7 @@ export default class CategoryController {
 		categoryId: string,
 		requestContext: RequestContext,
 	): Promise<CategoryDocument | null> {
-		return this.mongoDbClient.getDocumentByField<CategoryDocument>(
+		return this.documentController.getDocumentByField<CategoryDocument>(
 			requestContext,
 			COLLECTION_NAMES.CATEGORIES,
 			Category,
@@ -138,19 +138,19 @@ export default class CategoryController {
 		}
 
 		logger.info('saving category to database.....', {
-			entity: EntityType.MONGODB,
+			entity: EntityType.DATABASE,
 			categoryId,
 			name: categoryData.name,
 		})
 
-		await this.mongoDbClient.createDocument(
+		await this.documentController.createDocument(
 			{ collectionName: COLLECTION_NAMES.CATEGORIES, data: categoryData },
 			Category,
 			requestContext,
 		)
 
 		logger.info('category created successfully.....', {
-			entity: EntityType.MONGODB,
+			entity: EntityType.DATABASE,
 			categoryId,
 			name: categoryData.name,
 		})
@@ -211,7 +211,7 @@ export default class CategoryController {
 			)
 		}
 
-		const deleteResponse = await this.mongoDbClient.deleteDocument(
+		const deleteResponse = await this.documentController.deleteDocument(
 			{ collectionName: COLLECTION_NAMES.CATEGORIES, id: categoryId },
 			requestContext,
 			Category,
@@ -247,7 +247,7 @@ export default class CategoryController {
 			}
 
 			try {
-				await this.mongoDbClient.deleteDocument(
+				await this.documentController.deleteDocument(
 					{ collectionName: COLLECTION_NAMES.CATEGORIES, id: categoryId },
 					requestContext,
 					Category,

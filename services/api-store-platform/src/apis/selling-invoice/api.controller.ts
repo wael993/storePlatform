@@ -7,7 +7,7 @@ import {
 	toBusinessDayKey,
 } from '../../shared/store-domain'
 import { DbTx } from '../../db'
-import { pgDeleteMany, pgFind, pgFindOne } from '../../db/mongoQuery'
+import { pgDeleteMany, pgFind, pgFindOne } from '../../db/filterQuery'
 import { lockUnchangedInvoice } from '../../db/repos/invoices'
 import {
 	checkInvoiceRequestMoney,
@@ -22,7 +22,7 @@ import { Product } from '../../models/Products'
 import { StockMoving } from '../../models/StockMovings'
 import { ERROR_CODES } from '../../shared/errorCodes'
 import logger, { EntityType } from '../../shared/logger/logger'
-import MongodbController from '../../shared/mongodb/mongodbController'
+import DocumentController from '../../shared/documents/documentController'
 import { COLLECTION_NAMES } from '../../shared/general'
 import {
 	getPrimaryInvoiceCurrencyAmounts,
@@ -45,8 +45,8 @@ import {
 	ensureWarehouseAccess,
 	requireOperationalWarehouseId,
 	requireWarehouseId,
-	warehouseAclMongoFilter,
-	warehouseMongoFilter,
+	warehouseAclFilter,
+	warehouseFilter,
 } from '../../shared/warehouseAccess'
 import { ensureTenantAccess, getTenantContext } from '../../shared/tenant'
 import {
@@ -279,7 +279,7 @@ const toStoredSellingInvoice = (
 
 export default class SellingInvoiceController {
 	constructor(
-		private mongoDbClient: MongodbController,
+		private documentController: DocumentController,
 		private ops: SellingInvoiceCollaborator,
 	) {}
 
@@ -617,7 +617,7 @@ export default class SellingInvoiceController {
 		// may still be catalog-currency — do not re-infer from live price.currency.
 		if (inventoryCost != null) return inventoryCost
 
-		const product = await this.mongoDbClient.getDocumentByField<{
+		const product = await this.documentController.getDocumentByField<{
 			price?: { purchasePrice?: number; currency?: string }
 		}>(
 			requestContext,
@@ -644,7 +644,7 @@ export default class SellingInvoiceController {
 
 		logger.warn(
 			`No averageCost or purchasePrice for product ${productId}; sale unitCost left unset.`,
-			{ entity: EntityType.MONGODB, productId },
+			{ entity: EntityType.DATABASE, productId },
 		)
 
 		return undefined
@@ -701,7 +701,7 @@ export default class SellingInvoiceController {
 				session,
 			)
 
-			await this.mongoDbClient.createDocument(
+			await this.documentController.createDocument(
 				{
 					collectionName: COLLECTION_NAMES.STOCK_MOVINGS,
 					data: {
@@ -771,7 +771,7 @@ export default class SellingInvoiceController {
 				session,
 			)
 
-			await this.mongoDbClient.createDocument(
+			await this.documentController.createDocument(
 				{
 					collectionName: COLLECTION_NAMES.STOCK_MOVINGS,
 					data: {
@@ -809,12 +809,12 @@ export default class SellingInvoiceController {
 	): Promise<SellingInvoicesListResponse> {
 		const tenantId = this.getTenantId(requestContext)
 		const warehouse = filters.customerId
-			? warehouseAclMongoFilter(requestContext)
-			: warehouseMongoFilter(requestContext)
+			? warehouseAclFilter(requestContext)
+			: warehouseFilter(requestContext)
 		let invoices: Array<Record<string, unknown>>
 
 		if (warehouse === null) {
-			const invoiceResponse = await this.mongoDbClient.getDocuments({
+			const invoiceResponse = await this.documentController.getDocuments({
 				requestContext,
 				collectionName: COLLECTION_NAMES.INVOICES,
 				model: Invoice,
@@ -920,7 +920,7 @@ export default class SellingInvoiceController {
 						tenantId,
 						{
 							supplierId: filters.customerId,
-							...(warehouseAclMongoFilter(requestContext) ?? {}),
+							...(warehouseAclFilter(requestContext) ?? {}),
 						},
 						{
 							sort: {
@@ -974,7 +974,7 @@ export default class SellingInvoiceController {
 		requestContext: RequestContext,
 	): Promise<StoredSellingInvoice | null> {
 		const invoice = toStoredSellingInvoice(
-			await this.mongoDbClient.getDocumentByField<unknown>(
+			await this.documentController.getDocumentByField<unknown>(
 				requestContext,
 				COLLECTION_NAMES.INVOICES,
 				Invoice,
@@ -1125,7 +1125,7 @@ export default class SellingInvoiceController {
 					session,
 				)
 
-				const created = await this.mongoDbClient.createDocument(
+				const created = await this.documentController.createDocument(
 					{
 						collectionName: COLLECTION_NAMES.INVOICES,
 						data: {
@@ -1417,7 +1417,7 @@ export default class SellingInvoiceController {
 					delete invoiceUpdate.tenders
 				}
 
-				const updated = await this.mongoDbClient.updateDocument(
+				const updated = await this.documentController.updateDocument(
 					{ collectionName: COLLECTION_NAMES.INVOICES, id: invoiceId, session },
 					requestContext,
 					Invoice,
@@ -1485,7 +1485,7 @@ export default class SellingInvoiceController {
 					)
 				}
 
-				const deleted = await this.mongoDbClient.deleteDocument(
+				const deleted = await this.documentController.deleteDocument(
 					{ collectionName: COLLECTION_NAMES.INVOICES, id: invoiceId },
 					requestContext,
 					Invoice,

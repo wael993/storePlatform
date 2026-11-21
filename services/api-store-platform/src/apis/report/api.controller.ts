@@ -1,7 +1,7 @@
 import { v4 as uuidv4 } from 'uuid'
 
 import { Report } from '../../models/Report'
-import MongodbController from '../../shared/mongodb/mongodbController'
+import DocumentController from '../../shared/documents/documentController'
 import { COLLECTION_NAMES } from '../../shared/general'
 import { getTenantContext } from '../../shared/tenant'
 import { analyzeBusinessQuestion } from '../../shared/reportAi/chat'
@@ -11,10 +11,10 @@ import { ensureSeeForResource } from '../../shared/seePermissions'
 import { ReportRequestBody, RequestContext } from '../../shared/types'
 
 export default class ReportController {
-	public constructor(private mongoDbClient: MongodbController) {}
+	public constructor(private documentController: DocumentController) {}
 
 	public async getReports(requestContext: RequestContext) {
-		const reports = await this.mongoDbClient.getDocuments({
+		const reports = await this.documentController.getDocuments({
 			requestContext,
 			collectionName: COLLECTION_NAMES.REPORTS,
 			model: Report,
@@ -25,7 +25,7 @@ export default class ReportController {
 	}
 
 	public async getReport(reportId: string, requestContext: RequestContext) {
-		return this.mongoDbClient.getDocumentByField(
+		return this.documentController.getDocumentByField(
 			requestContext,
 			COLLECTION_NAMES.REPORTS,
 			Report,
@@ -46,7 +46,7 @@ export default class ReportController {
 			data: requestBody.data,
 		}
 
-		const createReportResponse = await this.mongoDbClient.createDocument(
+		const createReportResponse = await this.documentController.createDocument(
 			{ collectionName: COLLECTION_NAMES.REPORTS, data: reportData },
 			Report,
 			requestContext,
@@ -60,7 +60,7 @@ export default class ReportController {
 		requestBody: Partial<ReportRequestBody>,
 		requestContext: RequestContext,
 	) {
-		return this.mongoDbClient.updateDocument(
+		return this.documentController.updateDocument(
 			{ collectionName: COLLECTION_NAMES.REPORTS, id: reportId },
 			requestContext,
 			Report,
@@ -69,7 +69,7 @@ export default class ReportController {
 	}
 
 	public async deleteReport(reportId: string, requestContext: RequestContext) {
-		return this.mongoDbClient.deleteDocument(
+		return this.documentController.deleteDocument(
 			{ collectionName: COLLECTION_NAMES.REPORTS, id: reportId },
 			requestContext,
 			Report,

@@ -4,7 +4,7 @@ import { randomBytes } from 'crypto'
  * Write rules for documents (trim, defaults, enums, min/max, required, unknown fields dropped).
  * Same definition syntax and behavior as the Mongoose subset the models used before PG-MIG-6,
  * so `src/models/*` kept their field definitions. Postgres owns indexes and uniqueness; the
- * ETL mapping (`etl/mongoToPg.ts`) turns the built document into rows. An option this file does
+ * ETL mapping (`docRows.ts`) turns the built document into rows. An option this file does
  * not know throws when the model loads, so a rule is never silently ignored.
  */
 

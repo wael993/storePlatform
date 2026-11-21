@@ -3,7 +3,7 @@
  * npm run cron:negative-quantity-snapshot
  */
 import { ALL_TENANTS, closeDb } from '../db'
-import { pgFind } from '../db/mongoQuery'
+import { pgFind } from '../db/filterQuery'
 import { runNegativeQuantitySnapshot } from '../cron/snapshotNegativeQuantity'
 import { NegativeQuantitySnapshot } from '../models/NegativeQuantitySnapshot'
 

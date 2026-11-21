@@ -3,7 +3,7 @@ import { eq } from 'drizzle-orm'
 import { afterAll, describe, expect, it } from 'vitest'
 
 import { closeDb, getDb } from '../db'
-import { pgFindOne } from '../db/mongoQuery'
+import { pgFindOne } from '../db/filterQuery'
 import { recordSyncMutation } from '../db/repos/sync'
 import { syncMutations } from '../db/schema'
 import { SyncMutation } from '../models/SyncMutation'

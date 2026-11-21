@@ -2,7 +2,7 @@ import { v4 as uuidv4 } from 'uuid'
 import { config } from '../../config/config'
 import { businessDayKey, toBusinessDayKey } from '../../shared/store-domain'
 import { DbTx } from '../../db'
-import { pgFind, pgFindOne, pgUpdateMany } from '../../db/mongoQuery'
+import { pgFind, pgFindOne, pgUpdateMany } from '../../db/filterQuery'
 import { lockUnchangedInvoice } from '../../db/repos/invoices'
 import {
 	checkInvoiceRequestMoney,
@@ -16,7 +16,7 @@ import { IProduct, Product } from '../../models/Products'
 import { ISupplier, Supplier } from '../../models/Supplier'
 import { StockMoving } from '../../models/StockMovings'
 import { ERROR_CODES } from '../../shared/errorCodes'
-import MongodbController from '../../shared/mongodb/mongodbController'
+import DocumentController from '../../shared/documents/documentController'
 import { COLLECTION_NAMES } from '../../shared/general'
 import {
 	getPrimaryInvoiceCurrencyAmounts,
@@ -39,8 +39,8 @@ import {
 	ensureWarehouseAccess,
 	requireOperationalWarehouseId,
 	requireWarehouseId,
-	warehouseAclMongoFilter,
-	warehouseMongoFilter,
+	warehouseAclFilter,
+	warehouseFilter,
 } from '../../shared/warehouseAccess'
 import { ensureTenantAccess, getTenantContext } from '../../shared/tenant'
 import {
@@ -280,7 +280,7 @@ const toStoredBuyingInvoice = (value: unknown): StoredBuyingInvoice | null => {
 
 export default class BuyingInvoiceController {
 	constructor(
-		private mongoDbClient: MongodbController,
+		private documentController: DocumentController,
 		private ops: BuyingInvoiceCollaborator,
 	) {}
 
@@ -401,7 +401,7 @@ export default class BuyingInvoiceController {
 				session,
 			)
 
-			await this.mongoDbClient.createDocument(
+			await this.documentController.createDocument(
 				{
 					collectionName: COLLECTION_NAMES.STOCK_MOVINGS,
 					data: {
@@ -451,7 +451,7 @@ export default class BuyingInvoiceController {
 				session,
 			)
 
-			await this.mongoDbClient.createDocument(
+			await this.documentController.createDocument(
 				{
 					collectionName: COLLECTION_NAMES.STOCK_MOVINGS,
 					data: {
@@ -483,8 +483,8 @@ export default class BuyingInvoiceController {
 	): Promise<BuyingInvoicesListResponse> {
 		await ensureTenantAccess(requestContext, COLLECTION_NAMES.BUYING_INVOICES)
 		const warehouse = filters.supplierId
-			? warehouseAclMongoFilter(requestContext)
-			: warehouseMongoFilter(requestContext)
+			? warehouseAclFilter(requestContext)
+			: warehouseFilter(requestContext)
 		const documents = await pgFind(
 			BuyingInvoice,
 			this.getTenantId(requestContext),
@@ -572,7 +572,7 @@ export default class BuyingInvoiceController {
 						this.getTenantId(requestContext),
 						{
 							customerId: filters.supplierId,
-							...(warehouseAclMongoFilter(requestContext) ?? {}),
+							...(warehouseAclFilter(requestContext) ?? {}),
 						},
 						{
 							sort: {
@@ -624,7 +624,7 @@ export default class BuyingInvoiceController {
 		requestContext: RequestContext,
 	): Promise<StoredBuyingInvoice | null> {
 		const invoice = toStoredBuyingInvoice(
-			await this.mongoDbClient.getDocumentByField<unknown>(
+			await this.documentController.getDocumentByField<unknown>(
 				requestContext,
 				COLLECTION_NAMES.BUYING_INVOICES,
 				BuyingInvoice,
@@ -784,7 +784,7 @@ export default class BuyingInvoiceController {
 					session,
 				)
 
-				const created = await this.mongoDbClient.createDocument(
+				const created = await this.documentController.createDocument(
 					{
 						collectionName: COLLECTION_NAMES.BUYING_INVOICES,
 						data: {
@@ -1036,7 +1036,7 @@ export default class BuyingInvoiceController {
 					delete invoiceUpdate.tenders
 				}
 
-				const updated = await this.mongoDbClient.updateDocument(
+				const updated = await this.documentController.updateDocument(
 					{
 						collectionName: COLLECTION_NAMES.BUYING_INVOICES,
 						id: buyingInvoiceId,
@@ -1117,7 +1117,7 @@ export default class BuyingInvoiceController {
 					)
 				}
 
-				const deleted = await this.mongoDbClient.deleteDocument(
+				const deleted = await this.documentController.deleteDocument(
 					{
 						collectionName: COLLECTION_NAMES.BUYING_INVOICES,
 						id: buyingInvoiceId,

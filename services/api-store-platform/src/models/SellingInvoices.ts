@@ -1,5 +1,5 @@
 import { defineModel, Schema } from '../db/modelSchema'
-import { tenantScopedSchema } from '../shared/mongodb/tenantScopedModel'
+import { tenantScopedSchema } from '../shared/documents/tenantScopedModel'
 import { InvoicePaymentStatus, InvoiceStatus } from '../shared/globalEnums'
 
 export interface ISellingInvoiceItem {

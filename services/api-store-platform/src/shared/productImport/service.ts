@@ -10,7 +10,7 @@ import {
 	pgFind,
 	pgFindOne,
 	pgUpdateMany,
-} from '../../db/mongoQuery'
+} from '../../db/filterQuery'
 import {
 	AuthorizationError,
 	BusinessLogicError,

@@ -40,7 +40,7 @@ const logger = createLogger({
 export enum EntityType {
 	AUTHORIZATION = 'AUTHORIZATION',
 	STORAGE = 'STORAGE_SERVICE',
-	MONGODB = 'MONGO_DB',
+	DATABASE = 'DATABASE',
 	PRODUCTS = 'PRODUCTS',
 	API = 'API',
 }

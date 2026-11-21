@@ -8,7 +8,7 @@ import {
 	pgFind,
 	pgFindOne,
 	pgFindOneAndUpdate,
-} from '../../db/mongoQuery'
+} from '../../db/filterQuery'
 import { BusinessLogicError } from '../../middleware/errorHandler'
 import {
 	INewsroomReleaseNote,

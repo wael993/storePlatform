@@ -1,5 +1,5 @@
 import { BusinessLogicError } from '../../middleware/errorHandler'
-import { pgFind, pgFindOne, pgFindOneAndUpdate } from '../../db/mongoQuery'
+import { pgFind, pgFindOne, pgFindOneAndUpdate } from '../../db/filterQuery'
 import { BuyingInvoice } from '../../models/BuyingInvoices'
 import { DailyAction } from '../../models/DailyAction'
 import { Invoice } from '../../models/Invoice'
@@ -7,10 +7,10 @@ import { Product } from '../../models/Products'
 import { Supplier, type ISupplier } from '../../models/Supplier'
 import { ERROR_CODES } from '../../shared/errorCodes'
 import logger, { EntityType } from '../../shared/logger/logger'
-import MongodbController from '../../shared/mongodb/mongodbController'
+import DocumentController from '../../shared/documents/documentController'
 import {
 	filterByWarehouseAcl,
-	warehouseAclMongoFilter,
+	warehouseAclFilter,
 } from '../../shared/warehouseAccess'
 import { loadCashCurrencyRates } from '../../shared/cashAccounts/posting'
 import CurrencySettings from '../../models/CurrencySettings'
@@ -80,7 +80,7 @@ export const omitPayableIfHidden = (
 
 export default class SupplierController {
 	constructor(
-		private mongoDbClient: MongodbController,
+		private documentController: DocumentController,
 		private invoiceCollaborator: SupplierInvoiceCollaborator,
 	) {}
 
@@ -98,7 +98,7 @@ export default class SupplierController {
 		// not cached: totals depend on the caller's warehouse scope
 		const tenantId = this.getTenantId(requestContext)
 
-		const suppliers = await this.mongoDbClient.getDocuments({
+		const suppliers = await this.documentController.getDocuments({
 			requestContext,
 			collectionName: COLLECTION_NAMES.SUPPLIERS,
 			model: Supplier,
@@ -106,7 +106,7 @@ export default class SupplierController {
 		})
 
 		// ACL scope, same as the detail page; other warehouses' invoices stay in Postgres
-		const warehouseAcl = warehouseAclMongoFilter(requestContext) ?? {}
+		const warehouseAcl = warehouseAclFilter(requestContext) ?? {}
 		const dailyActions = await this.invoiceCollaborator.getDailyActions(
 			requestContext,
 			{},
@@ -200,7 +200,7 @@ export default class SupplierController {
 		requestContext: RequestContext,
 	): Promise<SuppliersResponse['data'][number] | null> {
 		const supplier =
-			await this.mongoDbClient.getDocumentByField<SupplierDocument>(
+			await this.documentController.getDocumentByField<SupplierDocument>(
 				requestContext,
 				COLLECTION_NAMES.SUPPLIERS,
 				Supplier,
@@ -359,20 +359,20 @@ export default class SupplierController {
 		}
 
 		logger.info('Saving supplier to database.', {
-			entity: EntityType.MONGODB,
+			entity: EntityType.DATABASE,
 			tenantId: tenantContext.tenantId,
 			supplierId,
 			name,
 		})
 
-		await this.mongoDbClient.createDocument(
+		await this.documentController.createDocument(
 			{ collectionName: COLLECTION_NAMES.SUPPLIERS, data: supplierData },
 			Supplier,
 			requestContext,
 		)
 
 		logger.info('Supplier created successfully.', {
-			entity: EntityType.MONGODB,
+			entity: EntityType.DATABASE,
 			tenantId: tenantContext.tenantId,
 			supplierId,
 			name,
@@ -537,7 +537,7 @@ export default class SupplierController {
 			)
 		}
 
-		const deleteResponse = await this.mongoDbClient.deleteDocument(
+		const deleteResponse = await this.documentController.deleteDocument(
 			{ collectionName: COLLECTION_NAMES.SUPPLIERS, id: supplierId },
 			requestContext,
 			Supplier,
@@ -571,7 +571,7 @@ export default class SupplierController {
 			}
 
 			try {
-				await this.mongoDbClient.deleteDocument(
+				await this.documentController.deleteDocument(
 					{ collectionName: COLLECTION_NAMES.SUPPLIERS, id: supplierId },
 					requestContext,
 					Supplier,

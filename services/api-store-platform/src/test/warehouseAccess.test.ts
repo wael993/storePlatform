@@ -12,8 +12,8 @@ import {
 	requireOperationalWarehouseId,
 	requireWarehouseId,
 	resolveWarehouseScope,
-	warehouseAclMongoFilter,
-	warehouseMongoFilter,
+	warehouseAclFilter,
+	warehouseFilter,
 } from '../shared/warehouseAccess'
 import { RequestContext } from '../shared/types'
 
@@ -107,11 +107,11 @@ describe('warehouseAccess', () => {
 		expect(getEffectiveWarehouseIds(ownerCtx)).toBeNull()
 	})
 
-	it('builds a Mongo warehouse predicate from working scope or ACL', () => {
-		expect(warehouseMongoFilter(ownerCtx)).toBeNull()
-		expect(warehouseAclMongoFilter(ownerCtx)).toBeNull()
+	it('builds a warehouse filter from working scope or ACL', () => {
+		expect(warehouseFilter(ownerCtx)).toBeNull()
+		expect(warehouseAclFilter(ownerCtx)).toBeNull()
 		expect(
-			warehouseMongoFilter({
+			warehouseFilter({
 				...ownerCtx,
 				warehouseScope: ['w1'],
 			} as RequestContext),
@@ -127,23 +127,23 @@ describe('warehouseAccess', () => {
 			),
 		} as unknown as RequestContext
 
-		expect(warehouseMongoFilter(w1Only)).toEqual({
+		expect(warehouseFilter(w1Only)).toEqual({
 			warehouseId: { $in: ['w1'] },
 		})
 
 		expect(
-			warehouseMongoFilter({
+			warehouseFilter({
 				role: 'cashier',
 				user: { warehouseIds: [] },
 				allowedFields: [],
 			} as unknown as RequestContext),
 		).toEqual({ warehouseId: { $in: [] } })
 
-		expect(warehouseAclMongoFilter(op)).toEqual({
+		expect(warehouseAclFilter(op)).toEqual({
 			warehouseId: { $in: ['w1', 'w2'] },
 		})
 
-		expect(warehouseMongoFilter(op)).toEqual({ warehouseId: { $in: ['w1'] } })
+		expect(warehouseFilter(op)).toEqual({ warehouseId: { $in: ['w1'] } })
 	})
 
 	it('lets working scope narrow access without widening the ACL', () => {

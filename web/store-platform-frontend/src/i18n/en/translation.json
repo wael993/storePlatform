@@ -1448,7 +1448,7 @@
 				"RESTORE_ERROR": "Restoring the data failed.",
 				"RESTORE_IN_PROGRESS": "Skipped because a restore was running.",
 				"WORKER_TIMEOUT": "The backup took too long and was stopped.",
-				"MONGODB_ERROR": "Reading the store data failed.",
+				"DATABASE_ERROR": "Reading the store data failed.",
 				"BACKUP_SERIALIZATION_ERROR": "Creating the backup file failed.",
 				"ENCRYPTION_ERROR": "Encrypting the backup failed."
 			}

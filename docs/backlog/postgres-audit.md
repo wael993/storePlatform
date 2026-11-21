@@ -100,7 +100,7 @@ Scenario test: last unit sold by two channels at the same moment → exactly one
 | 8.4 | Credentials only in env/secret store, not in repo (`src/.env` tracked?) | | | |
 | 8.5 | TLS to the database | | | |
 | 8.6 | Network access to Postgres restricted (Render allow-list) | | | |
-| 8.7 | All queries parameterized; no string-built SQL (`mongoQuery.ts`, sort/filter keys) | | | |
+| 8.7 | All queries parameterized; no string-built SQL (`filterQuery.ts`, sort/filter keys) | | | |
 | 8.8 | Schema / table grants reviewed | | | |
 | 8.9 | No passwords, tokens or connection strings in logs | | | |
 

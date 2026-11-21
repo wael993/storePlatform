@@ -1,5 +1,5 @@
 import { defineModel, Schema } from '../db/modelSchema'
-import { tenantScopedSchema } from '../shared/mongodb/tenantScopedModel'
+import { tenantScopedSchema } from '../shared/documents/tenantScopedModel'
 
 export const ShelfSchema = new Schema({
 	shelfId: { type: String, required: true, unique: true, index: true },

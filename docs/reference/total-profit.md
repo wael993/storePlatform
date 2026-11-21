@@ -338,7 +338,7 @@ Frontend re-exports `allocateNetLineRevenues` / pickers from
 | --- | --- |
 | Opening vs WAC (per warehouse) | `packages/store-domain/src/inventoryCost.ts` (`establishedWarehouseIdsFromMovings`) |
 | Catalog → primary cost | `packages/store-domain/src/primaryCost.ts` (`catalogCostToPrimary`, `ratesFromCurrencySettings`) |
-| Purchase WAC | `purchaseAverageCostExpression` in `movingAverageCost.ts` |
+| Purchase WAC | `averageCostAfterPurchase` in `db/repos/inventory.ts` |
 | Sale cost | `resolveSaleUnitCost`, `applySaleInventoryAdjustments`, `reverseSaleInventoryAdjustments` in `selling-invoice/api.controller.ts` |
 | Catalog buy-price edit | `patchProduct` → `syncOpeningAverageCostOnPurchasePriceEdit` in `api.controller.ts` |
 | Product import opening cost | `commitProductImport` in `shared/productImport/service.ts` (`catalogCostToPrimary` + session currency) |

@@ -12,7 +12,7 @@ import {
 	pgFind,
 	pgFindOne,
 	Sort,
-} from '../../db/mongoQuery'
+} from '../../db/filterQuery'
 import type { DbTx } from '../../db'
 import { specForModel } from '../../db/docs'
 
@@ -135,7 +135,7 @@ export const createDocument = async (
 	session?: DbTx,
 ): Promise<{ _id: string }> => {
 	logger.debug(`Starting createDocument for resource: ${resource}`, {
-		entity: EntityType.MONGODB,
+		entity: EntityType.DATABASE,
 		userId: requestContext.userId,
 		payload,
 	})
@@ -145,7 +145,7 @@ export const createDocument = async (
 	const tenantContext = getTenantContext(requestContext)
 
 	logger.debug('Tenant context resolved for createDocument', {
-		entity: EntityType.MONGODB,
+		entity: EntityType.DATABASE,
 		tenantId: tenantContext.tenantId,
 		userId: requestContext.userId,
 	})
@@ -156,12 +156,9 @@ export const createDocument = async (
 		createdBy: buildCreatedBy(requestContext, resource),
 	}
 
-	logger.debug(
-		`Creating MongoDB document: ${JSON.stringify(documentToCreate)}`,
-		{
-			entity: EntityType.MONGODB,
-		},
-	)
+	logger.debug(`Creating document: ${JSON.stringify(documentToCreate)}`, {
+		entity: EntityType.DATABASE,
+	})
 
 	const created = await insertDoc(model, documentToCreate, session)
 

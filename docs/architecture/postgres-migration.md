@@ -101,7 +101,7 @@ Everything moves; nothing stays on Mongo.
 
 ### Code that talks to Mongo
 
-- `src/shared/mongodb/*`: `tenantScopedModel` (`withTenantScope`), `mongodbController`, `documentActions`, `tenantUserActions`. Used by 14 files; the repository layer replaces these.
+- `src/shared/documents/*`: `tenantScopedModel` (`withTenantScope`), `documentController`, `documentActions`, `tenantUserActions`. Used by 14 files; the repository layer replaces these.
 - 66 files import `mongoose`; 55 files outside `models/` import models.
 - Transactions: `apis/api.controller.ts`, `shared/cashAccounts/ledgerService.ts`, `shared/productImport/service.ts`.
 - Aggregations: `apis/api.controller.ts` (selling + buying invoice pipelines, ~L1398 / L1439).
@@ -126,7 +126,7 @@ New models are fine if they are flat and tenant-scoped. Production hotfixes are 
 - `tsconfig.build.json` no longer sets `skipLibCheck: false`: Drizzle ships `.d.ts` for MySQL/Gel that don't compile without those drivers.
 - Child rows of invoices reference the parent's `id` (Mongo `_id`), because `invoiceId` is optional in Mongo.
 - Legacy `SellingInvoiceItem` → `store.legacy_selling_invoices` (items as `jsonb`, `shortcut:` comment in schema).
-- ETL: `npm run pg:etl -- --tenant <id> [--global]` (`src/scripts/pg-etl.ts`, mapping in `src/db/etl/mongoToPg.ts`).
+- ETL: `npm run pg:etl -- --tenant <id> [--global]` (`src/scripts/pg-etl.ts`, mapping in `src/db/docRows.ts`).
   Reads Mongo raw, replaces the tenant's rows in one Postgres transaction (rerun-safe), compares row counts.
   Writes nothing when a doc can't be loaded (missing required value, non-number money) or a field would be dropped.
   Fields outside the Mongoose schema are dropped on purpose via `dropped` per spec, each with a reason.
@@ -152,11 +152,11 @@ actions, sync mutations, offline sync state (`src/db/ownership.ts`). Everything 
 
 How the code reaches Postgres:
 
-- Generic layer (`shared/mongodb/documentActions.ts`) routes by model owner; `insertDoc` / `updateDoc`
+- Generic layer (`shared/documents/documentActions.ts`) routes by model owner; `insertDoc` / `updateDoc`
   keep Mongoose validation, casting and defaults (Mongoose = validation-only library until PG-MIG-6).
-- Direct queries: `pgFind` / `pgFindOne` / `pgDeleteMany` / `pgUpdateMany` (`src/db/mongoQuery.ts`) take
+- Direct queries: `pgFind` / `pgFindOne` / `pgDeleteMany` / `pgUpdateMany` (`src/db/filterQuery.ts`) take
   the same Mongo filter objects; semantics are checked against a real Mongo in
-  `mongoQuery.pg.test.ts` (results recorded from a real Mongo 7 before it was removed). Unsupported operators throw.
+  `filterQuery.pg.test.ts` (results recorded from a real Mongo 7 before it was removed). Unsupported operators throw.
 - Atomic writes: `db/repos/inventory.ts`, `db/repos/invoices.ts`, `db/repos/sync.ts`,
   `shared/cashAccounts/ledgerService.pg.ts`.
 - Startup: `docker-entrypoint.sh` requires `DATABASE_URL` and runs `dist/scripts/db-migrate.js`.

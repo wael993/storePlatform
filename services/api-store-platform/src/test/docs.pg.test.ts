@@ -4,7 +4,7 @@ import { afterAll, describe, expect, it } from 'vitest'
 
 import { closeDb, getDb, inTransaction } from '../db'
 import { deleteDocs, findDoc, findDocs, insertDoc, updateDoc } from '../db/docs'
-import { pgFindOne } from '../db/mongoQuery'
+import { pgFindOne } from '../db/filterQuery'
 import * as t from '../db/schema'
 import { Invoice } from '../models/Invoice'
 import { Unit } from '../models/Unit'

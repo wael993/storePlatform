@@ -1,5 +1,5 @@
 import { BusinessLogicError } from '../../middleware/errorHandler'
-import { pgFind, pgFindOne, pgFindOneAndUpdate } from '../../db/mongoQuery'
+import { pgFind, pgFindOne, pgFindOneAndUpdate } from '../../db/filterQuery'
 import { DailyAction } from '../../models/DailyAction'
 import { Invoice } from '../../models/Invoice'
 import { Project, type IProject } from '../../models/Project'
@@ -8,7 +8,7 @@ import { loadCashCurrencyRates } from '../../shared/cashAccounts/posting'
 import { ERROR_CODES } from '../../shared/errorCodes'
 import { COLLECTION_NAMES } from '../../shared/general'
 import logger, { EntityType } from '../../shared/logger/logger'
-import MongodbController from '../../shared/mongodb/mongodbController'
+import DocumentController from '../../shared/documents/documentController'
 import { getTenantContext } from '../../shared/tenant'
 import { filterByWarehouseAcl } from '../../shared/warehouseAccess'
 import {
@@ -141,7 +141,7 @@ type ProjectInvoiceCollaborator = {
 
 export default class ProjectController {
 	constructor(
-		private mongoDbClient: MongodbController,
+		private documentController: DocumentController,
 		private invoices: ProjectInvoiceCollaborator,
 	) {}
 
@@ -161,7 +161,7 @@ export default class ProjectController {
 			return
 		}
 
-		const project = await this.mongoDbClient.getDocumentByField(
+		const project = await this.documentController.getDocumentByField(
 			requestContext,
 			COLLECTION_NAMES.PROJECTS,
 			Project,
@@ -257,7 +257,7 @@ export default class ProjectController {
 			redisCache.buildProjectListKey(tenantId),
 			tenantId,
 			async (): Promise<ProjectsResponse> => {
-				const projects = await this.mongoDbClient.getDocuments({
+				const projects = await this.documentController.getDocuments({
 					requestContext,
 					collectionName: COLLECTION_NAMES.PROJECTS,
 					model: Project,
@@ -290,7 +290,7 @@ export default class ProjectController {
 		projectId: string,
 		requestContext: RequestContext,
 	): Promise<ProjectRow | null> {
-		const project = await this.mongoDbClient.getDocumentByField<IProject>(
+		const project = await this.documentController.getDocumentByField<IProject>(
 			requestContext,
 			COLLECTION_NAMES.PROJECTS,
 			Project,
@@ -417,20 +417,20 @@ export default class ProjectController {
 		}
 
 		logger.info('Saving project to database.', {
-			entity: EntityType.MONGODB,
+			entity: EntityType.DATABASE,
 			tenantId: tenantContext.tenantId,
 			projectId,
 			name: name.trim(),
 		})
 
-		const createProjectResponse = await this.mongoDbClient.createDocument(
+		const createProjectResponse = await this.documentController.createDocument(
 			{ collectionName: COLLECTION_NAMES.PROJECTS, data: projectData },
 			Project,
 			requestContext,
 		)
 
 		logger.info('Project created successfully.', {
-			entity: EntityType.MONGODB,
+			entity: EntityType.DATABASE,
 			tenantId: tenantContext.tenantId,
 			projectId,
 			name: name.trim(),
@@ -586,7 +586,7 @@ export default class ProjectController {
 			)
 		}
 
-		const deleteResponse = await this.mongoDbClient.deleteDocument(
+		const deleteResponse = await this.documentController.deleteDocument(
 			{ collectionName: COLLECTION_NAMES.PROJECTS, id: projectId },
 			requestContext,
 			Project,
@@ -622,7 +622,7 @@ export default class ProjectController {
 			}
 
 			try {
-				await this.mongoDbClient.deleteDocument(
+				await this.documentController.deleteDocument(
 					{ collectionName: COLLECTION_NAMES.PROJECTS, id: projectId },
 					requestContext,
 					Project,

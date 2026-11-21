@@ -1448,7 +1448,7 @@
 				"RESTORE_ERROR": "Die Wiederherstellung der Daten ist fehlgeschlagen.",
 				"RESTORE_IN_PROGRESS": "Übersprungen, weil eine Wiederherstellung lief.",
 				"WORKER_TIMEOUT": "Das Backup hat zu lange gedauert und wurde abgebrochen.",
-				"MONGODB_ERROR": "Lesen der Geschäftsdaten fehlgeschlagen.",
+				"DATABASE_ERROR": "Lesen der Geschäftsdaten fehlgeschlagen.",
 				"BACKUP_SERIALIZATION_ERROR": "Erstellen der Backup-Datei fehlgeschlagen.",
 				"ENCRYPTION_ERROR": "Verschlüsseln des Backups fehlgeschlagen."
 			}

@@ -4,7 +4,7 @@ import {
 	pgFindOne,
 	pgFindOneAndDelete,
 	pgFindOneAndUpdate,
-} from '../../db/mongoQuery'
+} from '../../db/filterQuery'
 import User, { IUser } from '../../models/User'
 import RefreshToken from '../../models/RefreshToken'
 import { Warehouse } from '../../models/Warehaus'

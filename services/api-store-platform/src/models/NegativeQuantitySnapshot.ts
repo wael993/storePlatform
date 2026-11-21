@@ -1,5 +1,5 @@
 import { defineModel, Schema } from '../db/modelSchema'
-import { tenantScopedSchema } from '../shared/mongodb/tenantScopedModel'
+import { tenantScopedSchema } from '../shared/documents/tenantScopedModel'
 
 export const NEGATIVE_QUANTITY_DIGEST = 'NEGATIVE_QUANTITY_DIGEST'
 export const MISSING_PURCHASE_PRICE_DIGEST = 'MISSING_PURCHASE_PRICE_DIGEST'

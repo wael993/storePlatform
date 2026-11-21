@@ -37,7 +37,7 @@ describe('newsroom topics', () => {
 		expect(() => assertTopicUnused(1)).toThrow(BusinessLogicError)
 	})
 
-	it('denies tenant roles on manage APIs before hitting Mongo', async () => {
+	it('denies tenant roles on manage APIs before hitting the database', async () => {
 		await expect(
 			ensureNewsroomManage({
 				role: 'admin',

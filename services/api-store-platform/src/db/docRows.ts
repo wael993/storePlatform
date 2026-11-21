@@ -1,10 +1,10 @@
 import { getTableConfig, PgTable } from 'drizzle-orm/pg-core'
-import * as t from '../schema'
+import * as t from './schema'
 
 /**
- * Pure Mongo document → Postgres rows mapping for the ETL (PG-MIG-1 dry run,
- * PG-MIG-3 copy). Column keys equal Mongo field names, so most collections map
- * generically; specs below only flatten nested shapes or explode arrays into
+ * Pure document → Postgres rows mapping, used by every write (`db/docs.ts`); it was the
+ * Mongo → Postgres ETL until PG-MIG-6. Column keys equal the model field names, so most
+ * collections map generically; specs below only flatten nested shapes or explode arrays into
  * child tables. Any top-level field that lands nowhere is reported, never
  * dropped silently.
  */

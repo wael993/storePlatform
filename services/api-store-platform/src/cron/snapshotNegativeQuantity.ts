@@ -5,7 +5,7 @@ import {
 	pgFind,
 	pgFindOneAndUpdate,
 	pgUpdateMany,
-} from '../db/mongoQuery'
+} from '../db/filterQuery'
 import { config } from '../config/config'
 import { Inventory } from '../models/Inventory'
 import {

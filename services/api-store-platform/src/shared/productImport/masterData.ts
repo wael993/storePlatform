@@ -1,5 +1,5 @@
 import { insertDocs } from '../../db/docs'
-import { pgDeleteMany, pgFind } from '../../db/mongoQuery'
+import { pgDeleteMany, pgFind } from '../../db/filterQuery'
 import { v4 as uuidv4 } from 'uuid'
 
 import { Category } from '../../models/Category'

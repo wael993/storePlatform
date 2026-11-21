@@ -13,7 +13,7 @@ import {
 	pgFindOneAndUpdate,
 	pgUpdateMany,
 	whereOf,
-} from '../db/mongoQuery'
+} from '../db/filterQuery'
 import {
 	adjustInventoryQuantity,
 	claimWarehouseTransferLegs as claimTransferLegs,
@@ -83,7 +83,7 @@ import {
 import { resolveCashAccountType } from '../shared/cashAccounts/types'
 import { ERROR_CODES } from '../shared/errorCodes'
 import logger, { EntityType } from '../shared/logger/logger'
-import MongodbController from '../shared/mongodb/mongodbController'
+import DocumentController from '../shared/documents/documentController'
 import {
 	ESTABLISHED_COST_MOVING_TYPES,
 	establishedWarehouseIdsFromMovings,
@@ -107,8 +107,8 @@ import {
 	loadAccessibleProductIds,
 	requireOperationalWarehouseId,
 	requireWarehouseId,
-	warehouseAclMongoFilter,
-	warehouseMongoFilter,
+	warehouseAclFilter,
+	warehouseFilter,
 } from '../shared/warehouseAccess'
 import { groupWarehouseTransferMovings } from '../shared/warehouseTransfer'
 import { StockMoving } from '../models/StockMovings'
@@ -378,7 +378,7 @@ export default class ProductController {
 
 	constructor(
 		private productsMapper: ProductsMapper,
-		private mongoDbClient: MongodbController,
+		private documentController: DocumentController,
 	) {}
 
 	public setCustomerController(customerController: CustomerController): void {
@@ -759,7 +759,7 @@ export default class ProductController {
 		requestContext: RequestContext,
 		productId: string,
 	) {
-		const product = await this.mongoDbClient.getDocumentByField(
+		const product = await this.documentController.getDocumentByField(
 			requestContext,
 			COLLECTION_NAMES.PRODUCTS,
 			Product,
@@ -1150,7 +1150,7 @@ export default class ProductController {
 			})
 		}
 
-		const mongoQuery =
+		const filterQuery =
 			productQueryClauses.length > 0 ? { $and: productQueryClauses } : {}
 
 		let products: ProductAPI[]
@@ -1159,7 +1159,7 @@ export default class ProductController {
 
 		if (searchText) {
 			// note: in-memory scan of search fields for tenant products matching other filters; upgrade to Atlas Search at 100k
-			const searchDocs = await (pgFind(Product, tenantId, mongoQuery, {
+			const searchDocs = await (pgFind(Product, tenantId, filterQuery, {
 				select:
 					'productId name latinName barcode additionalBarcodes internalCode productFactoryCode status',
 			}) as unknown as Promise<(SearchableProduct & { status?: string })[]>)
@@ -1200,7 +1200,7 @@ export default class ProductController {
 			const [page, count, lookups] = await Promise.all([
 				// note: inactive last, then name in Mongo's byte order ("C" collation)
 				findDocs(t.products, tenantId, {
-					where: whereOf(t.products, mongoQuery),
+					where: whereOf(t.products, filterQuery),
 					order: [
 						sql`coalesce(${t.products.status} = 'inactive', false)`,
 						sql`${t.products.name} collate "C" asc nulls first`,
@@ -1209,7 +1209,7 @@ export default class ProductController {
 					offset,
 					limit,
 				}) as unknown as Promise<ProductAPI[]>,
-				pgCount(Product, tenantId, mongoQuery),
+				pgCount(Product, tenantId, filterQuery),
 				this.getProductRelationLookups(requestContext),
 			])
 
@@ -1224,7 +1224,7 @@ export default class ProductController {
 				? []
 				: ((await pgFind(Inventory, tenantId, {
 						productId: { $in: productIds },
-						...(warehouseMongoFilter(requestContext) ?? {}),
+						...(warehouseFilter(requestContext) ?? {}),
 					})) as unknown as InventoryDocument[])
 		const inventoryByProductId = aggregateInventoryByProductId(inventory)
 
@@ -1317,7 +1317,7 @@ export default class ProductController {
 				productId: {
 					$in: visibleProducts.map(product => product.productId),
 				},
-				...(warehouseMongoFilter(requestContext) ?? {}),
+				...(warehouseFilter(requestContext) ?? {}),
 			})) as unknown as InventoryDocument[]
 
 			// note: qty-weighted averageCost across scoped warehouses.
@@ -1537,12 +1537,13 @@ export default class ProductController {
 			return aggregateInventoryByProductId(rows).get(productId)
 		}
 
-		const product = await this.mongoDbClient.getDocumentByField<ProductAPI>(
-			requestContext,
-			COLLECTION_NAMES.PRODUCTS,
-			Product,
-			{ fieldName: 'productId', fieldValue: productId },
-		)
+		const product =
+			await this.documentController.getDocumentByField<ProductAPI>(
+				requestContext,
+				COLLECTION_NAMES.PRODUCTS,
+				Product,
+				{ fieldName: 'productId', fieldValue: productId },
+			)
 
 		if (!product) {
 			return null
@@ -1714,14 +1715,14 @@ export default class ProductController {
 		}
 
 		logger.info('Saving product to database....', {
-			entity: EntityType.MONGODB,
+			entity: EntityType.DATABASE,
 			tenantId: tenantContext.tenantId,
 			productId: productData.productId,
 			name: productData.name,
 		})
 
 		await this.runInTransaction(async session => {
-			await this.mongoDbClient.createDocument(
+			await this.documentController.createDocument(
 				{
 					collectionName: COLLECTION_NAMES.INVENTORY,
 					data: inventoryData,
@@ -1731,7 +1732,7 @@ export default class ProductController {
 				requestContext,
 			)
 
-			await this.mongoDbClient.createDocument(
+			await this.documentController.createDocument(
 				{
 					collectionName: COLLECTION_NAMES.PRODUCTS,
 					data: productData,
@@ -1743,7 +1744,7 @@ export default class ProductController {
 		})
 
 		logger.info('Product and inventory created successfully.', {
-			entity: EntityType.MONGODB,
+			entity: EntityType.DATABASE,
 			tenantId: tenantContext.tenantId,
 			productId: productData.productId,
 			inventoryId: inventoryData.inventoryId,
@@ -1817,7 +1818,7 @@ export default class ProductController {
 			Number(previousPurchasePrice) !== Number(nextPurchasePrice)
 
 		const persistProduct = (session?: DbTx) =>
-			this.mongoDbClient.updateDocument(
+			this.documentController.updateDocument(
 				{
 					collectionName: COLLECTION_NAMES.PRODUCTS,
 					id: productId,
@@ -1928,7 +1929,7 @@ export default class ProductController {
 			assertBarcodeAvailable: barcode =>
 				assertNoTenantBarcodeCollision(tenantId, [barcode], productId),
 			persistBarcode: async (id, barcode) => {
-				await this.mongoDbClient.updateDocument(
+				await this.documentController.updateDocument(
 					{
 						collectionName: COLLECTION_NAMES.PRODUCTS,
 						id,
@@ -1953,7 +1954,7 @@ export default class ProductController {
 
 		await assertProductDeletable(tenantContext.tenantId, productId)
 
-		const deleteResponse = await this.mongoDbClient.deleteDocument(
+		const deleteResponse = await this.documentController.deleteDocument(
 			{ collectionName: COLLECTION_NAMES.PRODUCTS, id: productId },
 			requestContext,
 			Product,
@@ -1987,7 +1988,7 @@ export default class ProductController {
 			}
 
 			try {
-				await this.mongoDbClient.deleteDocument(
+				await this.documentController.deleteDocument(
 					{ collectionName: COLLECTION_NAMES.PRODUCTS, id: productId },
 					requestContext,
 					Product,
@@ -2207,7 +2208,7 @@ export default class ProductController {
 		const rows = (await pgFind(
 			Inventory,
 			tenantId,
-			{ productId, ...(warehouseAclMongoFilter(requestContext) ?? {}) },
+			{ productId, ...(warehouseAclFilter(requestContext) ?? {}) },
 			{ select: 'warehouseId quantity availableQuantity' },
 		)) as Array<{
 			warehouseId?: string
@@ -2759,7 +2760,7 @@ export default class ProductController {
 				session,
 			)
 
-			await this.mongoDbClient.createDocument(
+			await this.documentController.createDocument(
 				{
 					collectionName: COLLECTION_NAMES.STOCK_MOVINGS,
 					data: {
@@ -2779,7 +2780,7 @@ export default class ProductController {
 				requestContext,
 			)
 
-			await this.mongoDbClient.createDocument(
+			await this.documentController.createDocument(
 				{
 					collectionName: COLLECTION_NAMES.STOCK_MOVINGS,
 					data: {
@@ -3315,15 +3316,16 @@ export default class ProductController {
 		requestContext: RequestContext,
 	): Promise<InventoryDocument[]> {
 		const tenantId = this.getTenantId(requestContext)
-		const warehouse = warehouseMongoFilter(requestContext)
+		const warehouse = warehouseFilter(requestContext)
 
 		if (warehouse === null) {
-			const { documents: inventory } = await this.mongoDbClient.getDocuments({
-				requestContext,
-				collectionName: COLLECTION_NAMES.INVENTORY,
-				model: Inventory,
-				sort: { createdAt: 'desc' },
-			})
+			const { documents: inventory } =
+				await this.documentController.getDocuments({
+					requestContext,
+					collectionName: COLLECTION_NAMES.INVENTORY,
+					model: Inventory,
+					sort: { createdAt: 'desc' },
+				})
 
 			return inventory as InventoryDocument[]
 		}
@@ -3339,7 +3341,7 @@ export default class ProductController {
 		inventoryId: string,
 		requestContext: RequestContext,
 	) {
-		const inventoryItem = await this.mongoDbClient.getDocumentByField(
+		const inventoryItem = await this.documentController.getDocumentByField(
 			requestContext,
 			COLLECTION_NAMES.INVENTORY,
 			Inventory,
@@ -3380,19 +3382,20 @@ export default class ProductController {
 		}
 
 		logger.info('saving inventory to database.....', {
-			entity: EntityType.MONGODB,
+			entity: EntityType.DATABASE,
 			inventoryId: inventoryData.inventoryId,
 			productId: inventoryData.productId,
 		})
 
-		const createInventoryResponse = await this.mongoDbClient.createDocument(
-			{ collectionName: COLLECTION_NAMES.INVENTORY, data: inventoryData },
-			Inventory,
-			requestContext,
-		)
+		const createInventoryResponse =
+			await this.documentController.createDocument(
+				{ collectionName: COLLECTION_NAMES.INVENTORY, data: inventoryData },
+				Inventory,
+				requestContext,
+			)
 
 		logger.info('inventory created successfully.....', {
-			entity: EntityType.MONGODB,
+			entity: EntityType.DATABASE,
 			inventoryId: createInventoryResponse._id,
 		})
 
@@ -3497,7 +3500,7 @@ export default class ProductController {
 			)
 		}
 
-		const updateResponse = await this.mongoDbClient.updateDocument(
+		const updateResponse = await this.documentController.updateDocument(
 			{ collectionName: COLLECTION_NAMES.INVENTORY, id: inventoryId },
 			requestContext,
 			Inventory,
@@ -3540,7 +3543,7 @@ export default class ProductController {
 			)
 		}
 
-		const deleteResponse = await this.mongoDbClient.deleteDocument(
+		const deleteResponse = await this.documentController.deleteDocument(
 			{ collectionName: COLLECTION_NAMES.INVENTORY, id: inventoryId },
 			requestContext,
 			Inventory,
@@ -3563,7 +3566,7 @@ export default class ProductController {
 			this.getTenantId(requestContext),
 			{
 				...partyEntryQuery(uniqueIds, fields),
-				...(warehouseAclMongoFilter(requestContext) ?? {}),
+				...(warehouseAclFilter(requestContext) ?? {}),
 			},
 			{
 				sort: {
@@ -3583,8 +3586,8 @@ export default class ProductController {
 		const tenantId = this.getTenantId(requestContext)
 		const warehouse =
 			warehouseScope === 'acl'
-				? warehouseAclMongoFilter(requestContext)
-				: warehouseMongoFilter(requestContext)
+				? warehouseAclFilter(requestContext)
+				: warehouseFilter(requestContext)
 		const searchText = filters.searchText?.trim()
 		const entryTypeRegexList = this.buildCaseInsensitiveRegexList(
 			filters.entryType,
@@ -3669,11 +3672,11 @@ export default class ProductController {
 			dailyActionQueryClauses.push(warehouse)
 		}
 
-		const mongoQuery =
+		const filterQuery =
 			dailyActionQueryClauses.length > 0
 				? { $and: dailyActionQueryClauses }
 				: {}
-		const dailyActions = await (pgFind(DailyAction, tenantId, mongoQuery, {
+		const dailyActions = await (pgFind(DailyAction, tenantId, filterQuery, {
 			sort: { createdAt: 'desc' },
 		}) as unknown as Promise<DailyActionResponse['data']>)
 
@@ -3687,7 +3690,7 @@ export default class ProductController {
 		const dailyActions = await (pgFind(
 			DailyAction,
 			tenantId,
-			warehouseMongoFilter(requestContext) ?? {},
+			warehouseFilter(requestContext) ?? {},
 			{
 				select:
 					'warehouseId entryType productId productName supplierId supplierName customerId customerName expenseId expenseName partnerId partnerName',
@@ -3759,7 +3762,7 @@ export default class ProductController {
 		actionId: string,
 		requestContext: RequestContext,
 	) {
-		const dailyAction = await this.mongoDbClient.getDocumentByField(
+		const dailyAction = await this.documentController.getDocumentByField(
 			requestContext,
 			COLLECTION_NAMES.DAILY_ACTIONS,
 			DailyAction,
@@ -4101,7 +4104,7 @@ export default class ProductController {
 
 		const createDailyActionResponse = await this.runInTransaction(
 			async session => {
-				const created = await this.mongoDbClient.createDocument(
+				const created = await this.documentController.createDocument(
 					{
 						collectionName: COLLECTION_NAMES.DAILY_ACTIONS,
 						data: dailyActionData,
@@ -4218,7 +4221,7 @@ export default class ProductController {
 		}
 
 		const updateResponse = await this.runInTransaction(async session => {
-			const updated = await this.mongoDbClient.updateDocument(
+			const updated = await this.documentController.updateDocument(
 				{
 					collectionName: COLLECTION_NAMES.DAILY_ACTIONS,
 					id: actionId,
@@ -4489,7 +4492,7 @@ export default class ProductController {
 		// not cached: actions depend on the caller's warehouse scope
 		const tenantId = this.getTenantId(requestContext)
 
-		const expenses = await this.mongoDbClient.getDocuments({
+		const expenses = await this.documentController.getDocuments({
 			requestContext,
 			collectionName: COLLECTION_NAMES.EXPENSES,
 			model: Expense,
@@ -4540,29 +4543,32 @@ export default class ProductController {
 		expenseId: string,
 		requestContext: RequestContext,
 	): Promise<ExpensesResponse['data'][number] | null> {
-		let expense = await this.mongoDbClient.getDocumentByField<ExpenseDocument>(
-			requestContext,
-			COLLECTION_NAMES.EXPENSES,
-			Expense,
-			{ fieldName: 'expenseId', fieldValue: expenseId },
-		)
-
-		if (!expense) {
-			expense = await this.mongoDbClient.getDocumentByField<ExpenseDocument>(
+		let expense =
+			await this.documentController.getDocumentByField<ExpenseDocument>(
 				requestContext,
 				COLLECTION_NAMES.EXPENSES,
 				Expense,
-				{ fieldName: 'internalCode', fieldValue: expenseId },
+				{ fieldName: 'expenseId', fieldValue: expenseId },
 			)
+
+		if (!expense) {
+			expense =
+				await this.documentController.getDocumentByField<ExpenseDocument>(
+					requestContext,
+					COLLECTION_NAMES.EXPENSES,
+					Expense,
+					{ fieldName: 'internalCode', fieldValue: expenseId },
+				)
 		}
 
 		if (!expense) {
-			expense = await this.mongoDbClient.getDocumentByField<ExpenseDocument>(
-				requestContext,
-				COLLECTION_NAMES.EXPENSES,
-				Expense,
-				{ fieldName: '_id', fieldValue: expenseId },
-			)
+			expense =
+				await this.documentController.getDocumentByField<ExpenseDocument>(
+					requestContext,
+					COLLECTION_NAMES.EXPENSES,
+					Expense,
+					{ fieldName: '_id', fieldValue: expenseId },
+				)
 		}
 
 		if (!expense) {
@@ -4646,13 +4652,13 @@ export default class ProductController {
 		}
 
 		logger.info('Saving expense to database.', {
-			entity: EntityType.MONGODB,
+			entity: EntityType.DATABASE,
 			tenantId: tenantContext.tenantId,
 			expenseId: expenseData.expenseId,
 			name,
 		})
 
-		const createExpenseResponse = await this.mongoDbClient.createDocument(
+		const createExpenseResponse = await this.documentController.createDocument(
 			{ collectionName: COLLECTION_NAMES.EXPENSES, data: expenseData },
 			Expense,
 			requestContext,
@@ -4757,7 +4763,7 @@ export default class ProductController {
 			redisCache.buildCurrencyListKey(tenantId),
 			tenantId,
 			async (): Promise<CurrenciesResponse> => {
-				const currencies = await this.mongoDbClient.getDocuments({
+				const currencies = await this.documentController.getDocuments({
 					requestContext,
 					collectionName: COLLECTION_NAMES.CURRENCIES,
 					model: Currency,
@@ -4828,20 +4834,20 @@ export default class ProductController {
 		}
 
 		logger.info('Saving currency to database.', {
-			entity: EntityType.MONGODB,
+			entity: EntityType.DATABASE,
 			tenantId: tenantContext.tenantId,
 			currencyId: currencyData.currencyId,
 			name,
 		})
 
-		const createCurrencyResponse = await this.mongoDbClient.createDocument(
+		const createCurrencyResponse = await this.documentController.createDocument(
 			{ collectionName: COLLECTION_NAMES.CURRENCIES, data: currencyData },
 			Currency,
 			requestContext,
 		)
 
 		logger.info('Currency created successfully.', {
-			entity: EntityType.MONGODB,
+			entity: EntityType.DATABASE,
 			tenantId: tenantContext.tenantId,
 			currencyId: currencyData.currencyId,
 			name,
@@ -4862,7 +4868,7 @@ export default class ProductController {
 			redisCache.buildUnitListKey(tenantId),
 			tenantId,
 			async (): Promise<UnitsResponse> => {
-				const units = await this.mongoDbClient.getDocuments({
+				const units = await this.documentController.getDocuments({
 					requestContext,
 					collectionName: COLLECTION_NAMES.UNITS,
 					model: Unit,
@@ -4921,20 +4927,20 @@ export default class ProductController {
 		}
 
 		logger.info('Saving unit to database.', {
-			entity: EntityType.MONGODB,
+			entity: EntityType.DATABASE,
 			tenantId: tenantContext.tenantId,
 			unitId: unitData.unitId,
 			name,
 		})
 
-		const createUnitResponse = await this.mongoDbClient.createDocument(
+		const createUnitResponse = await this.documentController.createDocument(
 			{ collectionName: COLLECTION_NAMES.UNITS, data: unitData },
 			Unit,
 			requestContext,
 		)
 
 		logger.info('Unit created successfully.', {
-			entity: EntityType.MONGODB,
+			entity: EntityType.DATABASE,
 			tenantId: tenantContext.tenantId,
 			unitId: unitData.unitId,
 			name,
@@ -4955,7 +4961,7 @@ export default class ProductController {
 			redisCache.buildBrandListKey(tenantId),
 			tenantId,
 			async (): Promise<BrandsResponse> => {
-				const brands = await this.mongoDbClient.getDocuments({
+				const brands = await this.documentController.getDocuments({
 					requestContext,
 					collectionName: COLLECTION_NAMES.BRANDS,
 					model: Brand,
@@ -5030,20 +5036,20 @@ export default class ProductController {
 		}
 
 		logger.info('Saving brand to database.', {
-			entity: EntityType.MONGODB,
+			entity: EntityType.DATABASE,
 			tenantId: tenantContext.tenantId,
 			brandId,
 			name: brandData.name,
 		})
 
-		await this.mongoDbClient.createDocument(
+		await this.documentController.createDocument(
 			{ collectionName: COLLECTION_NAMES.BRANDS, data: brandData },
 			Brand,
 			requestContext,
 		)
 
 		logger.info('Brand created successfully.', {
-			entity: EntityType.MONGODB,
+			entity: EntityType.DATABASE,
 			tenantId: tenantContext.tenantId,
 			brandId,
 			name: brandData.name,
@@ -5062,7 +5068,7 @@ export default class ProductController {
 			redisCache.buildShelfListKey(tenantId),
 			tenantId,
 			async (): Promise<ShelvesResponse> => {
-				const shelves = await this.mongoDbClient.getDocuments({
+				const shelves = await this.documentController.getDocuments({
 					requestContext,
 					collectionName: COLLECTION_NAMES.SHELVES,
 					model: Shelf,
@@ -5099,12 +5105,13 @@ export default class ProductController {
 		shelfId: string,
 		requestContext: RequestContext,
 	): Promise<ShelvesResponse['data'][number] | null> {
-		const shelf = await this.mongoDbClient.getDocumentByField<ShelfDocument>(
-			requestContext,
-			COLLECTION_NAMES.SHELVES,
-			Shelf,
-			{ fieldName: 'shelfId', fieldValue: shelfId },
-		)
+		const shelf =
+			await this.documentController.getDocumentByField<ShelfDocument>(
+				requestContext,
+				COLLECTION_NAMES.SHELVES,
+				Shelf,
+				{ fieldName: 'shelfId', fieldValue: shelfId },
+			)
 
 		if (!shelf) {
 			return null
@@ -5158,20 +5165,20 @@ export default class ProductController {
 		}
 
 		logger.info('Saving shelf to database.', {
-			entity: EntityType.MONGODB,
+			entity: EntityType.DATABASE,
 			tenantId: tenantContext.tenantId,
 			shelfId: shelfData.shelfId,
 			name: shelfData.name,
 		})
 
-		const createShelfResponse = await this.mongoDbClient.createDocument(
+		const createShelfResponse = await this.documentController.createDocument(
 			{ collectionName: COLLECTION_NAMES.SHELVES, data: shelfData },
 			Shelf,
 			requestContext,
 		)
 
 		logger.info('Shelf created successfully.', {
-			entity: EntityType.MONGODB,
+			entity: EntityType.DATABASE,
 			tenantId: tenantContext.tenantId,
 			shelfId: shelfData.shelfId,
 			name: shelfData.name,
@@ -5190,7 +5197,7 @@ export default class ProductController {
 			redisCache.buildWarehouseListKey(tenantId),
 			tenantId,
 			async (): Promise<WarehousesResponse> => {
-				const warehouses = await this.mongoDbClient.getDocuments({
+				const warehouses = await this.documentController.getDocuments({
 					requestContext,
 					collectionName: COLLECTION_NAMES.WAREHOUSES,
 					model: Warehouse,
@@ -5240,7 +5247,7 @@ export default class ProductController {
 		ensureWarehouseAcl(requestContext, warehouseId)
 
 		const warehouse =
-			await this.mongoDbClient.getDocumentByField<WarehouseDocument>(
+			await this.documentController.getDocumentByField<WarehouseDocument>(
 				requestContext,
 				COLLECTION_NAMES.WAREHOUSES,
 				Warehouse,
@@ -5317,13 +5324,13 @@ export default class ProductController {
 		}
 
 		logger.info('Saving warehouse to database.', {
-			entity: EntityType.MONGODB,
+			entity: EntityType.DATABASE,
 			tenantId: tenantContext.tenantId,
 			warehouseId: warehouseData.warehouseId,
 			name: warehouseData.name,
 		})
 
-		await this.mongoDbClient.createDocument(
+		await this.documentController.createDocument(
 			{ collectionName: COLLECTION_NAMES.WAREHOUSES, data: warehouseData },
 			Warehouse,
 			requestContext,
@@ -5336,7 +5343,7 @@ export default class ProductController {
 		)
 
 		logger.info('Warehouse created successfully.', {
-			entity: EntityType.MONGODB,
+			entity: EntityType.DATABASE,
 			tenantId: tenantContext.tenantId,
 			warehouseId: warehouseData.warehouseId,
 			name: warehouseData.name,
@@ -5439,7 +5446,7 @@ export default class ProductController {
 						},
 					},
 				],
-				...(warehouseMongoFilter(requestContext) ?? {}),
+				...(warehouseFilter(requestContext) ?? {}),
 			},
 			{ sort: { createdAt: -1 } },
 		) as Promise<Array<Record<string, unknown>>>
@@ -5464,7 +5471,7 @@ export default class ProductController {
 						},
 					},
 				],
-				...(warehouseMongoFilter(requestContext) ?? {}),
+				...(warehouseFilter(requestContext) ?? {}),
 			},
 			{ sort: { createdAt: -1 } },
 		) as Promise<Array<Record<string, unknown>>>
@@ -5481,7 +5488,7 @@ export default class ProductController {
 			tenantContext.tenantId,
 			{
 				invoiceDate: { $gte: cutoff },
-				...(warehouseMongoFilter(requestContext) ?? {}),
+				...(warehouseFilter(requestContext) ?? {}),
 			},
 			{ sort: { createdAt: -1 } },
 		) as unknown as Promise<DailyActionResponse['data']>
@@ -5505,7 +5512,7 @@ export default class ProductController {
 		const productsResponse = await ifSee(
 			COLLECTION_NAMES.PRODUCTS,
 			() =>
-				this.mongoDbClient.getDocuments({
+				this.documentController.getDocuments({
 					requestContext,
 					collectionName: COLLECTION_NAMES.PRODUCTS,
 					model: Product,
@@ -5802,7 +5809,7 @@ export default class ProductController {
 		requestContext: RequestContext,
 	): Promise<BrandDocument | null> {
 		const byBrandId =
-			await this.mongoDbClient.getDocumentByField<BrandDocument>(
+			await this.documentController.getDocumentByField<BrandDocument>(
 				requestContext,
 				COLLECTION_NAMES.BRANDS,
 				Brand,
@@ -5818,7 +5825,7 @@ export default class ProductController {
 			return null
 		}
 
-		return this.mongoDbClient.getDocumentByField<BrandDocument>(
+		return this.documentController.getDocumentByField<BrandDocument>(
 			requestContext,
 			COLLECTION_NAMES.BRANDS,
 			Brand,
@@ -5846,8 +5853,8 @@ export default class ProductController {
 			return { resetRequired: true, serverTime: new Date().toISOString() }
 		}
 
-		const warehouse = warehouseMongoFilter(requestContext) ?? {}
-		const warehouseAcl = warehouseAclMongoFilter(requestContext) ?? {}
+		const warehouse = warehouseFilter(requestContext) ?? {}
+		const warehouseAcl = warehouseAclFilter(requestContext) ?? {}
 		const [
 			products,
 			inventory,

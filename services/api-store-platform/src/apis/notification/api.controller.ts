@@ -1,5 +1,5 @@
 import { isUniqueViolation } from '../../db'
-import { pgFind, pgFindOne, pgFindOneAndUpdate } from '../../db/mongoQuery'
+import { pgFind, pgFindOne, pgFindOneAndUpdate } from '../../db/filterQuery'
 import {
 	LOW_STOCK_DIGEST,
 	MISSING_PURCHASE_PRICE_DIGEST,

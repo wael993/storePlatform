@@ -1,4 +1,4 @@
-import { pgFindOne } from '../db/mongoQuery'
+import { pgFindOne } from '../db/filterQuery'
 import { BusinessLogicError } from '../middleware/errorHandler'
 import { Product } from '../models/Products'
 import { ERROR_CODES } from './errorCodes'

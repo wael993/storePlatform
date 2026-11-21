@@ -5,7 +5,7 @@ import {
 	pgFindOne,
 	pgFindOneAndUpdate,
 	pgUpdateMany,
-} from '../../db/mongoQuery'
+} from '../../db/filterQuery'
 import express from 'express'
 
 import {
@@ -54,7 +54,7 @@ import {
 import { buildRequestContext } from '../../shared/buildRequestContext'
 import { v4 as uuidv4 } from 'uuid'
 import { COLLECTION_NAMES } from '../../shared/general'
-import MongodbController from '../../shared/mongodb/mongodbController'
+import DocumentController from '../../shared/documents/documentController'
 import {
 	LabelTemplateResponse,
 	LabelTemplatesResponse,
@@ -193,7 +193,7 @@ type SettingsHttpRequest = express.Request & {
 export default class SettingController {
 	constructor(
 		private currencyCatalog: CurrencyCatalogCollaborator,
-		private mongoDbClient: MongodbController,
+		private documentController: DocumentController,
 	) {}
 
 	private getTenantId(requestContext: RequestContext): string {
@@ -859,7 +859,7 @@ export default class SettingController {
 	}
 
 	private async listCustomTemplates(requestContext: RequestContext) {
-		const templates = await this.mongoDbClient.getDocuments({
+		const templates = await this.documentController.getDocuments({
 			requestContext,
 			collectionName: COLLECTION_NAMES.LABEL_TEMPLATES,
 			model: LabelTemplate,
@@ -874,7 +874,7 @@ export default class SettingController {
 		templateId: string,
 	): Promise<ILabelTemplate> {
 		const template =
-			await this.mongoDbClient.getDocumentByField<ILabelTemplate>(
+			await this.documentController.getDocumentByField<ILabelTemplate>(
 				requestContext,
 				COLLECTION_NAMES.LABEL_TEMPLATES,
 				LabelTemplate,
@@ -896,7 +896,7 @@ export default class SettingController {
 	): Promise<LabelTemplatesResponse> {
 		this.getTenantId(requestContext)
 
-		const templates = await this.mongoDbClient.getDocuments({
+		const templates = await this.documentController.getDocuments({
 			requestContext,
 			collectionName: COLLECTION_NAMES.LABEL_TEMPLATES,
 			model: LabelTemplate,
@@ -937,7 +937,7 @@ export default class SettingController {
 
 		const templateId = uuidv4()
 
-		await this.mongoDbClient.createDocument(
+		await this.documentController.createDocument(
 			{
 				collectionName: COLLECTION_NAMES.LABEL_TEMPLATES,
 				data: {
@@ -994,7 +994,7 @@ export default class SettingController {
 			)
 		}
 
-		await this.mongoDbClient.updateDocument(
+		await this.documentController.updateDocument(
 			{
 				collectionName: COLLECTION_NAMES.LABEL_TEMPLATES,
 				id: templateId,
@@ -1048,7 +1048,7 @@ export default class SettingController {
 			)
 		}
 
-		await this.mongoDbClient.deleteDocument(
+		await this.documentController.deleteDocument(
 			{
 				collectionName: COLLECTION_NAMES.LABEL_TEMPLATES,
 				id: templateId,
@@ -1081,7 +1081,7 @@ export default class SettingController {
 
 		const copyId = uuidv4()
 
-		await this.mongoDbClient.createDocument(
+		await this.documentController.createDocument(
 			{
 				collectionName: COLLECTION_NAMES.LABEL_TEMPLATES,
 				data: {

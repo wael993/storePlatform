@@ -1,6 +1,6 @@
 import { closeDb } from '../db'
 import { insertDoc } from '../db/docs'
-import { pgFindOneAndUpdate } from '../db/mongoQuery'
+import { pgFindOneAndUpdate } from '../db/filterQuery'
 import bcrypt from 'bcrypt'
 import User, { IUser } from '../models/User'
 import Tenant from '../models/Tenant'

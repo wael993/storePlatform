@@ -11,14 +11,14 @@ import {
 	requireTenantId,
 	TenantScope,
 } from '.'
-import { Doc, MapResult, mapDocs, Row, Spec, SPECS } from './etl/mongoToPg'
+import { Doc, MapResult, mapDocs, Row, Spec, SPECS } from './docRows'
 import { buildDocument, Model } from './modelSchema'
 import * as t from './schema'
 
 /**
  * Postgres rows → the document shape Mongoose `.lean()` returned, so ported
  * reads answer exactly like before. Inverse of the ETL specs in
- * `etl/mongoToPg.ts`; `pg:etl --verify` checks it field by field on real data.
+ * `docRows.ts`; `pg:etl --verify` checks it field by field on real data.
  * Null columns are left out, as missing fields were in Mongo.
  */
 

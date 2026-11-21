@@ -109,7 +109,7 @@ buildRequestContext → resolveWarehouseScope(ACL ∩ header)
          ↓
 requestContext.warehouseScope   // string[] | null
          ↓
-Reads:  warehouseMongoFilter on the query / loadAccessibleProductIds
+Reads:  warehouseFilter on the query / loadAccessibleProductIds
 Writes: requireOperationalWarehouseId + ensureWarehouseAccess
 ```
 
@@ -121,16 +121,16 @@ Writes: requireOperationalWarehouseId + ensureWarehouseAccess
 | --- | --- |
 | `getAllowedWarehouseIds` | ACL. `null` = unrestricted. |
 | `getEffectiveWarehouseIds` | Working scope if set, otherwise ACL. |
-| `warehouseMongoFilter` | `{ warehouseId: { $in } }` filter object from working scope (translated to SQL by `db/mongoQuery.ts`). `null` = omit. `[]` = match nothing. |
-| `warehouseAclMongoFilter` | Same, ACL only (party lists, transfer destinations). |
+| `warehouseFilter` | `{ warehouseId: { $in } }` filter object from working scope (translated to SQL by `db/filterQuery.ts`). `null` = omit. `[]` = match nothing. |
+| `warehouseAclFilter` | Same, ACL only (party lists, transfer destinations). |
 | `requireOperationalWarehouseId` | Writes. Throws unless the effective scope is exactly one id. |
 | `ensureWarehouseAccess` | Document must sit in the working scope. |
 | `ensureWarehouseAcl` | Document must sit in the ACL (picker, transfer destination). |
-| `filterByWarehouseAccess` | In-memory filter by working scope. Prefer `warehouseMongoFilter` on the query. |
+| `filterByWarehouseAccess` | In-memory filter by working scope. Prefer `warehouseFilter` on the query. |
 | `filterByWarehouseAcl` | Same, ACL only. Still used on `GET /warehouses` and customer/supplier/partner/project summaries. |
 | `loadAccessibleProductIds` | Product ids that have stock in the working scope. |
 
-List reads for invoices, inventory, daily actions, bootstrap, and `sync/since` put `warehouseMongoFilter` (or ACL for party lists on selling/buying invoice summaries) on the Mongo query. Do **not** cache anything scope-dependent under a tenant-only Redis key: invoices, inventory, daily actions, party lists, and product detail are read live.
+List reads for invoices, inventory, daily actions, bootstrap, and `sync/since` put `warehouseFilter` (or ACL for party lists on selling/buying invoice summaries) on the Mongo query. Do **not** cache anything scope-dependent under a tenant-only Redis key: invoices, inventory, daily actions, party lists, and product detail are read live.
 
 Frontend operational rules live in `web/.../shared/warehouseScope.ts` (`getOperationalWarehouseId`, `requireOperationalWarehouseId`). `useWarehouseScope().isOperational` is `selectedIds.length === 1`. Do not add `warehousePolicy.ts`.
 
@@ -154,7 +154,7 @@ Cached lists (product catalog, categories, brands, units, shelves, warehouses, c
 | `GET /warehouses` | Tenant cache is master data for the picker; ACL is applied on read. |
 | Warehouse transfer list | A row is in scope if **from or to** is in the working scope, not a single `warehouseId`. |
 | Product catalog after Redis hit | Product **ids** with stock in scope (`loadAccessibleProductIds`); the blob itself has no qty. HTTP catalog DTO never sends qty. |
-| Customer / supplier / partner / project invoice summaries | Detail pages still `filterByWarehouseAcl` after a tenant `Invoice.find`. Customer/supplier **lists** and selling/buying list party summaries query with `warehouseAclMongoFilter`. |
+| Customer / supplier / partner / project invoice summaries | Detail pages still `filterByWarehouseAcl` after a tenant `Invoice.find`. Customer/supplier **lists** and selling/buying list party summaries query with `warehouseAclFilter`. |
 
 ---
 

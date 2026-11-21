@@ -1,5 +1,5 @@
 import Tenant, { ITenant } from '../../models/Tenant'
-import { pgFindOne, pgFindOneAndUpdate } from '../../db/mongoQuery'
+import { pgFindOne, pgFindOneAndUpdate } from '../../db/filterQuery'
 import { config } from '../../config/config'
 import { businessDayKey } from '../store-domain'
 import { BusinessLogicError } from '../../middleware/errorHandler'

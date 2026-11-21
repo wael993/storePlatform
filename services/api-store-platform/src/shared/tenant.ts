@@ -1,5 +1,5 @@
 import { RequestContext } from './types'
-import { pgFindOne } from '../db/mongoQuery'
+import { pgFindOne } from '../db/filterQuery'
 import {
 	AuthenticationError,
 	AuthorizationError,

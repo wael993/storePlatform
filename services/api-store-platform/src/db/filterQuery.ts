@@ -21,7 +21,7 @@ import {
 	tenantWhere,
 	updateDoc,
 } from './docs'
-import { Doc } from './etl/mongoToPg'
+import { Doc } from './docRows'
 import * as t from './schema'
 
 /**
@@ -191,7 +191,7 @@ const columnOf = (table: PgTable, name: string) =>
 	getTableConfig(table).columns.find(c => c.name === name)
 
 const unsupported = (what: string): never => {
-	throw new Error(`mongoQuery: unsupported ${what}`)
+	throw new Error(`filterQuery: unsupported ${what}`)
 }
 
 const resolve = (

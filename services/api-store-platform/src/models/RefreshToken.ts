@@ -39,7 +39,7 @@ const RefreshTokenSchema = new Schema(
 		expiresAt: {
 			type: Date,
 			required: true,
-			index: { expires: 0 }, // MongoDB TTL index — auto-deletes expired docs
+			index: { expires: 0 }, // ignored; cron/cleanExpiredTokens deletes expired rows
 		},
 	},
 	{ timestamps: true },

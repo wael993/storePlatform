@@ -1,4 +1,4 @@
-import { pgFindOne } from '../db/mongoQuery'
+import { pgFindOne } from '../db/filterQuery'
 import {
 	AuthorizationError,
 	BusinessLogicError,
@@ -92,12 +92,6 @@ export const assertTopicUnused = (changeCount: number): void => {
 		)
 	}
 }
-
-export const isMongoDuplicateKey = (error: unknown): boolean =>
-	typeof error === 'object' &&
-	error !== null &&
-	'code' in error &&
-	(error as { code: unknown }).code === 11000
 
 const CHANGE_TYPES = new Set<string>(Object.values(NEWSROOM_CHANGE_TYPE))
 const NOTE_STATUSES = new Set<string>(Object.values(NEWSROOM_NOTE_STATUS))

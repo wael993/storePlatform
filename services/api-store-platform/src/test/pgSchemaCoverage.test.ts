@@ -55,7 +55,7 @@ const tables = Object.values(schema)
 	.filter((value): value is PgTable => value instanceof PgTable)
 	.map(getTableConfig)
 
-describe('Postgres schema covers every Mongo model', () => {
+describe('Postgres schema covers every model', () => {
 	it('maps each registered model to an existing table', async () => {
 		const modelsDir = path.join(__dirname, '../models')
 

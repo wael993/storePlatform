@@ -1,7 +1,7 @@
 import { DbTx, inTransaction } from '../../db'
 import { insertDoc, saveDoc } from '../../db/docs'
-import type { Doc } from '../../db/etl/mongoToPg'
-import { pgFind, pgFindOne } from '../../db/mongoQuery'
+import type { Doc } from '../../db/docRows'
+import { pgFind, pgFindOne } from '../../db/filterQuery'
 import { v4 as uuidv4 } from 'uuid'
 
 import { BusinessLogicError } from '../../middleware/errorHandler'

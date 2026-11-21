@@ -2,8 +2,8 @@ import { randomBytes, randomUUID } from 'crypto'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { closeDb, getDb } from '../db'
-import { Doc, MapResult, mapDocs, SPECS } from '../db/etl/mongoToPg'
-import { pgFind, pgUpdateMany } from '../db/mongoQuery'
+import { Doc, MapResult, mapDocs, SPECS } from '../db/docRows'
+import { pgFind, pgUpdateMany } from '../db/filterQuery'
 import { DailyAction } from '../models/DailyAction'
 import { Invoice } from '../models/Invoice'
 import { Supplier } from '../models/Supplier'
@@ -324,106 +324,109 @@ const BUSINESS_ID: Record<keyof typeof MODELS, string> = {
 	Customer: 'customerId',
 }
 
-describe.skipIf(!enabled)('mongoQuery answers Mongo filters like Mongo', () => {
-	beforeAll(async () => {
-		for (const [name, docs] of Object.entries(FIXTURES)) {
-			const createdBy = { _id: 'u-1', displayName: 'Ana', createdAt: at(1) }
-			const stored = docs.map(doc => ({
-				_id: randomBytes(12).toString('hex'),
-				tenantId,
-				createdBy,
-				...doc,
-			}))
-			const result: MapResult = {
-				rows: new Map(),
-				unmapped: new Map(),
-				errors: [],
+describe.skipIf(!enabled)(
+	'filterQuery answers Mongo filters like Mongo',
+	() => {
+		beforeAll(async () => {
+			for (const [name, docs] of Object.entries(FIXTURES)) {
+				const createdBy = { _id: 'u-1', displayName: 'Ana', createdAt: at(1) }
+				const stored = docs.map(doc => ({
+					_id: randomBytes(12).toString('hex'),
+					tenantId,
+					createdBy,
+					...doc,
+				}))
+				const result: MapResult = {
+					rows: new Map(),
+					unmapped: new Map(),
+					errors: [],
+				}
+
+				mapDocs(SPECS.find(s => s.model === name)!, stored, result)
+
+				for (const [table, rows] of result.rows) {
+					if (rows.length)
+						await getDb()
+							.insert(table)
+							.values(rows as never)
+				}
 			}
+		})
 
-			mapDocs(SPECS.find(s => s.model === name)!, stored, result)
+		afterAll(async () => {
+			await closeDb()
+		})
 
-			for (const [table, rows] of result.rows) {
-				if (rows.length)
-					await getDb()
-						.insert(table)
-						.values(rows as never)
-			}
-		}
-	})
+		it.each(CASES)(
+			'$model $filter',
+			async ({ model, filter, sort, select, expected }) => {
+				const name = model as keyof typeof MODELS
+				const found = await pgFind(MODELS[name], tenantId, filter, {
+					sort,
+					select,
+				})
 
-	afterAll(async () => {
-		await closeDb()
-	})
-
-	it.each(CASES)(
-		'$model $filter',
-		async ({ model, filter, sort, select, expected }) => {
-			const name = model as keyof typeof MODELS
-			const found = await pgFind(MODELS[name], tenantId, filter, {
-				sort,
-				select,
-			})
-
-			expect(found.map(doc => doc[BUSINESS_ID[name]])).toEqual(expected)
-		},
-	)
-
-	it('returns only the selected fields plus _id', async () => {
-		const found = await pgFind(
-			DailyAction,
-			tenantId,
-			{},
-			{ select: 'actionId customerName' },
+				expect(found.map(doc => doc[BUSINESS_ID[name]])).toEqual(expected)
+			},
 		)
 
-		expect(found.map(({ _id, ...rest }) => [typeof _id, rest])).toEqual([
-			['string', { actionId: 'a1', customerName: 'Ali' }],
-			['string', { actionId: 'a2' }],
-			['string', { actionId: 'a3' }],
-			['string', { actionId: 'a4', customerName: 'ALINA' }],
-			['string', { actionId: 'a5' }],
-		])
-	})
+		it('returns only the selected fields plus _id', async () => {
+			const found = await pgFind(
+				DailyAction,
+				tenantId,
+				{},
+				{ select: 'actionId customerName' },
+			)
 
-	it('$addToSet appends only when missing', async () => {
-		for (const alias of ['y', 'z']) {
-			await pgUpdateMany(
+			expect(found.map(({ _id, ...rest }) => [typeof _id, rest])).toEqual([
+				['string', { actionId: 'a1', customerName: 'Ali' }],
+				['string', { actionId: 'a2' }],
+				['string', { actionId: 'a3' }],
+				['string', { actionId: 'a4', customerName: 'ALINA' }],
+				['string', { actionId: 'a5' }],
+			])
+		})
+
+		it('$addToSet appends only when missing', async () => {
+			for (const alias of ['y', 'z']) {
+				await pgUpdateMany(
+					Supplier,
+					tenantId,
+					{ supplierId: { $in: ['s1', 's3'] } },
+					{ $addToSet: { aliases: alias } },
+				)
+			}
+
+			const suppliers = await pgFind(
 				Supplier,
 				tenantId,
-				{ supplierId: { $in: ['s1', 's3'] } },
-				{ $addToSet: { aliases: alias } },
+				{},
+				{ sort: { supplierId: 1 } },
 			)
-		}
 
-		const suppliers = await pgFind(
-			Supplier,
-			tenantId,
-			{},
-			{ sort: { supplierId: 1 } },
-		)
+			expect(suppliers.map(doc => doc.aliases ?? null)).toEqual([
+				['x', 'y', 'z'],
+				[],
+				['y', 'z'],
+			])
+		})
 
-		expect(suppliers.map(doc => doc.aliases ?? null)).toEqual([
-			['x', 'y', 'z'],
-			[],
-			['y', 'z'],
-		])
-	})
+		it('refuses what it cannot translate', async () => {
+			await expect(
+				pgFind(DailyAction, tenantId, { $where: 'x' }),
+			).rejects.toThrow('unsupported')
 
-	it('refuses what it cannot translate', async () => {
-		await expect(
-			pgFind(DailyAction, tenantId, { $where: 'x' }),
-		).rejects.toThrow('unsupported')
+			await expect(
+				pgFind(DailyAction, tenantId, { 'foo.bar': 1 }),
+			).rejects.toThrow('unsupported field')
 
-		await expect(
-			pgFind(DailyAction, tenantId, { 'foo.bar': 1 }),
-		).rejects.toThrow('unsupported field')
+			await expect(
+				pgFind(DailyAction, tenantId, { note: { $size: 1 } }),
+			).rejects.toThrow('unsupported operator')
 
-		await expect(
-			pgFind(DailyAction, tenantId, { note: { $size: 1 } }),
-		).rejects.toThrow('unsupported operator')
-
-		await expect(pgFind(DailyAction, tenantId, { note: {} })).rejects.toThrow(
-			'empty operator object',
-		)
-	})
-})
+			await expect(pgFind(DailyAction, tenantId, { note: {} })).rejects.toThrow(
+				'empty operator object',
+			)
+		})
+	},
+)

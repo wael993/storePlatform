@@ -65,7 +65,7 @@ List totals use a wider entry set, still with the same directions and rates:
 Customer, supplier, and partner lists are not cached in Redis: totals and
 entries depend on the caller's warehouse ACL, so they are computed per request,
 with the same scope as the detail page (invoices queried with
-`warehouseAclMongoFilter`, entries with `getDailyActions(…, 'acl')`). Without `customers.totalReceivable` /
+`warehouseAclFilter`, entries with `getDailyActions(…, 'acl')`). Without `customers.totalReceivable` /
 `suppliers.totalPayable` the rows carry no `totalReceivable` / `totalPayable`
 and no `openingBalances`.
 
