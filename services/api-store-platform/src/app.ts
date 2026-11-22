@@ -25,6 +25,8 @@ import ReportController from './apis/report/api.controller'
 import ReportRoutes from './apis/report/api.routes'
 import ProductImportController from './apis/product-import/api.controller'
 import ProductImportRoutes from './apis/product-import/api.routes'
+import StockCountController from './apis/stock-count/api.controller'
+import StockCountRoutes from './apis/stock-count/api.routes'
 import StoreRoutes from './apis/api.routes'
 import EmployeeController from './apis/employee/api.controller'
 import EmployeeRoutes from './apis/employee/api.routes'
@@ -138,6 +140,10 @@ export const createApp = () => {
 		productImportController,
 		productController,
 	)
+	const stockCountRoutes = new StockCountRoutes(
+		new StockCountController(),
+		productController,
+	)
 	const storeRoutes = new StoreRoutes(productController)
 	const notificationController = new NotificationController()
 	const notificationRoutes = new NotificationRoutes(
@@ -210,6 +216,7 @@ export const createApp = () => {
 	buyingInvoiceRoutes.setRoutes(app)
 	reportRoutes.setRoutes(app)
 	productImportRoutes.setRoutes(app)
+	stockCountRoutes.setRoutes(app)
 	notificationRoutes.setRoutes(app)
 	newsroomRoutes.setRoutes(app)
 	backupRoutes.setRoutes(app)

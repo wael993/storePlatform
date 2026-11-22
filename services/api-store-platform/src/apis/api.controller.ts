@@ -257,7 +257,7 @@ import { SyncMutation } from '../models/SyncMutation'
 const OFFLINE_INVOICE_NUMBER_BLOCK = 500
 
 /** createdBy for rows the stock writes create (same fields as before). */
-const inventoryActor = (requestContext: RequestContext) => ({
+export const inventoryActor = (requestContext: RequestContext) => ({
 	_id: requestContext.userId ?? '',
 	displayName:
 		`${requestContext.user?.firstName ?? ''} ${requestContext.user?.lastName ?? ''}`.trim(),

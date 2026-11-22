@@ -196,6 +196,68 @@ export type BackupSettings = {
 	} | null
 }
 
+export type StockCountStatus = 'open' | 'applied' | 'closed'
+
+export type StockCountSummary = {
+	countId: string
+	warehouseId: string
+	status: StockCountStatus
+	createdAt: string
+	closedAt: string | null
+}
+
+export type StockCountLine = {
+	productId: string
+	name: string | null
+	barcode: string | null
+	expectedQuantity: number
+	countedQuantity: number
+	createdAt: string
+}
+
+/** A product Apply would set to 0: not on the sheet, stock ≠ 0 here. */
+export type StockCountUnscannedProduct = {
+	productId: string
+	name: string | null
+	barcode: string | null
+	quantity: number
+}
+
+/** A line plus this warehouse's stock now (after sales since the scan). */
+export type StockCountListLine = StockCountLine & { currentQuantity: number }
+
+export type StockCountTotals = {
+	productCount: number
+	/** null when the role may not see buying prices */
+	costTotal: number | null
+	costMissingCount: number
+	/** Grouped by the product price currency (code as stored on the product). */
+	sellTotals: Array<{ currencyId: string; amount: number }>
+	sellMissingCount: number
+}
+
+export type StockCountPage = StockCountSummary & {
+	lines: StockCountListLine[]
+	page: number
+	pageSize: number
+	totals: StockCountTotals
+}
+
+export type StockCountResponse = {
+	count: StockCountPage | null
+	lastClosed: StockCountSummary | null
+}
+
+export type StockCountProductLookup = {
+	line: StockCountLine | null
+	currentQuantity: number
+}
+
+type StockCountLineArgs = { countId: string; productId: string }
+
+const stockCountLineUrl = ({ countId, productId }: StockCountLineArgs) =>
+	`stock-count/${encodeURIComponent(countId)}/lines/${encodeURIComponent(productId)}`
+
 export type NewsroomTopic = {
 	topicId: string
 	name: string
@@ -2781,6 +2843,76 @@ const getQuery = (
 			}),
 			invalidatesTags: ['backup'],
 		}),
+		// Stock count: online only (excluded in isOfflineCapableEndpoint).
+		// warehouseId only keys the cache (the scope header picks the warehouse): another warehouse never reuses this page
+		getStockCount: builder.query<
+			StockCountResponse,
+			{ page: number; warehouseId: string | null }
+		>({
+			query: ({ page }) => ({ url: 'stock-count', params: { page } }),
+			providesTags: ['stock-count'],
+		}),
+		getStockCountUnscanned: builder.query<
+			{ products: StockCountUnscannedProduct[]; fingerprint: string },
+			string
+		>({
+			query: countId => ({
+				url: `stock-count/${encodeURIComponent(countId)}/unscanned`,
+			}),
+			providesTags: ['stock-count'],
+		}),
+		startStockCount: builder.mutation<StockCountSummary, void>({
+			query: () => ({ url: 'stock-count', method: 'POST' }),
+			invalidatesTags: ['stock-count'],
+		}),
+		getStockCountProduct: builder.query<
+			StockCountProductLookup,
+			StockCountLineArgs
+		>({
+			query: args => ({ url: stockCountLineUrl(args) }),
+		}),
+		saveStockCountLine: builder.mutation<
+			StockCountLine,
+			StockCountLineArgs & { countedQuantity: number; expectedQuantity: number }
+		>({
+			query: ({ countedQuantity, expectedQuantity, ...args }) => ({
+				url: stockCountLineUrl(args),
+				method: 'PUT',
+				body: { countedQuantity, expectedQuantity },
+			}),
+			invalidatesTags: ['stock-count'],
+		}),
+		removeStockCountLine: builder.mutation<
+			{ removed: true },
+			StockCountLineArgs
+		>({
+			query: args => ({ url: stockCountLineUrl(args), method: 'DELETE' }),
+			invalidatesTags: ['stock-count'],
+		}),
+		closeStockCount: builder.mutation<
+			StockCountSummary,
+			/** unscannedFingerprint = from the "will be set to 0" list the user saw; needed to apply */
+			{ countId: string; apply: boolean; unscannedFingerprint?: string }
+		>({
+			query: ({ countId, apply, unscannedFingerprint }) => ({
+				url: `stock-count/${encodeURIComponent(countId)}/close`,
+				method: 'POST',
+				body: { apply, unscannedFingerprint },
+			}),
+			// Applying changes stock, so product and inventory views refetch too.
+			invalidatesTags: ['stock-count', 'products', 'product', 'inventory'],
+		}),
+		exportStockCountExcel: builder.mutation<
+			Blob,
+			{ countId: string; lang: string }
+		>({
+			query: ({ countId, lang }) => ({
+				url: `stock-count/${encodeURIComponent(countId)}/excel`,
+				params: { lang },
+				responseHandler: response =>
+					response.ok ? response.blob() : response.json(),
+			}),
+		}),
 		getNewsroomTopics: builder.query<NewsroomTopic[], void>({
 			query: () => ({
 				url: 'newsroom/topics',
@@ -3031,6 +3163,14 @@ export const {
 	useConnectBackupProviderMutation,
 	useDisconnectBackupProviderMutation,
 	useRestoreBackupMutation,
+	useGetStockCountQuery,
+	useGetStockCountUnscannedQuery,
+	useStartStockCountMutation,
+	useLazyGetStockCountProductQuery,
+	useSaveStockCountLineMutation,
+	useRemoveStockCountLineMutation,
+	useCloseStockCountMutation,
+	useExportStockCountExcelMutation,
 	useCreateNewsroomTopicMutation,
 	useUpdateNewsroomTopicMutation,
 	useDeleteNewsroomTopicMutation,

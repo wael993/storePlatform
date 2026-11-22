@@ -2699,6 +2699,7 @@ export const isOfflineCapableEndpoint = (url: string): boolean => {
 	if (path.startsWith('subscription')) return false
 	if (path.startsWith('users')) return false
 	if (path.startsWith('employees')) return false
+	if (path.startsWith('stock-count')) return false
 	if (
 		path === 'cash-accounts/balances' ||
 		path === 'cash-accounts/transfers' ||

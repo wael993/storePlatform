@@ -1,4 +1,5 @@
 import dayjs from 'dayjs'
+import { downloadBlob } from '../../shared/utils'
 
 const escapeHtml = (value: string) =>
 	value
@@ -52,13 +53,5 @@ export const downloadWarehouseTransfer = (
 ) => {
 	const html = buildWarehouseTransferHtml(detail, title)
 	const blob = new Blob([html], { type: 'text/html;charset=utf-8' })
-	const url = URL.createObjectURL(blob)
-	const anchor = document.createElement('a')
-	anchor.href = url
-	anchor.download = `warehouse-transfer-${detail.referenceId}.html`
-	document.body.appendChild(anchor)
-	anchor.click()
-	anchor.remove()
-	// Safari and Firefox cancel the download if the URL dies in the same task.
-	window.setTimeout(() => URL.revokeObjectURL(url), 0)
+	downloadBlob(blob, `warehouse-transfer-${detail.referenceId}.html`)
 }

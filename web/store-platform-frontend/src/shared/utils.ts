@@ -77,6 +77,7 @@ export const getGloballyEnabledTenantPages = (
 		INVENTORY: enabledActions.isProductsEnabled,
 		REPORTS: enabledActions.isReportsEnabled,
 		SETTINGS: enabledActions.isSettingsEnabled,
+		STOCK_COUNT: enabledActions.isProductsEnabled,
 	}
 
 	return CONFIGURABLE_TENANT_PAGES.filter(page => pageFlags[page])
@@ -96,6 +97,7 @@ export const getTenantActions = (accessiblePages?: string[] | null) => {
 		isTenantAddNewTenantEnabled: tenantPages.has('ADD_NEW_TENANT'),
 		isTenantTenantsListEnabled: tenantPages.has('TENANTS_LIST'),
 		isTenantProductsEnabled: tenantPages.has('PRODUCTS'),
+		isTenantStockCountEnabled: tenantPages.has('STOCK_COUNT'),
 		isTenantProjectsEnabled: tenantPages.has('PROJECTS'),
 		isTenantUsersEnabled: tenantPages.has('USERS'),
 		isTenantEmployeesEnabled: tenantPages.has('EMPLOYEES'),
@@ -131,6 +133,14 @@ export const isTenantRouteAllowed = (
 	}
 
 	const routeChecks: Array<[string, boolean]> = [
+		[
+			RoutePaths.STOCK_COUNT,
+			globalActions.isProductsEnabled &&
+				tenantActions.isTenantProductsEnabled &&
+				tenantActions.isTenantStockCountEnabled &&
+				canSee(SEE.products) &&
+				canSee(SEE.productsEditQuantity),
+		],
 		[
 			RoutePaths.PRODUCTS,
 			globalActions.isProductsEnabled &&
@@ -283,4 +293,17 @@ export const formatNumberForDb = (
 	if (!Number.isFinite(numberValue)) return undefined
 
 	return numberValue.toFixed(decimals)
+}
+
+/** Saves a file the browser built (Excel, PDF, HTML) through a temporary link. */
+export const downloadBlob = (blob: Blob, fileName: string) => {
+	const url = URL.createObjectURL(blob)
+	const anchor = document.createElement('a')
+	anchor.href = url
+	anchor.download = fileName
+	document.body.appendChild(anchor)
+	anchor.click()
+	anchor.remove()
+	// Safari and Firefox cancel the download if the URL dies in the same task.
+	window.setTimeout(() => URL.revokeObjectURL(url), 30_000)
 }

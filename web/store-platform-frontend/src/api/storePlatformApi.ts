@@ -72,6 +72,7 @@ export type TagType =
 	| 'newsroom-feed'
 	| 'newsroom-unread'
 	| 'backup'
+	| 'stock-count'
 
 const tagTypes: TagType[] = [
 	'products',
@@ -118,6 +119,7 @@ const tagTypes: TagType[] = [
 	'newsroom-feed',
 	'newsroom-unread',
 	'backup',
+	'stock-count',
 ]
 
 const baseQuery = fetchBaseQuery({

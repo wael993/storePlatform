@@ -11,6 +11,7 @@ export const RoutePaths = {
 	LOGIN: withBasePath('/login'),
 	PRODUCTS: withBasePath('/products'),
 	SINGLE_PRODUCT: withBasePath('/products/:productId'),
+	STOCK_COUNT: withBasePath('/stock-count'),
 	PROJECTS: withBasePath('/projects'),
 	SINGLE_PROJECT: withBasePath('/projects/:projectId'),
 	SELLING_INVOICES: withBasePath('/selling-invoices'),
@@ -61,6 +62,7 @@ export const fullPaths = {
 	ROOT: RoutePaths.ROOT,
 	PRODUCTS: RoutePaths.PRODUCTS,
 	ALL_PRODUCTS: RoutePaths.PRODUCTS,
+	STOCK_COUNT: RoutePaths.STOCK_COUNT,
 	PROJECTS: RoutePaths.PROJECTS,
 	CUSTOMERS: RoutePaths.CUSTOMERS,
 	CATEGORIES: RoutePaths.CATEGORIES,
@@ -87,6 +89,7 @@ export const routeLabelKeys = {
 	ROOT: 'navigation.welcome',
 	PRODUCTS: 'components.pageHeaders.products',
 	ALL_PRODUCTS: 'navigation.allProducts',
+	STOCK_COUNT: 'stockCount.title',
 	PROJECTS: 'components.pageHeaders.projects',
 	CUSTOMERS: 'components.pageHeaders.customers',
 	CUSTOMER: 'components.pageHeaders.customer',
@@ -117,6 +120,7 @@ export const getRouteLabel = (path: string, fallback = '') => {
 	const routeLabelKeyByPath: Record<string, string> = {
 		[RoutePaths.ROOT]: routeLabelKeys.ROOT,
 		[RoutePaths.PRODUCTS]: routeLabelKeys.PRODUCTS,
+		[RoutePaths.STOCK_COUNT]: routeLabelKeys.STOCK_COUNT,
 		[RoutePaths.PROJECTS]: routeLabelKeys.PROJECTS,
 		[RoutePaths.CUSTOMERS]: routeLabelKeys.CUSTOMERS,
 		[RoutePaths.CATEGORIES]: routeLabelKeys.CATEGORIES,
@@ -185,6 +189,20 @@ export const generateBreadcrumbs = (params?: BreadcrumbParams) => {
 			id: 'products',
 			name: t(routeLabelKeys.PRODUCTS),
 			href: `${fullPaths.PRODUCTS}`,
+			isCurrentPage: true,
+		},
+	]
+	const stockCount: BreadcrumbItem[] = [
+		{
+			id: 'store-platform',
+			name: t(routeLabelKeys.STORE_PLATFORM),
+			href: fullPaths.ROOT,
+			isCurrentPage: false,
+		},
+		{
+			id: 'stock-count',
+			name: t(routeLabelKeys.STOCK_COUNT),
+			href: fullPaths.STOCK_COUNT,
 			isCurrentPage: true,
 		},
 	]
@@ -582,6 +600,7 @@ export const generateBreadcrumbs = (params?: BreadcrumbParams) => {
 		settings,
 		allActivities,
 		products,
+		stockCount,
 		projects,
 		project,
 		customers,

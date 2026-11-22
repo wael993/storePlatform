@@ -92,3 +92,93 @@ export const generateDailyActionsExcel = (dailyActions: DailyAction[]) => {
 
 	return workbook
 }
+
+export const STOCK_COUNT_EXCEL_LANGUAGES = ['en', 'ar', 'de'] as const
+export type StockCountExcelLanguage =
+	(typeof STOCK_COUNT_EXCEL_LANGUAGES)[number]
+
+// The file is built here, so its headers are translated here (the web i18n files never reach the server).
+const STOCK_COUNT_EXCEL_HEADERS: Record<
+	StockCountExcelLanguage,
+	{
+		productName: string
+		barcode: string
+		countedQuantity: string
+		expectedQuantity: string
+		currentQuantity: string
+		isMatch: string
+		yes: string
+		no: string
+	}
+> = {
+	en: {
+		productName: 'Product name',
+		barcode: 'Barcode',
+		countedQuantity: 'Count',
+		expectedQuantity: 'Expected count',
+		currentQuantity: 'Stock now',
+		isMatch: 'Correct',
+		yes: 'yes',
+		no: 'no',
+	},
+	ar: {
+		productName: 'اسم المنتج',
+		barcode: 'الباركود',
+		countedQuantity: 'العدد',
+		expectedQuantity: 'العدد المتوقع',
+		currentQuantity: 'الرصيد الآن',
+		isMatch: 'مطابق',
+		yes: 'نعم',
+		no: 'لا',
+	},
+	de: {
+		productName: 'Produktname',
+		barcode: 'Barcode',
+		countedQuantity: 'Gezählt',
+		expectedQuantity: 'Erwartet',
+		currentQuantity: 'Bestand jetzt',
+		isMatch: 'Stimmt',
+		yes: 'ja',
+		no: 'nein',
+	},
+}
+
+export const generateStockCountExcel = (
+	lines: Array<{
+		name: string | null
+		barcode: string | null
+		countedQuantity: number
+		expectedQuantity: number
+		currentQuantity: number
+	}>,
+	language: StockCountExcelLanguage,
+) => {
+	const labels = STOCK_COUNT_EXCEL_HEADERS[language]
+	const workbook = new Workbook()
+	const worksheet = workbook.addWorksheet('Stock count', {
+		views: [{ rightToLeft: language === 'ar' }],
+	})
+
+	worksheet.columns = [
+		{ header: labels.productName, key: 'productName', width: 32 },
+		{ header: labels.barcode, key: 'barcode', width: 20 },
+		{ header: labels.countedQuantity, key: 'countedQuantity', width: 14 },
+		{ header: labels.expectedQuantity, key: 'expectedQuantity', width: 14 },
+		{ header: labels.currentQuantity, key: 'currentQuantity', width: 14 },
+		{ header: labels.isMatch, key: 'isMatch', width: 10 },
+	]
+
+	for (const line of lines) {
+		worksheet.addRow({
+			productName: line.name ?? '',
+			barcode: line.barcode ?? '',
+			countedQuantity: line.countedQuantity,
+			expectedQuantity: line.expectedQuantity,
+			currentQuantity: line.currentQuantity,
+			isMatch:
+				line.countedQuantity === line.expectedQuantity ? labels.yes : labels.no,
+		})
+	}
+
+	return workbook
+}

@@ -13,7 +13,8 @@ export interface IStockMoving {
 		| 'return_out'
 		| 'transfer_in'
 		| 'transfer_out'
-		| 'adjustment'
+		| 'adjustment_in'
+		| 'adjustment_out'
 	quantity: number
 	unitCost?: number
 	referenceType: string //buying_invoice//selling_invoice
@@ -59,7 +60,8 @@ const StockMovingSchema = new Schema({
 			'return_out',
 			'transfer_in',
 			'transfer_out',
-			'adjustment',
+			'adjustment_in',
+			'adjustment_out',
 		],
 		required: [true, 'type is required'],
 	},

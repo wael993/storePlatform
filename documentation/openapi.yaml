@@ -29,6 +29,8 @@ tags:
     description: Product catalog and mutations
   - name: Inventory
     description: Stock levels and warehouse transfers
+  - name: Stock count
+    description: Warehouse stock count (one open count per warehouse)
   - name: DailyActions
     description: Ledger / daily movement entries
   - name: Sync
@@ -2274,6 +2276,351 @@ paths:
       responses:
         '204':
           description: No content
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/data/stock-count:
+    get:
+      tags:
+        - Stock count
+      summary: Open stock count of the selected warehouse
+      description: "Needs products.edit.quantity. Totals cover every line. costTotal is null when the role lacks products.buyingPrice."
+      operationId: getApiDataStockCount
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          required: false
+          description: Line page (20 lines, newest scan first)
+          schema:
+            type: integer
+            minimum: 1
+        - name: x-warehouse-scope
+          in: header
+          required: true
+          description: "Exactly one warehouse id (operational mode); combined view is rejected"
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockCountCurrent'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    post:
+      tags:
+        - Stock count
+      summary: Start a stock count (returns the open one if it exists)
+      operationId: postApiDataStockCount
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: x-warehouse-scope
+          in: header
+          required: true
+          description: "Exactly one warehouse id (operational mode); combined view is rejected"
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockCountSummary'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/data/stock-count/{countId}/lines/{productId}:
+    get:
+      tags:
+        - Stock count
+      summary: Line of a product and its current quantity
+      operationId: getApiDataStockCountLine
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: countId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: productId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: x-warehouse-scope
+          in: header
+          required: true
+          description: "Exactly one warehouse id (operational mode); combined view is rejected"
+          schema:
+            type: string
+      responses:
+        '200':
+          description: "`line` is null when the product is not on the sheet yet; currentQuantity is the expected count to pre-fill"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [line, currentQuantity]
+                properties:
+                  line:
+                    nullable: true
+                    allOf:
+                      - $ref: '#/components/schemas/StockCountLine'
+                  currentQuantity:
+                    type: number
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    put:
+      tags:
+        - Stock count
+      summary: Add a product or update its count
+      description: "expectedQuantity is the warehouse quantity at the first save and never changes. 409 STOCK_COUNT_NOT_OPEN once closed."
+      operationId: putApiDataStockCountLine
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: countId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: productId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: x-warehouse-scope
+          in: header
+          required: true
+          description: "Exactly one warehouse id (operational mode); combined view is rejected"
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StockCountLineRequest'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockCountLine'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    delete:
+      tags:
+        - Stock count
+      summary: Remove a product from the sheet
+      operationId: deleteApiDataStockCountLine
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: countId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: productId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: x-warehouse-scope
+          in: header
+          required: true
+          description: "Exactly one warehouse id (operational mode); combined view is rejected"
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  removed:
+                    type: boolean
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/data/stock-count/{countId}/close:
+    post:
+      tags:
+        - Stock count
+      summary: "Inventory done: close the count, optionally applying it"
+      description: "apply=true makes the warehouse match the count: scanned product quantity += counted - expected; product not scanned with stock != 0 is set to 0. Each difference writes an adjustment_in / adjustment_out stock moving and sets lastCountDate; may go below zero. Needs tenant page STOCK_COUNT. Idempotent: an already closed count is returned unchanged."
+      operationId: postApiDataStockCountClose
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: countId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: x-warehouse-scope
+          in: header
+          required: true
+          description: "Exactly one warehouse id (operational mode); combined view is rejected"
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StockCountCloseRequest'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockCountSummary'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/data/stock-count/{countId}/unscanned:
+    get:
+      tags:
+        - Stock count
+      summary: Products Apply would set to 0
+      description: "Not on the sheet and stock != 0 in this warehouse, by name, plus a fingerprint of that exact set. The Inventory done dialog sends the fingerprint back to apply."
+      operationId: getApiDataStockCountUnscanned
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: countId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: x-warehouse-scope
+          in: header
+          required: true
+          description: "Exactly one warehouse id (operational mode); combined view is rejected"
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [products, fingerprint]
+                properties:
+                  fingerprint:
+                    type: string
+                    description: Identity of this exact set of products; send it as unscannedFingerprint to apply
+                  products:
+                    type: array
+                    items:
+                      type: object
+                      required: [productId, name, barcode, quantity]
+                      properties:
+                        productId:
+                          type: string
+                        name:
+                          type: string
+                          nullable: true
+                        barcode:
+                          type: string
+                          nullable: true
+                        quantity:
+                          type: number
+                          description: Stock now in this warehouse
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/data/stock-count/{countId}/excel:
+    get:
+      tags:
+        - Stock count
+      summary: Export every line as xlsx
+      operationId: getApiDataStockCountExcel
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: countId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: lang
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [en, ar, de]
+        - name: x-warehouse-scope
+          in: header
+          required: true
+          description: "Exactly one warehouse id (operational mode); combined view is rejected"
+          schema:
+            type: string
+      responses:
+        '200':
+          description: xlsx file (product name, barcode, count, expected count, stock now, match yes/no)
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                type: string
+                format: binary
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -6786,6 +7133,114 @@ components:
           schema:
             $ref: '#/components/schemas/Error'
   schemas:
+    StockCountSummary:
+      type: object
+      required: [countId, warehouseId, status, createdAt, closedAt]
+      properties:
+        countId:
+          type: string
+        warehouseId:
+          type: string
+        status:
+          type: string
+          enum: [open, applied, closed]
+        createdAt:
+          type: string
+          format: date-time
+        closedAt:
+          type: string
+          format: date-time
+          nullable: true
+    StockCountLine:
+      type: object
+      required: [productId, name, barcode, expectedQuantity, countedQuantity, createdAt]
+      properties:
+        productId:
+          type: string
+        name:
+          type: string
+          nullable: true
+          description: null when the product was deleted after the scan
+        barcode:
+          type: string
+          nullable: true
+        expectedQuantity:
+          type: number
+        countedQuantity:
+          type: number
+        createdAt:
+          type: string
+          format: date-time
+    StockCountLineRequest:
+      type: object
+      required: [countedQuantity, expectedQuantity]
+      properties:
+        countedQuantity:
+          type: integer
+          minimum: 0
+          maximum: 999999
+        expectedQuantity:
+          type: number
+          description: The expected count on screen. When the line is new and stock is no longer this number, nothing is saved (409 STOCK_COUNT_EXPECTED_CHANGED); an existing line ignores it.
+    StockCountCloseRequest:
+      type: object
+      required: [apply]
+      properties:
+        apply:
+          type: boolean
+        unscannedFingerprint:
+          type: string
+          description: Required when apply=true. The fingerprint from GET …/unscanned the user saw; a different current set is refused with 409 STOCK_COUNT_UNSCANNED_CHANGED and nothing changes.
+    StockCountCurrent:
+      type: object
+      required: [count, lastClosed]
+      properties:
+        count:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/StockCountSummary'
+            - type: object
+              properties:
+                lines:
+                  type: array
+                  items:
+                    allOf:
+                      - $ref: '#/components/schemas/StockCountLine'
+                      - type: object
+                        properties:
+                          currentQuantity:
+                            type: number
+                            description: This warehouse's quantity now (sales since the scan included); 0 without a stock row
+                page:
+                  type: integer
+                pageSize:
+                  type: integer
+                totals:
+                  type: object
+                  properties:
+                    productCount:
+                      type: integer
+                    costTotal:
+                      type: number
+                      nullable: true
+                      description: Primary currency; lines without averageCost left out
+                    costMissingCount:
+                      type: integer
+                    sellTotals:
+                      type: array
+                      items:
+                        type: object
+                        properties:
+                          currencyId:
+                            type: string
+                          amount:
+                            type: number
+                    sellMissingCount:
+                      type: integer
+        lastClosed:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/StockCountSummary'
     Error:
       type: object
       required: [message]

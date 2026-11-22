@@ -50,6 +50,13 @@
       "when": 1795292507929,
       "tag": "0006_drop_roles",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1795354720367,
+      "tag": "0007_stock_counts",
+      "breakpoints": true
     }
   ]
 }

@@ -18,6 +18,7 @@ import NewsroomReleaseNotesPage from './pages/NewsroomReleaseNotesPage'
 import NewsroomReleaseNoteEditorPage from './pages/NewsroomReleaseNoteEditorPage'
 import NewsroomSettingsPage from './pages/NewsroomSettingsPage'
 import ProductsPage from './components/product/ProductsPage'
+import StockCountPage from './components/stockCount/StockCountPage'
 import ProjectsPage from './components/project/ProjectsPage'
 import ProjectModal from './components/project/ProjectModal'
 import SettingsPage from './pages/SettingsPage'
@@ -82,6 +83,7 @@ const App = () => {
 		isTenantAddNewTenantEnabled,
 		isTenantTenantsListEnabled,
 		isTenantProductsEnabled,
+		isTenantStockCountEnabled,
 		isTenantProjectsEnabled,
 		isTenantSellingInvoicesEnabled,
 		isTenantReportsEnabled,
@@ -128,6 +130,16 @@ const App = () => {
 										element={<ProductModal targetType={TargetType.PRODUCT} />}
 									/>
 								</Route>
+							)}
+						{isProductsEnabled &&
+							isTenantProductsEnabled &&
+							isTenantStockCountEnabled &&
+							canSee(SEE.products) &&
+							canSee(SEE.productsEditQuantity) && (
+								<Route
+									path={RoutePaths.STOCK_COUNT}
+									element={<StockCountPage />}
+								/>
 							)}
 						{isProjectsEnabled &&
 							isTenantProjectsEnabled &&

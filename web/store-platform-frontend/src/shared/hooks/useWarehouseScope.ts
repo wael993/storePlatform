@@ -19,6 +19,7 @@ const SCOPE_INVALIDATE_TAGS = [
 	'customers',
 	'suppliers',
 	'cash-accounts',
+	'stock-count',
 ] as const
 
 export const useWarehouseScope = () => {

@@ -41,6 +41,7 @@ and [password reset](backlog/reset-pass.md) (in clarification — do not build t
 | --- | --- |
 | [databases.md](reference/databases.md) | Local / test / staging databases, migrations, stress |
 | [warehouse.md](reference/warehouse.md) | ACL, working scope, combined inventory, catalog Redis, transfers, smoke |
+| [stock-count.md](reference/stock-count.md) | Warehouse stock count: scan, expected count, cards, Excel, Inventory done |
 | [total-profit.md](reference/total-profit.md) | Total Profit / COGS / `profitReliable` / WAC |
 | [cash-accounts.md](reference/cash-accounts.md) | Cash ledger, tenders, offline balances, transfers, exchange |
 | [party-activity.md](reference/party-activity.md) | Party modal, FX summaries, opening balance, activity |

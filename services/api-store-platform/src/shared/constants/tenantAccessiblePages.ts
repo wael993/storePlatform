@@ -17,6 +17,7 @@ export const TENANT_ACCESSIBLE_PAGE = {
 	SELLING_INVOICES: 'SELLING_INVOICES',
 	INVOICE_AI: 'INVOICE_AI',
 	BACKUP: 'BACKUP',
+	STOCK_COUNT: 'STOCK_COUNT',
 } as const
 
 export type TenantAccessiblePage =
@@ -38,6 +39,8 @@ export const CONFIGURABLE_TENANT_PAGES: TenantAccessiblePage[] = [
 	TENANT_ACCESSIBLE_PAGE.BACKUP,
 	TENANT_ACCESSIBLE_PAGE.REPORTS,
 	TENANT_ACCESSIBLE_PAGE.EMPLOYEES,
+	// off by default: a super admin turns it on per tenant
+	TENANT_ACCESSIBLE_PAGE.STOCK_COUNT,
 ]
 
 export const DEFAULT_TENANT_ACCESSIBLE_PAGES: TenantAccessiblePage[] = [
@@ -77,11 +80,6 @@ export const resolveTenantAccessiblePages = (tenant: {
 
 	if (!stored.length) {
 		return [...DEFAULT_TENANT_ACCESSIBLE_PAGES]
-	}
-
-	// note: soft-enable Dashboard for tenants that predate DASH-001. Ceiling: unchecking DASHBOARD in TenantsList won't stick until this soft-append is removed after rollout.
-	if (!stored.includes(TENANT_ACCESSIBLE_PAGE.DASHBOARD)) {
-		return [...stored, TENANT_ACCESSIBLE_PAGE.DASHBOARD]
 	}
 
 	return stored

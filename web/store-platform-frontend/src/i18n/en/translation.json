@@ -408,7 +408,8 @@
 			"invoiceAiDescription": "Read supplier invoices and match products with AI.",
 			"backup": "Cloud backup",
 			"backupDescription": "Encrypted tenant backups to Google Drive, Dropbox or OneDrive with manual restore.",
-			"employeesDescription": "Employee profiles, schedules, and salary."
+			"employeesDescription": "Employee profiles, schedules, and salary.",
+			"stockCountDescription": "Count a warehouse by scanning; Inventory done can set stock to exactly what was counted."
 		},
 		"backupRetentionCount": "Backups to keep:",
 		"backupRetentionInvalid": "Backups to keep must be a whole number between 1 and {{max}}."
@@ -1730,6 +1731,43 @@
 		"insufficientStockTitle": "Insufficient stock",
 		"insufficientStockMessage": "This transaction would result in an oversell and cannot be completed.",
 		"insufficientStockItem": "{{name}}: requested {{requested}}, available {{available}}",
-		"unsyncedLogoutWarning": "You have unsynced changes. Are you sure you want to log out?"
+		"unsyncedLogoutWarning": "You have unsynced changes. Are you sure you want to log out?",
+		"noInternet": "No internet connection. Check your Wi‑Fi or network."
+	},
+	"stockCount": {
+		"title": "Stock count",
+		"needsOneWarehouse": "A stock count needs exactly one warehouse. Select a single warehouse at the top. In combined view, Inventory done cannot change stock.",
+		"needsConnection": "Counting needs an internet connection. Reconnect to continue the count.",
+		"startHint": "Count one warehouse: scan or search each product and type the number you count. You can stop and continue later.",
+		"start": "Start count",
+		"exportLast": "Export last count",
+		"exportExcel": "Export Excel",
+		"inventoryDone": "Inventory done",
+		"expected": "Expected",
+		"stockNow": "Stock now",
+		"count": "Count",
+		"savedCount": "Saved count",
+		"correct": "Correct",
+		"save": "Save",
+		"wholeNumberOnly": "Enter a whole number from 0 to 999,999.",
+		"alreadyScanned": "This product is already on the count sheet. You can correct the count.",
+		"noLines": "No products counted yet",
+		"scannedProducts": "Scanned products",
+		"scannedCost": "Scanned cost",
+		"scannedSell": "Scanned sell value",
+		"withoutCost": "{{missing}} without cost",
+		"withoutSellPrice": "{{missing}} without sell price",
+		"closeExplainApply": "Apply to stock makes this warehouse match the count: each scanned product gets the difference found at scan time.",
+		"closeExplainUnscanned": "{{missing}} products that were not scanned still have stock in this warehouse. Apply to stock sets them to 0.",
+		"applyToStock": "Apply to stock",
+		"closeWithoutApply": "Close without changing stock",
+		"appliedSuccess": "Count applied to stock.",
+		"closedSuccess": "Count closed. Stock was not changed.",
+		"errors": {
+			"generic": "The stock count could not be loaded or saved. Please try again.",
+			"STOCK_COUNT_NOT_OPEN": "This count was already closed. Reload the page to see the current state.",
+			"STOCK_COUNT_UNSCANNED_CHANGED": "Another user or a sale changed the list of products that will be set to 0. Check the new list, then apply again.",
+			"STOCK_COUNT_EXPECTED_CHANGED": "Stock for this product changed while the form was open (a sale or purchase). Expected now shows the new number. Check the count and save again."
+		}
 	}
 }

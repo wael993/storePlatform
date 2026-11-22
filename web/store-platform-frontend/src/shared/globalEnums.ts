@@ -74,6 +74,7 @@ export enum BreadCrumbItem {
 	SETTINGS = 'settings',
 	PRODUCTS = 'products',
 	PRODUCT = 'product',
+	STOCK_COUNT = 'stockCount',
 	PROJECTS = 'projects',
 	PROJECT = 'project',
 	SELLING_INVOICES = 'sellingInvoices',

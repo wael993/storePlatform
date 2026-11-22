@@ -15,6 +15,7 @@ import { useProductCatalogSync } from '../shared/hooks/useProductCatalogSync'
 
 import { getEnabledActions, getTenantActions } from '../shared/utils'
 import { RoutePaths } from '../shared/routes'
+import NoInternetBanner from './NoInternetBanner'
 import OfflineSyncBanner from './OfflineSyncBanner'
 import SubscriptionRenewalBanner from './SubscriptionRenewalBanner'
 import { getOfflineState } from '../offline/syncService'
@@ -59,6 +60,7 @@ const TenantLayout = () => {
 
 	const {
 		isTenantProductsEnabled,
+		isTenantStockCountEnabled,
 		isTenantProjectsEnabled,
 		isTenantUsersEnabled,
 		isTenantCustomersEnabled,
@@ -80,6 +82,13 @@ const TenantLayout = () => {
 			: null,
 		isProductsEnabled && isTenantProductsEnabled && canSee(SEE.products)
 			? { label: 'Products', path: RoutePaths.PRODUCTS }
+			: null,
+		isProductsEnabled &&
+		isTenantProductsEnabled &&
+		isTenantStockCountEnabled &&
+		canSee(SEE.products) &&
+		canSee(SEE.productsEditQuantity)
+			? { label: 'Stock count', path: RoutePaths.STOCK_COUNT }
 			: null,
 		isProjectsEnabled && isTenantProjectsEnabled && canSee(SEE.projects)
 			? { label: 'Projects', path: RoutePaths.PROJECTS }
@@ -151,6 +160,7 @@ const TenantLayout = () => {
 					openWizardSignal={importWizardSignal}
 				/>
 				<SubscriptionRenewalBanner />
+				<NoInternetBanner />
 				<OfflineSyncBanner />
 				<Box
 					px={layout.contentPaddingX}

@@ -14,6 +14,7 @@ export const TENANT_ACCESSIBLE_PAGE = {
 	REPORTS: 'REPORTS',
 	SETTINGS: 'SETTINGS',
 	EMPLOYEES: 'EMPLOYEES',
+	STOCK_COUNT: 'STOCK_COUNT',
 } as const
 
 export type TenantAccessiblePage =
@@ -34,6 +35,7 @@ export const CONFIGURABLE_TENANT_PAGES: TenantAccessiblePage[] = [
 	TENANT_ACCESSIBLE_PAGE.REPORTS,
 	TENANT_ACCESSIBLE_PAGE.SETTINGS,
 	TENANT_ACCESSIBLE_PAGE.EMPLOYEES,
+	TENANT_ACCESSIBLE_PAGE.STOCK_COUNT,
 ]
 
 export const TENANT_PAGE_LABEL_KEYS: Record<TenantAccessiblePage, string> = {
@@ -53,6 +55,7 @@ export const TENANT_PAGE_LABEL_KEYS: Record<TenantAccessiblePage, string> = {
 	[TENANT_ACCESSIBLE_PAGE.REPORTS]: 'components.pageHeaders.reports',
 	[TENANT_ACCESSIBLE_PAGE.SETTINGS]: 'components.pageHeaders.settings',
 	[TENANT_ACCESSIBLE_PAGE.EMPLOYEES]: 'components.pageHeaders.employees',
+	[TENANT_ACCESSIBLE_PAGE.STOCK_COUNT]: 'stockCount.title',
 }
 
 export const TENANT_PAGE_DESCRIPTION_KEYS: Record<
@@ -87,4 +90,6 @@ export const TENANT_PAGE_DESCRIPTION_KEYS: Record<
 		'tenants.accessiblePages.settingsDescription',
 	[TENANT_ACCESSIBLE_PAGE.EMPLOYEES]:
 		'tenants.accessiblePages.employeesDescription',
+	[TENANT_ACCESSIBLE_PAGE.STOCK_COUNT]:
+		'tenants.accessiblePages.stockCountDescription',
 }
