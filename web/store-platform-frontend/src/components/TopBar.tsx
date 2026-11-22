@@ -1,54 +1,34 @@
 import {
-	ArrowForwardIcon,
 	CheckIcon,
 	CloseIcon,
-	HamburgerIcon,
 	// RepeatIcon,
-	SettingsIcon,
 	WarningIcon,
 } from '@chakra-ui/icons'
 import {
-	Avatar,
 	Box,
 	Button,
 	Divider,
 	Flex,
-	FormControl,
 	Image,
 	Icon,
 	IconButton,
-	Menu,
-	MenuButton,
-	MenuItem,
-	MenuList,
 	Popover,
 	PopoverBody,
 	PopoverContent,
 	PopoverTrigger,
-	Select,
 	Text,
 	useDisclosure,
 } from '@chakra-ui/react'
 import { useEffect, useState } from 'react'
 import { Link as RouterLink, useLocation, useNavigate } from 'react-router-dom'
-import type { IconType } from 'react-icons'
-import {
-	FiBarChart2,
-	FiBox,
-	FiBriefcase,
-	FiFileText,
-	FiTruck,
-	FiUsers,
-} from 'react-icons/fi'
 import { useTranslation } from 'react-i18next'
 import { getRouteLabel, RoutePaths } from '../shared/routes'
-import { compareLanguage, compareBreakpoint } from '../shared/utils'
+import { compareBreakpoint } from '../shared/utils'
 import { AsBellIcon } from '../icons/Bell'
 import { hoverFocusActiveButtonStyles } from '../theme/styles'
 import { layout } from '../theme/layout'
 import { useBreakpoints } from '../shared/hooks/useBreakpoints'
-import ServiceMenu from './ServiceMenu'
-import ChangePasswordModal from './ChangePasswordModal'
+import ServiceMenu, { navigationIconByPath } from './ServiceMenu'
 import IconsViewer from './IconsViewer'
 import { GridIcon } from '../shared/icons/Grid'
 import AddQuickNewEntryModal from './AddQuickNewEntryModal.tsx'
@@ -97,17 +77,6 @@ const styles = {
 		fontSize: 'xl',
 		color: '#353535',
 		...hoverFocusActiveButtonStyles,
-	},
-	menuItem: {
-		px: 6,
-		py: 4,
-		gap: 4,
-		fontSize: 'xl',
-		fontWeight: 700,
-		color: '#6F7173',
-		bg: 'white',
-		_hover: { bg: 'gray.50' },
-		_focus: { bg: 'gray.50' },
 	},
 	notificationBadge: {
 		position: 'absolute',
@@ -210,6 +179,9 @@ const styles = {
 			boxShadow: '0 0 0 2px #FFFFFF',
 		},
 	},
+	wideScreenOnly: {
+		'@media (max-width: 999px)': { display: 'none' },
+	},
 	quickNavLinkActive: {
 		w: '2.75rem',
 		h: '2.75rem',
@@ -223,14 +195,23 @@ const styles = {
 	},
 } satisfies StylesObject
 
-const quickNav: { path: string; icon: IconType }[] = [
-	{ path: RoutePaths.DASHBOARD, icon: FiBarChart2 },
-	{ path: RoutePaths.PRODUCTS, icon: FiBox },
-	{ path: RoutePaths.PROJECTS, icon: FiBriefcase },
-	{ path: RoutePaths.CUSTOMERS, icon: FiUsers },
-	{ path: RoutePaths.SUPPLIERS, icon: FiTruck },
-	{ path: RoutePaths.SELLING_INVOICES, icon: FiFileText },
+const quickNavPaths = [
+	RoutePaths.DASHBOARD,
+	RoutePaths.PRODUCTS,
+	RoutePaths.PROJECTS,
+	RoutePaths.CUSTOMERS,
+	RoutePaths.SUPPLIERS,
+	RoutePaths.SELLING_INVOICES,
+	RoutePaths.SETTINGS,
 ]
+
+// Narrow screens (< 1000px) keep only the busiest pages in the center row.
+const wideScreenOnlyQuickNavPaths = new Set([
+	RoutePaths.PROJECTS,
+	RoutePaths.CUSTOMERS,
+	RoutePaths.SUPPLIERS,
+	RoutePaths.SETTINGS,
+])
 
 const TopBar = ({
 	navItems,
@@ -244,13 +225,7 @@ const TopBar = ({
 	const location = useLocation()
 	const navigate = useNavigate()
 	const { t, i18n } = useTranslation()
-	const { isArabic } = compareLanguage(i18n.language)
 	const { isMobile } = compareBreakpoint(useBreakpoints())
-	const {
-		isOpen: isPwOpen,
-		onOpen: onPwOpen,
-		onClose: onPwClose,
-	} = useDisclosure()
 	const {
 		isOpen: isIconsViewerOpen,
 		onOpen: onOpenIconsViewer,
@@ -365,14 +340,15 @@ const TopBar = ({
 	// 	}
 	// }
 
+	const isOnPath = (path: string) =>
+		location.pathname === path || location.pathname.startsWith(`${path}/`)
 	const activePath =
-		navItems.find(
-			item =>
-				location.pathname === item.path ||
-				location.pathname.startsWith(`${item.path}/`),
-		)?.path ?? RoutePaths.ROOT
+		navItems.find(item => isOnPath(item.path))?.path ?? RoutePaths.ROOT
 	const allowedPaths = new Set(navItems.map(item => item.path))
-	const quickNavItems = quickNav.filter(item => allowedPaths.has(item.path))
+	if (isSettingsVisible) allowedPaths.add(RoutePaths.SETTINGS)
+	const quickNavItems = quickNavPaths
+		.filter(path => allowedPaths.has(path))
+		.map(path => ({ path, icon: navigationIconByPath[path] }))
 
 	return (
 		<Box
@@ -418,53 +394,21 @@ const TopBar = ({
 							{t('appTitle')}
 						</Text> */}
 					</Flex>
-					{!isMobile && (
-						<FormControl maxW={{ base: '9rem', md: '10rem' }}>
-							<Select
-								size="lg"
-								value={activePath}
-								onChange={event => navigate(event.target.value)}
-								bg="white"
-								borderColor="transparent"
-								color={'#939495'}
-								fontWeight={700}
-								width={'10rem'}
-								sx={{
-									direction: isArabic ? 'rtl' : 'ltr',
-									textAlign: isArabic ? 'right' : 'left',
-									paddingLeft: isArabic ? '2rem' : undefined,
-									paddingRight: isArabic ? undefined : '2rem',
-									'& + .chakra-select__icon-wrapper': {
-										left: isArabic ? '0.75rem' : 'auto',
-										right: isArabic ? 'auto' : '0.75rem',
-									},
-								}}
-							>
-								{navItems.map(item => (
-									<option key={item.path} value={item.path}>
-										{getRouteLabel(
-											item.path,
-											item.label || t('components.topBar.welcome'),
-										)}
-									</option>
-								))}
-							</Select>
-						</FormControl>
-					)}
 				</Flex>
 
 				{quickNavItems.length > 0 && (
 					<Flex
-						display={{ base: 'none', lg: 'flex' }}
+						display={{ base: 'none', md: 'flex' }}
 						position="absolute"
 						left="50%"
 						top="50%"
 						transform="translate(-50%, -50%)"
+						w="max-content"
 						align="center"
 						gap={2}
 					>
 						{quickNavItems.map(item => {
-							const isActive = item.path === activePath
+							const isActive = isOnPath(item.path)
 							const NavIcon = item.icon
 
 							return (
@@ -477,6 +421,9 @@ const TopBar = ({
 									sx={{
 										...styles.quickNavLink,
 										...(isActive ? styles.quickNavLinkActive : {}),
+										...(wideScreenOnlyQuickNavPaths.has(item.path)
+											? styles.wideScreenOnly
+											: {}),
 									}}
 								>
 									<Icon as={NavIcon} boxSize={isActive ? 7 : 5} aria-hidden />
@@ -877,74 +824,18 @@ const TopBar = ({
 									{t('productImport.topBarButton')}
 								</Button>
 							) : null}
-							{isSettingsVisible ? (
-								<IconButton
-									aria-label={t('components.topBar.settings')}
-									icon={<SettingsIcon boxSize={4} />}
-									sx={styles.iconButton}
-									onClick={() => navigate(RoutePaths.SETTINGS)}
-								/>
-							) : null}
 						</>
 					)}
-
-					{isMobile && (
-						<ServiceMenu
-							navItems={navItems}
-							activePath={activePath}
-							userName={userName}
-							onLogout={onLogout}
-							isLogoutLoading={isLogoutLoading}
-							isSettingsVisible={isSettingsVisible}
-							showImportProducts={showImportProducts}
-							onImportProducts={onImportProducts}
-						/>
-					)}
-					{!isMobile && (
-						<Menu placement="bottom-end">
-							<MenuButton
-								as={IconButton}
-								aria-label={t('components.topBar.menu')}
-								icon={<HamburgerIcon boxSize={5} />}
-								sx={styles.iconButton}
-							/>
-							<MenuList
-								w={{ base: 'calc(100% - 1rem)', md: '25rem' }}
-								p={0}
-								borderRadius={0}
-								borderColor="gray.200"
-								boxShadow="0 12px 28px rgba(15, 23, 42, 0.12)"
-								overflow="hidden"
-							>
-								<Flex align="center" justify="space-between" px={8} py={8}>
-									<Text fontSize="1rem" fontWeight={500} color="black">
-										{t('components.topBar.greeting', { userName })}
-									</Text>
-									<Avatar
-										name={userName}
-										size="md"
-										bg="#E071D4"
-										color="black"
-										fontWeight={800}
-									/>
-								</Flex>
-
-								<Divider my={2} />
-
-								<MenuItem sx={styles.menuItem} onClick={onPwOpen}>
-									<Text>{t('components.topBar.changePassword')}</Text>
-								</MenuItem>
-								<MenuItem
-									sx={styles.menuItem}
-									onClick={onLogout}
-									isDisabled={isLogoutLoading}
-								>
-									<ArrowForwardIcon boxSize={7} color="#6F7173" />
-									<Text>{t('components.topBar.logout')}</Text>
-								</MenuItem>
-							</MenuList>
-						</Menu>
-					)}
+					<ServiceMenu
+						navItems={navItems}
+						activePath={activePath}
+						userName={userName}
+						onLogout={onLogout}
+						isLogoutLoading={isLogoutLoading}
+						isSettingsVisible={isSettingsVisible}
+						showImportProducts={showImportProducts}
+						onImportProducts={onImportProducts}
+					/>
 				</Flex>
 			</Flex>
 			{navItems.length === 0 && (
@@ -953,7 +844,6 @@ const TopBar = ({
 				</Text>
 			)}
 
-			<ChangePasswordModal isOpen={isPwOpen} onClose={onPwClose} />
 			<NegativeQuantityDigestModal
 				digestType={digestType}
 				isOpen={digestModal.isOpen}

@@ -1355,6 +1355,8 @@
 			"lowStockDigestEmpty": "No products from this snapshot remain.",
 			"releaseNotes": "Release Notes",
 			"settings": "Settings",
+			"home": "Home",
+			"privacyPolicy": "Privacy Policy",
 			"menu": "Menu",
 			"greeting": "Hello, {{userName}}",
 			"logout": "Logout",

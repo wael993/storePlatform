@@ -1357,6 +1357,8 @@
 			"sync": "Daten synchronisieren",
 			"releaseNotes": "Versionshinweise",
 			"settings": "Einstellungen",
+			"home": "Startseite",
+			"privacyPolicy": "Datenschutzerklärung",
 			"menu": "Menü",
 			"greeting": "Hallo, {{userName}}",
 			"logout": "Abmelden",

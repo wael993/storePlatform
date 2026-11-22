@@ -1,5 +1,5 @@
 import { ChakraProvider } from '@chakra-ui/react'
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { Provider } from 'react-redux'
 import { MemoryRouter } from 'react-router-dom'
@@ -18,12 +18,21 @@ const navItems = [
 	{ label: 'Employees', path: RoutePaths.EMPLOYEES },
 ]
 
-const renderBar = (pathname: string, items = navItems) =>
+const renderBar = (
+	pathname: string,
+	items = navItems,
+	isSettingsVisible = false,
+) =>
 	render(
 		<Provider store={createTestStore()}>
 			<ChakraProvider>
 				<MemoryRouter initialEntries={[pathname]}>
-					<TopBar navItems={items} userName="Test" onLogout={() => undefined} />
+					<TopBar
+						navItems={items}
+						userName="Test"
+						onLogout={() => undefined}
+						isSettingsVisible={isSettingsVisible}
+					/>
 				</MemoryRouter>
 			</ChakraProvider>
 		</Provider>,
@@ -91,5 +100,24 @@ describe('TopBar quick nav', () => {
 			'Selling Invoices',
 		])
 		expect(quickLinks()[0].getAttribute('aria-current')).toBe('page')
+	})
+
+	it('shows settings last in the center and marks it on the settings page', () => {
+		renderBar(RoutePaths.SETTINGS, navItems, true)
+
+		const links = quickLinks()
+		const settingsLink = links[links.length - 1]
+		expect(settingsLink.getAttribute('href')).toBe(RoutePaths.SETTINGS)
+		expect(settingsLink.getAttribute('aria-current')).toBe('page')
+	})
+
+	it('closes the menu when Escape is pressed', () => {
+		renderBar(RoutePaths.DASHBOARD)
+
+		fireEvent.click(screen.getByRole('button', { name: 'Menu' }))
+		expect(screen.getByRole('dialog')).toBeTruthy()
+
+		fireEvent.keyDown(document, { key: 'Escape' })
+		expect(screen.queryByRole('dialog')).toBeNull()
 	})
 })

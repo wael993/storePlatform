@@ -1357,6 +1357,8 @@
 			"sync": "مزامنة البيانات",
 			"releaseNotes": "ملاحظات الإصدار",
 			"settings": "الإعدادات",
+			"home": "المنزل",
+			"privacyPolicy": "سياسة الخصوصية",
 			"menu": "القائمة",
 			"greeting": "مرحبًا، {{userName}}",
 			"logout": "تسجيل الخروج",
