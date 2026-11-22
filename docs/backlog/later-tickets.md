@@ -116,30 +116,3 @@ setting; percentage discounts as `Fee`.
 **Related open item:** display all fees in default (invoice) currency — do with
 or after this component, without changing stored amounts.
 
----
-
-## FE-OFF-1 — Review pending offline changes (not just a count)
-
-**Type:** Feature  
-**Priority:** High (important)  
-**Labels:** frontend, offline, outbox, ux  
-
-### Summary
-
-Offline / pending-sync banners only show a count. Dexie outbox already has
-entity, operation, payload, `createdAt`, status. Add a read-only review modal
-from both banners.
-
-### Do
-
-- `getPendingOutboxEntries()` next to `getPendingOutboxCount` in `offline/db.ts`
-- Title helper from payload (invoice #, product name, …)
-- `PendingChangesModal` from `OfflineSyncBanner` (mirror `SyncConflictModal`)
-- i18n `en` / `ar` / `de`
-
-### Acceptance
-
-- [ ] Review list for offline + online pending banners.
-- [ ] Rows: entity, operation, title, time, status (+ `lastError` if failed).
-- [ ] Count matches `pending` + `failed` only.
-- [ ] No new Dexie table; no discard / per-row retry in this ticket.

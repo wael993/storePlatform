@@ -362,7 +362,7 @@ Stop reading raw `accessiblePages` / `offlineEnabled` in screens that already us
 - Evaluating `workMode` on the server.
 - Treating posted/confirmed invoices as readonly (the API does not; do not add that in this refactor).
 - Redesigning subscription / renew flow.
-- Offline review list (that is `FE-OFF-1` in `later-jira-ticket-implementation.md`).
+- Offline review list (shipped on the sync banners; not part of this refactor).
 - New permission types the shop does not already enforce.
 
 ### Test plan
