@@ -68,18 +68,18 @@ const requireText = (value: unknown, field: string): string => {
 /** A scanned barcode (8–13 digits) typed into the count box must not become stock. */
 export const MAX_COUNTED_QUANTITY = 999_999
 
-/** Same precision as warehouse transfers: whole units, never negative. */
+/** Same precision as invoices, stock moves and transfers: fractions allowed, never negative. */
 export const parseCountedQuantity = (value: unknown): number => {
 	const quantity = typeof value === 'string' ? Number(value) : value
 
 	if (
 		typeof quantity !== 'number' ||
-		!Number.isInteger(quantity) ||
+		!Number.isFinite(quantity) ||
 		quantity < 0 ||
 		quantity > MAX_COUNTED_QUANTITY
 	) {
 		throw invalid(
-			`countedQuantity must be a whole number from 0 to ${MAX_COUNTED_QUANTITY}.`,
+			`countedQuantity must be a number from 0 to ${MAX_COUNTED_QUANTITY}.`,
 		)
 	}
 

@@ -1564,7 +1564,8 @@
 		"notDirect": "This link is not a direct image. Upload the image file instead."
 	},
 	"common": {
-		"renameFailed": "Could not save the name. It may be empty or already in use.",
+		"renameFailed": "Could not save the name.",
+		"renameRefused": "Could not save the name. It is empty or already in use.",
 		"onlineOnly": "Online only",
 		"note": "Note",
 		"beta": "Beta",
@@ -1729,7 +1730,7 @@
 		"savedCount": "Saved count",
 		"correct": "Correct",
 		"save": "Save",
-		"wholeNumberOnly": "Enter a whole number from 0 to 999,999.",
+		"invalidCount": "Enter a number from 0 to 999,999. Use a dot for fractions (10.5).",
 		"alreadyScanned": "This product is already on the count sheet. You can correct the count.",
 		"noLines": "No products counted yet",
 		"scannedProducts": "Scanned products",

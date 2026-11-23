@@ -5,7 +5,6 @@ import {
 	useDisclosure,
 	Tooltip,
 } from '@chakra-ui/react'
-import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { hoverFocusActiveButtonStyles } from '../../../theme/styles'
 import useAllowedActions from '../../../shared/hooks/useAllowedActions'
@@ -15,10 +14,7 @@ import { useBulkDeleteProductsMutation } from '../../../api/apiStore'
 import useCustomToast from '../../common/CustomToast'
 import { AsTrashIcon } from '../../../icons/Trash'
 import { AsTruckIcon } from '../../../shared/icons/Truck'
-import {
-	getIsOnline,
-	subscribeConnectivity,
-} from '../../../offline/connectivity'
+import { useIsOnline } from '../../../shared/hooks/useIsOnline'
 import {
 	deleteErrorDescription,
 	useMasterBulkDelete,
@@ -75,9 +71,7 @@ const ProductTableActionBar = ({
 	const { isOperational, hasMultipleAccessible, operationalWarehouseId } =
 		useWarehouseScope()
 	const { isOpen, onOpen, onClose } = useDisclosure()
-	const [isOnline, setIsOnline] = useState(getIsOnline)
-
-	useEffect(() => subscribeConnectivity(setIsOnline), [])
+	const isOnline = useIsOnline()
 	const {
 		isOpen: isBulkEditModalOpen,
 		onOpen: onOpenBulkEditModal,

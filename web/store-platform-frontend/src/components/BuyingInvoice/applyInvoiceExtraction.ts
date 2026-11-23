@@ -121,7 +121,7 @@ export const draftHasUnresolvedExtraction = (draft: BuyingInvoiceDraft) => {
 	)
 
 	const linesBlocked = draft.lineItems.some(item => {
-		if (isPendingProductId(item.productId) || item.quantity < 1) return true
+		if (isPendingProductId(item.productId) || item.quantity <= 0) return true
 		const line = extraction.lines[item.id]
 		if (!line) return false
 		return [line.name, line.quantity, line.unitPrice].some(

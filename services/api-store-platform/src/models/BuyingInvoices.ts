@@ -81,7 +81,14 @@ const BuyingInvoiceItemSchema = new Schema(
 		productId: { type: String, required: true, trim: true },
 		name: { type: String, required: true, trim: true },
 		barcode: { type: String, trim: true },
-		quantity: { type: Number, required: true, min: 1 },
+		quantity: {
+			type: Number,
+			required: true,
+			validate: {
+				validator: (value: number) => value > 0,
+				message: 'quantity must be greater than 0',
+			},
+		},
 		unit: { type: String, trim: true },
 		unitPrice: { type: Number, required: true, min: 0 },
 		discount: { type: Number, min: 0, default: 0 },

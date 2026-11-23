@@ -440,8 +440,13 @@ const NewSellingInvoicePanel = ({
 		setDraft,
 	])
 
+	// A line of 0 would be refused by the server (quantity must be greater than 0).
+	const hasSavableLines =
+		draft.lineItems.length > 0 &&
+		draft.lineItems.every(item => item.quantity > 0)
+
 	const isPayedButtonDisabled =
-		draft.lineItems.length === 0 ||
+		!hasSavableLines ||
 		(draft.customerId === WALK_IN_CUSTOMER_ID &&
 			(draft.paymentType === InvoicePaymentType.CREDIT ||
 				totals.grandTotal > draft.paidAmount))
@@ -568,7 +573,7 @@ const NewSellingInvoicePanel = ({
 	}
 
 	const handleSaveInvoice = async (status: InvoiceStatus) => {
-		if (draft.lineItems.length === 0 || isReadOnly) return
+		if (!hasSavableLines || isReadOnly) return
 
 		if (mode !== 'edit') {
 			if (!isOperational || !operationalWarehouseId || !draft.warehouseId) {
@@ -667,7 +672,7 @@ const NewSellingInvoicePanel = ({
 
 	const isPrimarySaveDisabled =
 		mode === 'edit'
-			? draft.lineItems.length === 0 ||
+			? !hasSavableLines ||
 				(draft.paymentType === InvoicePaymentType.CREDIT &&
 					draft.customerId === WALK_IN_CUSTOMER_ID)
 			: isPayedButtonDisabled
@@ -1325,7 +1330,7 @@ const NewSellingInvoicePanel = ({
 									flex={1}
 									_hover={{ bg: '#1D4ED8' }}
 									isDisabled={
-										draft.lineItems.length === 0 ||
+										!hasSavableLines ||
 										(draft.paymentType === InvoicePaymentType.CREDIT &&
 											draft.customerId === WALK_IN_CUSTOMER_ID)
 									}
@@ -1351,7 +1356,7 @@ const NewSellingInvoicePanel = ({
 									flex={{ base: 1, sm: 'none' }}
 									onClick={() => handleSaveInvoice(InvoiceStatus.DRAFT)}
 									isLoading={isSaving}
-									isDisabled={draft.lineItems.length === 0}
+									isDisabled={!hasSavableLines}
 								>
 									{t('components.sellingInvoices.drawer.saveDraft')}
 								</Button>
@@ -1369,7 +1374,7 @@ const NewSellingInvoicePanel = ({
 									flex={{ base: 1, sm: 'none' }}
 									onClick={() => handleSaveInvoice(InvoiceStatus.DRAFT)}
 									isLoading={isSaving}
-									isDisabled={draft.lineItems.length === 0}
+									isDisabled={!hasSavableLines}
 								>
 									{t('components.sellingInvoices.drawer.holdInvoice')}
 								</Button>

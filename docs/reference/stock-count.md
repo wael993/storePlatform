@@ -45,8 +45,9 @@ Code: `services/api-store-platform/src/db/repos/stockCount.ts` (rules + SQL),
   reopens with today's number, so "Correct" never confirms a number the sale already changed.
 - The list shows count, expected and **stock now** (this warehouse's quantity today, read-only).
   After a sale, stock now drops while count and expected stay: Apply adds count − expected to it.
-- Count: whole number 0 … 999,999 (same precision as warehouse transfers). The ceiling stops a
-  barcode scanned into the count box (8–13 digits) from becoming stock.
+- Count: 0 … 999,999, fractions allowed (`10.5`; same precision as invoices, stock moves and
+  warehouse transfers). The ceiling stops a barcode scanned into the count box (8–13 digits)
+  from becoming stock.
 - Line writes lock the count row `FOR SHARE`; close locks it `FOR UPDATE`. A line write after
   the count closed fails with `STOCK_COUNT_NOT_OPEN`.
 

@@ -5,18 +5,22 @@ import {
 } from '../SellingInvoice/currencyDisplay'
 import type { StockCountTotals } from '../../api/apiStore'
 
-// up to 6 digits: a scanned barcode (8–13 digits) typed into the count box is refused
-const WHOLE_NUMBER_PATTERN = /^\d{1,6}$/
+// up to 6 whole digits: a scanned barcode (8–13 digits) typed into the count box is refused
+const COUNT_PATTERN = /^\d{1,6}(\.\d+)?$/
+// same limit as the server (stock-count api.controller MAX_COUNTED_QUANTITY)
+const MAX_COUNTED_QUANTITY = 999_999
 
 /**
- * Counts are whole pieces. A minus sign or a decimal part is refused, never rounded,
- * so a typo cannot silently become a different stock level. null = do not submit.
+ * Counts use the same precision as invoices (0.5 kg is a valid count). A minus sign,
+ * a comma or other text is refused, never rounded, so a typo cannot silently become
+ * a different stock level. null = do not submit.
  */
 export const parseCountedQuantity = (countText: string): number | null => {
 	const trimmedText = countText.trim()
-	if (!WHOLE_NUMBER_PATTERN.test(trimmedText)) return null
+	if (!COUNT_PATTERN.test(trimmedText)) return null
 
-	return Number(trimmedText)
+	const countedQuantity = Number(trimmedText)
+	return countedQuantity > MAX_COUNTED_QUANTITY ? null : countedQuantity
 }
 
 export type CountSubmitLabel = 'correct' | 'save'

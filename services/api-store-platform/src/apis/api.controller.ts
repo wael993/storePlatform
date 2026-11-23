@@ -2607,14 +2607,10 @@ export default class ProductController {
 				)
 			}
 
-			if (
-				!Number.isFinite(quantity) ||
-				!Number.isInteger(quantity) ||
-				quantity < 1
-			) {
+			if (!Number.isFinite(quantity) || quantity <= 0) {
 				throw new BusinessLogicError(
 					ERROR_CODES.VALIDATION.REQUIRED_FIELD_MISSING,
-					'quantity must be a positive integer.',
+					'quantity must be greater than 0.',
 				)
 			}
 

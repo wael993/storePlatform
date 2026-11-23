@@ -1,7 +1,6 @@
-import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { getIsOnline, subscribeConnectivity } from '../offline/connectivity'
+import { useIsOnline } from './hooks/useIsOnline'
 
 const DELETE_BLOCK_REASONS = new Set([
 	'invoice',
@@ -45,9 +44,7 @@ type DeletableRow = {
 
 const useDeleteConnection = () => {
 	const { t } = useTranslation()
-	const [isOnline, setIsOnline] = useState(getIsOnline)
-
-	useEffect(() => subscribeConnectivity(setIsOnline), [])
+	const isOnline = useIsOnline()
 
 	return {
 		t,

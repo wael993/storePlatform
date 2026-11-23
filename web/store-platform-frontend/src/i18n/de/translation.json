@@ -1564,7 +1564,8 @@
 		"notDirect": "Dieser Link ist kein direktes Bild. Laden Sie die Bilddatei hoch."
 	},
 	"common": {
-		"renameFailed": "Der Name konnte nicht gespeichert werden. Er ist leer oder wird bereits verwendet.",
+		"renameFailed": "Der Name konnte nicht gespeichert werden.",
+		"renameRefused": "Der Name konnte nicht gespeichert werden. Er ist leer oder wird bereits verwendet.",
 		"onlineOnly": "Nur online",
 		"note": "Notiz",
 		"beta": "Beta",
@@ -1729,7 +1730,7 @@
 		"savedCount": "Gespeicherte Menge",
 		"correct": "Stimmt",
 		"save": "Speichern",
-		"wholeNumberOnly": "Geben Sie eine ganze Zahl von 0 bis 999.999 ein.",
+		"invalidCount": "Geben Sie eine Zahl von 0 bis 999.999 ein. Nachkommastellen mit Punkt (10.5).",
 		"alreadyScanned": "Dieses Produkt ist schon auf der Zählliste. Sie können die Menge korrigieren.",
 		"noLines": "Noch keine Produkte gezählt",
 		"scannedProducts": "Gezählte Produkte",

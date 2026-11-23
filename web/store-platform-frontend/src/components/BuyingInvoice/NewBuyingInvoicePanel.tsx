@@ -907,7 +907,7 @@ const NewBuyingInvoicePanel = ({
 		hasSupplier &&
 		hasSalesPerson &&
 		draft.lineItems.every(
-			item => !isPendingProductId(item.productId) && item.quantity >= 1,
+			item => !isPendingProductId(item.productId) && item.quantity > 0,
 		) &&
 		!draftHasUnresolvedExtraction(draft) &&
 		!isInsufficientCashOut

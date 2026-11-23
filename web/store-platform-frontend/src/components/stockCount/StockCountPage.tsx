@@ -27,7 +27,7 @@ import {
 	type StockCountPage as StockCountSheet,
 } from '../../api/apiStore'
 import { getApiErrorMessage } from '../../offline/getApiErrorMessage'
-import { getIsOnline, subscribeConnectivity } from '../../offline/connectivity'
+import { useIsOnline } from '../../shared/hooks/useIsOnline'
 import { BreadCrumbItem } from '../../shared/globalEnums'
 import { useWarehouseScope } from '../../shared/hooks/useWarehouseScope'
 import { generateBreadcrumbs } from '../../shared/routes'
@@ -61,12 +61,6 @@ const stockCountErrorMessage = (error: unknown, t: TFunction): string => {
 	if (!errorCode) return fallback
 
 	return t(`stockCount.errors.${errorCode}`, { defaultValue: fallback })
-}
-
-const useIsOnline = () => {
-	const [isOnline, setIsOnline] = useState(getIsOnline)
-	useEffect(() => subscribeConnectivity(setIsOnline), [])
-	return isOnline
 }
 
 const totalPagesOf = (count: StockCountSheet) =>

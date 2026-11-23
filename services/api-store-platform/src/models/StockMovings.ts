@@ -68,7 +68,10 @@ const StockMovingSchema = new Schema({
 	quantity: {
 		type: Number,
 		required: [true, 'quantity is required'],
-		min: 1,
+		validate: {
+			validator: (value: number) => value > 0,
+			message: 'quantity must be greater than 0',
+		},
 	},
 	unitCost: {
 		type: Number,

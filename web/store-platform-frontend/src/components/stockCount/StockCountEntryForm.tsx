@@ -54,7 +54,7 @@ const StockCountEntryForm = ({
 					ref={inputRef}
 					value={countText}
 					onChange={event => setCountText(event.target.value)}
-					inputMode="numeric"
+					inputMode="decimal"
 					autoComplete="off"
 					aria-label={t('stockCount.count')}
 					isInvalid={isInvalid}
@@ -75,7 +75,7 @@ const StockCountEntryForm = ({
 			</Flex>
 			{isInvalid ? (
 				<Text fontSize="sm" color={PAGE_COLORS.danger} mt={1}>
-					{t('stockCount.wholeNumberOnly')}
+					{t('stockCount.invalidCount')}
 				</Text>
 			) : null}
 		</form>

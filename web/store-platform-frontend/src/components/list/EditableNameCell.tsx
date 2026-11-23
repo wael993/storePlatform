@@ -1,6 +1,5 @@
-import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { getIsOnline, subscribeConnectivity } from '../../offline/connectivity'
+import { useIsOnline } from '../../shared/hooks/useIsOnline'
 import { cellFieldStyles } from '../../shared/styles'
 import useCustomToast from '../common/CustomToast'
 import EditableCellField from './EditableCellField'
@@ -53,10 +52,7 @@ const EditableNameCell = ({
 }: EditableNameCellProps) => {
 	const { t } = useTranslation()
 	const showToast = useCustomToast()
-	// Only connectivity: useOfflineSync per row would stop the shared offline refresh timer on unmount.
-	const [isOnline, setIsOnline] = useState(getIsOnline)
-
-	useEffect(() => subscribeConnectivity(setIsOnline), [])
+	const isOnline = useIsOnline()
 
 	const saveName = async (editedName: string) => {
 		const trimmedName = editedName.trim()
@@ -65,8 +61,17 @@ const EditableNameCell = ({
 
 		try {
 			await onRename(trimmedName)
-		} catch {
-			showToast({ status: 'error', description: t('common.renameFailed') })
+		} catch (error) {
+			// 422 = the server refused the name (empty or used by another record); anything else is a network or server failure.
+			const isRefusedByServer =
+				(error as { status?: unknown } | null)?.status === 422
+
+			showToast({
+				status: 'error',
+				description: isRefusedByServer
+					? t('common.renameRefused')
+					: t('common.renameFailed'),
+			})
 		}
 	}
 

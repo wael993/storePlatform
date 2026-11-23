@@ -215,6 +215,7 @@ Rules:
 - Destination ≠ source.
 - User must have **ACL** access to both warehouses.
 - User must have `SEE.productsEditQuantity`.
+- Each quantity is greater than 0; fractions are allowed (`0.5`), same as invoice lines and stock moves.
 - Every selected product must have enough **available** stock at the source (`quantity - reservedQuantity`).
 - The whole group is one Postgres transaction: all products move or none do.
 - Transfer-in blends the source `averageCost` into the destination (qty-weighted, same formula as a purchase; `adjustInventoryQuantity` in `db/repos/inventory.ts`). A missing source cost is skipped; a stored 0 is applied (`finiteCost(0)` is 0).

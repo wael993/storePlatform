@@ -39,4 +39,5 @@ has its own path so it can never touch money fields.
 - The cell is read-only while offline. `isOfflineCapableEndpoint` returns
   `false` for `*/:id/name`, so a rename never reaches the outbox (it would
   otherwise be queued as a customer/supplier update).
-- Failure shows `common.renameFailed` and keeps the old name.
+- A refused name (HTTP 422: empty or already in use) shows `common.renameRefused`; any other
+  failure (network, server) shows `common.renameFailed`. Both keep the old name.

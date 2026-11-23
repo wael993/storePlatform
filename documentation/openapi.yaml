@@ -7438,9 +7438,10 @@ components:
       required: [countedQuantity, expectedQuantity]
       properties:
         countedQuantity:
-          type: integer
+          type: number
           minimum: 0
           maximum: 999999
+          description: Fractions allowed (10.5)
         expectedQuantity:
           type: number
           description: The expected count on screen. When the line is new and stock is no longer this number, nothing is saved (409 STOCK_COUNT_EXPECTED_CHANGED); an existing line ignores it.
