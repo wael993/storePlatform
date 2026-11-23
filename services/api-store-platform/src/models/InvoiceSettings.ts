@@ -1,4 +1,5 @@
 import { defineModel, Schema } from '../db/modelSchema'
+import { InvoicePrintFormat } from '../shared/globalEnums'
 
 export interface IInvoiceSettings {
 	tenantId: string
@@ -12,6 +13,7 @@ export interface IInvoiceSettings {
 	logoUrl?: string
 	qrUrl?: string
 	footerNote?: string
+	printFormat: InvoicePrintFormat
 	createdAt: Date
 	updatedAt: Date
 }
@@ -72,6 +74,11 @@ const InvoiceSettingsSchema = new Schema(
 			type: String,
 			trim: true,
 			default: '',
+		},
+		printFormat: {
+			type: String,
+			enum: Object.values(InvoicePrintFormat),
+			default: InvoicePrintFormat.A4,
 		},
 	},
 	{ timestamps: true },

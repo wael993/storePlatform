@@ -3123,7 +3123,9 @@ paths:
       summary: Update invoice settings
       description: >-
         Requires the `settings.invoice` SEE permission (same as the Settings tab in the app); refused
-        otherwise, also when replayed through `/sync/push`.
+        otherwise, also when replayed through `/sync/push`. `printFormat` is the tenant's default
+        print layout, `A4` (default) or `RECEIPT_80MM`; any other value is refused with
+        `FIELD_IN_NOT_VALID_FORMAT`.
       operationId: patchApiDataInvoice-settings
       security:
         - bearerAuth: []

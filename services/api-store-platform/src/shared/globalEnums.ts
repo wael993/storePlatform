@@ -45,3 +45,9 @@ export enum InvoiceUiStatus {
 	PARTIAL = 'partial',
 	CREDIT = 'credit',
 }
+
+/** Tenant default for Print: full A4 PDF or an 80 mm thermal receipt. */
+export enum InvoicePrintFormat {
+	A4 = 'A4',
+	RECEIPT_80MM = 'RECEIPT_80MM',
+}

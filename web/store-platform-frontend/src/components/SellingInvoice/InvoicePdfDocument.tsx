@@ -8,12 +8,14 @@ import {
 	View,
 } from '@react-pdf/renderer'
 
-import type { InvoiceDocumentModel } from './invoiceDocumentModel'
+import {
+	isDraftOrCancelled,
+	type InvoiceDocumentModel,
+} from './invoiceDocumentModel'
 import { compareLanguage } from '../../shared/utils'
-import { InvoiceUiStatus } from '../../shared/globalEnums'
 import i18n from '../../i18n'
 
-const publicFontUrl = (fileName: string) =>
+export const publicFontUrl = (fileName: string) =>
 	new URL(
 		`fonts/${fileName}`,
 		`${window.location.origin}${import.meta.env.BASE_URL}`,
@@ -52,7 +54,6 @@ const colors = {
 	brand: '#1f4b6e',
 	brandSoft: '#e8f1f7',
 	white: '#ffffff',
-	dangerSoft: '#e8b4b4',
 }
 
 const createStyles = (rtl: boolean) =>
@@ -82,8 +83,9 @@ const createStyles = (rtl: boolean) =>
 			textAlign: 'center',
 			fontSize: 48,
 			fontWeight: 700,
-			color: colors.dangerSoft,
-			opacity: 0.35,
+			// Same light grey as the receipt watermark (invoiceReceiptHtml.ts).
+			color: colors.ink,
+			opacity: 0.18,
 			transform: 'rotate(-28deg)',
 		},
 		header: {
@@ -321,9 +323,7 @@ export const InvoicePdfDocument = ({
 			: model.labels.invoiceTitle
 	const partyLabel =
 		model.kind === 'buying' ? model.labels.supplier : model.labels.billTo
-	const showWatermark =
-		model.status === InvoiceUiStatus.DRAFT ||
-		model.status === InvoiceUiStatus.CANCELLED
+	const showWatermark = isDraftOrCancelled(model.status)
 	const money = (amount: number) =>
 		`${model.formatAmount(amount)}${
 			model.currencyLabel ? ` ${model.currencyLabel}` : ''

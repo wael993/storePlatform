@@ -26,8 +26,12 @@ exclude list, parent-before-child order and `tenant_id` on every backed-up table
 
 **Schema fingerprint:** the manifest holds a hash of the backed-up tables and their columns
 (`BACKUP_SCHEMA_FINGERPRINT`). A restore refuses a file with another fingerprint
-(`RESTORE_VALIDATION_ERROR`). After a migration that changes a backed-up table, older files cannot
-be restored until a converter exists; take a fresh backup after such a deploy.
+(`RESTORE_VALIDATION_ERROR`). Older fingerprints listed in `src/shared/backup/tables.ts`
+(`isRestorableFingerprint`) are accepted, and `upgradeBackupRow` fills the columns added since, before
+insert (`json_populate_recordset` inserts null for a missing column; the column default does not apply).
+Today: backups from before `0008_invoice_print_format` restore with `invoice_settings.print_format = 'A4'`.
+A migration that changes a backed-up table must add its previous fingerprint and fill its new NOT NULL
+columns there; take a fresh backup after such a deploy anyway.
 
 ## Flows
 
@@ -58,7 +62,7 @@ scopes `files.content.write`, `files.content.read`, `account_info.read`. Azure a
 
 ## Known limits (`shortcut:` in code)
 
-- No converter for files made before a migration that changed a backed-up table (fingerprint refuses them).
+- Older files restore only for the fingerprints listed in `tables.ts`; any other structure change refuses them until its previous fingerprint and row upgrade are added.
 - A write request already past the lock check when a restore starts can still commit before or after the restore transaction. No other writer bypasses the lock: crons only write `negative_quantity_snapshots` (not backed up) and platform tables.
 - A deploy or crash during a restore keeps tenant writes blocked for up to 5 min (heartbeat timeout); the restore itself rolls back.
 - OAuth `state` is bound to tenant + nonce, not to the browser: whoever opens the consent URL within 10 min connects their account. Archives stay encrypted with the server key, so that account only receives ciphertext.

@@ -18,6 +18,7 @@ import CurrencySettings, {
 	ICurrencySettings,
 } from '../../models/CurrencySettings'
 import InvoiceSettings, { IInvoiceSettings } from '../../models/InvoiceSettings'
+import { InvoicePrintFormat } from '../../shared/globalEnums'
 import { normalizeStoredImage } from '../../shared/imageValue'
 import {
 	cloneLabelLayout,
@@ -189,6 +190,23 @@ type SettingsHttpRequest = express.Request & {
 	allowedFields?: string[]
 	see?: string[]
 }
+
+export interface InvoiceSettingsUpdateBody {
+	noMergeInvoiceLines?: boolean
+	allowOversell?: boolean
+	displayName?: string
+	address?: string
+	phone?: string
+	email?: string
+	taxNumber?: string
+	logoUrl?: string
+	qrUrl?: string
+	footerNote?: string
+	printFormat?: unknown
+}
+
+const isInvoicePrintFormat = (value: unknown): value is InvoicePrintFormat =>
+	Object.values<unknown>(InvoicePrintFormat).includes(value)
 
 export default class SettingController {
 	constructor(
@@ -599,18 +617,7 @@ export default class SettingController {
 
 	public async applyInvoiceSettingsUpdate(
 		requestContext: RequestContext,
-		body: {
-			noMergeInvoiceLines?: boolean
-			allowOversell?: boolean
-			displayName?: string
-			address?: string
-			phone?: string
-			email?: string
-			taxNumber?: string
-			logoUrl?: string
-			qrUrl?: string
-			footerNote?: string
-		},
+		body: InvoiceSettingsUpdateBody,
 	): Promise<IInvoiceSettings> {
 		await ensureSeeIds(requestContext, [SEE.settingsInvoice])
 
@@ -623,6 +630,17 @@ export default class SettingController {
 
 		if (body.allowOversell !== undefined) {
 			updateData.allowOversell = Boolean(body.allowOversell)
+		}
+
+		if (body.printFormat !== undefined) {
+			if (!isInvoicePrintFormat(body.printFormat)) {
+				throw new BusinessLogicError(
+					ERROR_CODES.VALIDATION.FIELD_IN_NOT_VALID_FORMAT,
+					`Unknown print format: ${String(body.printFormat)}`,
+				)
+			}
+
+			updateData.printFormat = body.printFormat
 		}
 
 		const stringFields = [

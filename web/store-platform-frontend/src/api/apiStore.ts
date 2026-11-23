@@ -4,7 +4,11 @@ import { BaseQueryFn } from '@reduxjs/toolkit/query/react'
 import { fetchBaseQuery } from '@reduxjs/toolkit/query/react'
 import { storePlatformApi, TagType } from './storePlatformApi'
 import { config } from '../config'
-import { InvoicePaymentStatus, InvoicePaymentType } from '../shared/globalEnums'
+import {
+	InvoicePaymentStatus,
+	InvoicePaymentType,
+	InvoicePrintFormat,
+} from '../shared/globalEnums'
 import { ApiSellingInvoice } from '../components/SellingInvoice/invoiceApiMappers'
 import { ApiBuyingInvoice } from '../components/BuyingInvoice/buyingInvoiceApiMappers'
 import type { ScoredInvoiceExtraction } from '../shared/invoiceExtraction'
@@ -157,6 +161,7 @@ export interface InvoiceSettings {
 	logoUrl?: string
 	qrUrl?: string
 	footerNote?: string
+	printFormat?: InvoicePrintFormat
 	createdAt?: string
 	updatedAt?: string
 }
@@ -349,6 +354,7 @@ export type InvoiceSettingsUpdate = Pick<
 	| 'logoUrl'
 	| 'qrUrl'
 	| 'footerNote'
+	| 'printFormat'
 >
 
 export interface ProductFiltersQueryParams {

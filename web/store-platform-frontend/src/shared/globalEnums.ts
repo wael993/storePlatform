@@ -149,3 +149,9 @@ export enum InvoiceUiStatus {
 	PARTIAL = 'partial',
 	CREDIT = 'credit',
 }
+
+/** Mirrors the API's InvoicePrintFormat (tenant default in Settings → Invoice). */
+export enum InvoicePrintFormat {
+	A4 = 'A4',
+	RECEIPT_80MM = 'RECEIPT_80MM',
+}

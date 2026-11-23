@@ -1,0 +1,1 @@
+ALTER TABLE "store"."invoice_settings" ADD COLUMN "print_format" text DEFAULT 'A4' NOT NULL;

@@ -1,12 +1,6 @@
 import dayjs from 'dayjs'
+import { escapeHtml } from '../../shared/printHtml'
 import { downloadBlob } from '../../shared/utils'
-
-const escapeHtml = (value: string) =>
-	value
-		.replaceAll('&', '&amp;')
-		.replaceAll('<', '&lt;')
-		.replaceAll('>', '&gt;')
-		.replaceAll('"', '&quot;')
 
 export const buildWarehouseTransferHtml = (
 	detail: WarehouseTransferAction,

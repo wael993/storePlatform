@@ -1,6 +1,7 @@
 import {
 	Box,
 	Button,
+	Checkbox,
 	Flex,
 	Grid,
 	HStack,
@@ -81,9 +82,30 @@ import {
 	parseDateInputValue,
 } from '../../shared/dateUtils'
 import { AsCreditCardIcon } from '../../icons/CreditCard'
-// import { AsPrintIcon } from '../../icons/Print'
+import { InvoicePrintFormat } from '../../shared/globalEnums'
+import { openInvoicePrintWindow } from './invoiceDocumentActions'
+import { useInvoiceDocumentExport } from './useInvoiceDocumentExport'
+import { createThenPrint } from './createThenPrint'
 
 export type InvoicePanelMode = 'create' | 'view' | 'edit'
+
+const PRINT_AFTER_SAVE_STORAGE_KEY = 'sellingInvoice.printAfterSave'
+
+const readPrintAfterSave = () => {
+	try {
+		return window.localStorage.getItem(PRINT_AFTER_SAVE_STORAGE_KEY) === 'true'
+	} catch {
+		return false
+	}
+}
+
+const storePrintAfterSave = (isEnabled: boolean) => {
+	try {
+		window.localStorage.setItem(PRINT_AFTER_SAVE_STORAGE_KEY, String(isEnabled))
+	} catch {
+		// Blocked storage: the choice still holds until the page reloads.
+	}
+}
 
 export interface InvoiceDraftTab {
 	id: string
@@ -266,7 +288,8 @@ const NewSellingInvoicePanel = ({
 	const [updateSellingInvoice, { isLoading: isUpdating }] =
 		useUpdateSellingInvoiceMutation()
 	const [saveError, setSaveError] = useState<string | null>(null)
-	// const [printInvoiceAfterSave, setPrintInvoiceAfterSave] = useState(false)
+	const [isPrintAfterSave, setIsPrintAfterSave] = useState(readPrintAfterSave)
+	const { printInvoice, printFormat } = useInvoiceDocumentExport()
 	const isReadOnly = mode === 'view'
 	const isExistingInvoice = mode === 'view' || mode === 'edit'
 	const isSaving = isCreating || isUpdating
@@ -572,6 +595,25 @@ const NewSellingInvoicePanel = ({
 		}))
 	}
 
+	const openA4PrintWindow = () => {
+		if (printFormat !== InvoicePrintFormat.A4) return null
+		try {
+			return openInvoicePrintWindow()
+		} catch {
+			// Popup blocked: printInvoice tries again after the save and reports it.
+			return null
+		}
+	}
+
+	const warnPrintAfterSaveFailed = (error: unknown) => {
+		console.error('Print after save failed', error)
+		showToast({
+			title: t('components.sellingInvoices.drawer.printAfterSaveFailed'),
+			status: 'warning',
+			duration: 6000,
+		})
+	}
+
 	const handleSaveInvoice = async (status: InvoiceStatus) => {
 		if (!hasSavableLines || isReadOnly) return
 
@@ -640,7 +682,17 @@ const NewSellingInvoicePanel = ({
 					body,
 				}).unwrap()
 			} else {
-				await postSellingInvoice(body).unwrap()
+				// No await before this when stock is fine: still inside the click.
+				// A short-stock stop above returns first, so it never opens a blank tab.
+				await createThenPrint({
+					status,
+					isPrintAfterSave,
+					openPrintWindow: openA4PrintWindow,
+					create: () => postSellingInvoice(body).unwrap(),
+					print: (invoiceId, printWindow) =>
+						printInvoice(invoiceId, 'selling', printWindow),
+					onPrintFailed: warnPrintAfterSaveFailed,
+				})
 			}
 
 			showToast({
@@ -1137,27 +1189,18 @@ const NewSellingInvoicePanel = ({
 						border="1px solid"
 						borderColor={PAGE_COLORS.border}
 					>
-						{/* 
-						
-						TODO: Update the print invoice button to use the new button component
-						
-						<Button
-							flex={1}
-							variant="outline"
-							leftIcon={<AsPrintIcon width={'1rem'} />}
-							size="sm"
-							fontWeight={600}
-							borderRadius="lg"
-							bg={printInvoiceAfterSave ? '#DBEAFE' : 'white'}
-							color={printInvoiceAfterSave ? '#2563EB' : PAGE_COLORS.muted}
-							borderColor={
-								printInvoiceAfterSave ? '#93C5FD' : PAGE_COLORS.border
-							}
-
-							onClick={() => setPrintInvoiceAfterSave(!printInvoiceAfterSave)}
-						>
-							{t('components.sellingInvoices.actions.print')}
-						</Button> */}
+						{mode === 'create' ? (
+							<Checkbox
+								mb={3}
+								isChecked={isPrintAfterSave}
+								onChange={event => {
+									setIsPrintAfterSave(event.target.checked)
+									storePrintAfterSave(event.target.checked)
+								}}
+							>
+								{t('components.sellingInvoices.drawer.printAfterSave')}
+							</Checkbox>
+						) : null}
 
 						{/* TODO: Update the note section to use the new note component */}
 

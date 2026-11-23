@@ -2,6 +2,7 @@ import { randomUUID } from 'crypto'
 import {
 	appendFile,
 	copyFile,
+	writeFile,
 	mkdtemp,
 	readdir,
 	rm,
@@ -52,7 +53,10 @@ import {
 	validateArchive,
 	writeTenantArchive,
 } from '../shared/backup/engine'
-import { BACKUP_TABLES } from '../shared/backup/tables'
+import {
+	BACKUP_TABLES,
+	BEFORE_PRINT_FORMAT_FINGERPRINT,
+} from '../shared/backup/tables'
 
 const enabled = Boolean(process.env.DATABASE_URL)
 
@@ -318,6 +322,59 @@ describe.skipIf(!enabled)('tenant backup and restore (Postgres)', () => {
 
 		await expect(applyArchive(a, plain, new Date(), manifest)).rejects.toThrow()
 		expect(await snapshot(a)).toEqual(current)
+		await rm(dir, { recursive: true, force: true })
+	})
+
+	it('restores a backup taken before invoice settings had a print format', async () => {
+		const dir = await mkdtemp(join(tmpdir(), 'backup-old-'))
+		const enc = join(dir, 'enc')
+		const plain = join(dir, 'plain')
+		const oldPlain = join(dir, 'old')
+		const settingsWhere = sql`tenant_id = ${a}`
+
+		await getDb().execute(sql`delete from store.invoice_settings where ${settingsWhere}`)
+		await getDb().execute(sql`insert into store.invoice_settings (id, tenant_id, print_format)
+			values (${`${a}-invoice-settings`}, ${a}, 'RECEIPT_80MM')`)
+
+		await writeTenantArchive(a, 'Tenant A', enc)
+		await decryptArchive(a, enc, plain)
+
+		// Rewrite it as the older structure: old fingerprint, no print_format column.
+		const lines: string[] = []
+
+		for await (const line of readArchive(plain)) lines.push(line)
+		const oldLines = lines.map((line, index) => {
+			if (index === 0) {
+				return JSON.stringify({
+					...JSON.parse(line),
+					schemaFingerprint: BEFORE_PRINT_FORMAT_FINGERPRINT,
+				})
+			}
+
+			if (!line.startsWith('invoice_settings\t')) return line
+
+			const oldRow = JSON.parse(
+				line.slice('invoice_settings\t'.length),
+			) as Record<string, unknown>
+
+			delete oldRow.print_format
+
+			return `invoice_settings\t${JSON.stringify(oldRow)}`
+		})
+
+		await writeFile(oldPlain, oldLines.map(line => `${line}\n`).join(''))
+
+		const manifest = await validateArchive(a, oldPlain)
+		const lock = await acquireRestoreLock(a)
+
+		await applyArchive(a, oldPlain, lock!, manifest)
+		await releaseRestoreLock(a, lock!)
+
+		const restored = await getDb().execute<{ print_format: string }>(
+			sql`select print_format from store.invoice_settings where ${settingsWhere}`,
+		)
+
+		expect(restored.rows).toEqual([{ print_format: 'A4' }])
 		await rm(dir, { recursive: true, force: true })
 	})
 

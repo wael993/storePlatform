@@ -128,7 +128,9 @@ import CustomerController from './customer/api.controller'
 import SupplierController from './supplier/api.controller'
 import CategoryController from './category/api.controller'
 import PartnerController from './partner/api.controller'
-import SettingController from './setting/api.controller'
+import SettingController, {
+	type InvoiceSettingsUpdateBody,
+} from './setting/api.controller'
 import SellingInvoiceController from './selling-invoice/api.controller'
 import BuyingInvoiceController from './buying-invoice/api.controller'
 import ProjectController from './project/api.controller'
@@ -244,6 +246,7 @@ import {
 	DailyActionType,
 	InvoicePaymentStatus,
 	InvoicePaymentType,
+	InvoicePrintFormat,
 	InvoiceStatus,
 	InvoiceUiStatus,
 	TargetType,
@@ -5698,6 +5701,7 @@ export default class ProductController {
 				logoUrl: '',
 				qrUrl: '',
 				footerNote: '',
+				printFormat: InvoicePrintFormat.A4,
 			}) as Record<string, unknown>,
 			userSettings: userSettings as Record<string, unknown> | undefined,
 			frontendResources,
@@ -6242,18 +6246,7 @@ export default class ProductController {
 				const invoiceSettings =
 					await this.requireSettingController().applyInvoiceSettingsUpdate(
 						requestContext,
-						payload as {
-							noMergeInvoiceLines?: boolean
-							allowOversell?: boolean
-							displayName?: string
-							address?: string
-							phone?: string
-							email?: string
-							taxNumber?: string
-							logoUrl?: string
-							qrUrl?: string
-							footerNote?: string
-						},
+						payload as InvoiceSettingsUpdateBody,
 					)
 
 				data = invoiceSettings as unknown as Record<string, unknown>

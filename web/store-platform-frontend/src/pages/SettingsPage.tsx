@@ -17,7 +17,7 @@ import {
 } from '@chakra-ui/react'
 import { useSettings } from '../shared/context/SettingsContext'
 import CustomBreadcrumb from '../components/CustomBreadcrumb'
-import { BreadCrumbItem } from '../shared/globalEnums'
+import { BreadCrumbItem, InvoicePrintFormat } from '../shared/globalEnums'
 import { fullPaths, generateBreadcrumbs } from '../shared/routes'
 import i18n from '../i18n'
 import { useTranslation } from 'react-i18next'
@@ -158,6 +158,7 @@ const SettingsPage = () => {
 	const [hasCurrencyChanges, setHasCurrencyChanges] = useState(false)
 	const [noMergeInvoiceLines, setNoMergeInvoiceLines] = useState(false)
 	const [allowOversell, setAllowOversell] = useState(false)
+	const [printFormat, setPrintFormat] = useState(InvoicePrintFormat.A4)
 	const [invoiceBrand, setInvoiceBrand] =
 		useState<InvoiceBrandFormValues>(emptyInvoiceBrand())
 	const [hasInvoiceChanges, setHasInvoiceChanges] = useState(false)
@@ -197,6 +198,7 @@ const SettingsPage = () => {
 
 		setNoMergeInvoiceLines(invoiceSettingsData.noMergeInvoiceLines ?? false)
 		setAllowOversell(invoiceSettingsData.allowOversell ?? false)
+		setPrintFormat(invoiceSettingsData.printFormat ?? InvoicePrintFormat.A4)
 		setInvoiceBrand({
 			// Keep empty when unset — PDF falls back to tenant name at read time.
 			displayName: invoiceSettingsData.displayName ?? '',
@@ -282,6 +284,11 @@ const SettingsPage = () => {
 
 	const handleAllowOversellChange = (checked: boolean) => {
 		setAllowOversell(checked)
+		setHasInvoiceChanges(true)
+	}
+
+	const handlePrintFormatChange = (format: InvoicePrintFormat) => {
+		setPrintFormat(format)
 		setHasInvoiceChanges(true)
 	}
 
@@ -377,6 +384,7 @@ const SettingsPage = () => {
 				await updateInvoiceSettings({
 					noMergeInvoiceLines,
 					allowOversell,
+					printFormat,
 					displayName: invoiceBrand.displayName.trim(),
 					address: invoiceBrand.address.trim(),
 					phone: invoiceBrand.phone.trim(),
@@ -560,12 +568,14 @@ const SettingsPage = () => {
 									<InvoiceSettings
 										noMergeInvoiceLines={noMergeInvoiceLines}
 										allowOversell={allowOversell}
+										printFormat={printFormat}
 										brand={invoiceBrand}
 										displayNameFallback={user?.tenantName?.trim() || undefined}
 										onNoMergeInvoiceLinesChange={
 											handleNoMergeInvoiceLinesChange
 										}
 										onAllowOversellChange={handleAllowOversellChange}
+										onPrintFormatChange={handlePrintFormatChange}
 										onBrandChange={handleInvoiceBrandChange}
 									/>
 								</Box>

@@ -989,6 +989,8 @@
 				"editItem": "Verkaufspreis bearbeiten",
 				"saveFailed": "Rechnung konnte nicht gespeichert werden. Bitte erneut versuchen.",
 				"saveSuccess": "Rechnung erfolgreich gespeichert.",
+				"printAfterSave": "Nach dem Speichern drucken",
+				"printAfterSaveFailed": "Rechnung gespeichert, aber der Druck ist fehlgeschlagen. Pop-ups für diese Seite erlauben oder aus der Rechnungsliste drucken.",
 				"newDraftTab": "Weitere Rechnung starten",
 				"draftTab": "Entwurf {{index}}",
 				"closeDraftTab": "Entwurf schließen",
@@ -1145,7 +1147,11 @@
 			"logoUrlHint": "Bild hochladen. Es wird mit der Rechnung gespeichert und auf dem PDF gedruckt.",
 			"qrUrl": "Kontakt-QR-Code",
 			"qrUrlHint": "Bild des QR-Codes hochladen. Es erscheint rechts neben den Rechnungssummen.",
-			"footerNote": "Fußzeilennotiz"
+			"footerNote": "Fußzeilennotiz",
+			"printFormatTitle": "Standard-Druckformat",
+			"printFormatDescription": "Gilt für Drucken und für \"Nach dem Speichern drucken\" bei neuen Rechnungen. PDF-Download ist immer A4.",
+			"printFormatA4": "A4-Rechnung (PDF)",
+			"printFormatReceipt80mm": "Kassenbon (80-mm-Thermodrucker)"
 		},
 		"productsSettings": {
 			"productsPerPage": "Produkte pro Seite",

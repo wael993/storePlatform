@@ -681,6 +681,7 @@ export const invoiceSettings = store.table('invoice_settings', {
 	logoUrl: text(),
 	qrUrl: text(),
 	footerNote: text(),
+	printFormat: text().notNull().default('A4'),
 	...timestamps,
 })
 

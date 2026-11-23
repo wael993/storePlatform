@@ -989,6 +989,8 @@
 				"editItem": "Edit selling price",
 				"saveFailed": "Failed to save invoice. Please try again.",
 				"saveSuccess": "Invoice saved successfully.",
+				"printAfterSave": "Print after save",
+				"printAfterSaveFailed": "Invoice saved, but printing failed. Allow pop-ups for this site or print it from the invoice list.",
 				"newDraftTab": "Start another invoice",
 				"draftTab": "Draft {{index}}",
 				"closeDraftTab": "Close draft",
@@ -1145,7 +1147,11 @@
 			"logoUrlHint": "Upload an image. It is stored with the invoice and printed on the PDF.",
 			"qrUrl": "Contact QR code",
 			"qrUrlHint": "Upload an image of the QR code. It appears to the right of the invoice totals.",
-			"footerNote": "Footer note"
+			"footerNote": "Footer note",
+			"printFormatTitle": "Default print format",
+			"printFormatDescription": "Used by Print and by \"Print after save\" on new invoices. Download PDF is always A4.",
+			"printFormatA4": "A4 invoice (PDF)",
+			"printFormatReceipt80mm": "Receipt roll (80 mm thermal printer)"
 		},
 		"productsSettings": {
 			"productsPerPage": "Products Per Page",
