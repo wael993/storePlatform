@@ -507,6 +507,38 @@ export interface SellingInvoicesQueryParams {
 	/** Scopes best-seller / top-profit product lists to this product.supplierId. */
 	supplierId?: string
 	summaryOnly?: boolean
+	/** Adds `summary.charts` for the Dashboard Sales & Profit section. */
+	includeCharts?: boolean
+}
+
+/** Dashboard overview cards. `null` = this role may not see that number. */
+export interface DashboardCustomerCounts {
+	registeredCustomers: number | null
+	newCustomers: number | null
+}
+
+export interface DashboardPartyBalances {
+	owedToUs: number | null
+	weOwe: number | null
+}
+
+export interface SalesProfitChartBucket {
+	/** Business day `YYYY-MM-DD` or month `YYYY-MM`. Only buckets with sales. */
+	bucket: string
+	sales: number
+	profit: number
+	profitReliable: boolean
+}
+
+export interface SellingInvoicesCharts {
+	days: SalesProfitChartBucket[]
+	months: SalesProfitChartBucket[]
+	/** `categoryId: null` = products with no (or a deleted) category. */
+	categories: Array<{
+		categoryId: string | null
+		categoryName: string
+		sales: number
+	}>
 }
 
 export interface CustomerInvoiceSummary {
@@ -594,6 +626,7 @@ export interface SellingInvoicesApiResponse {
 			quantity?: number
 			profit?: number
 		}>
+		charts?: SellingInvoicesCharts
 	}
 	customerSummary?: CustomerInvoiceSummary
 	nextInvoiceNumber: number
@@ -899,6 +932,27 @@ const getQuery = (
 				}
 			},
 			transformResponse: (response: CustomersAPIResponse) => response.data,
+			providesTags: ['customers'],
+		}),
+
+		// No date input: one cached read; it follows invoices, entries, parties and rates.
+		getDashboardPartyBalances: builder.query<DashboardPartyBalances, void>({
+			query: () => ({ url: 'dashboard/party-balances' }),
+			providesTags: [
+				'customers',
+				'suppliers',
+				'selling-invoices',
+				'buying-invoices',
+				'daily-actions',
+				'currency-settings',
+			],
+		}),
+
+		getDashboardCustomerCounts: builder.query<
+			DashboardCustomerCounts,
+			{ dateFrom: string; dateTo: string }
+		>({
+			query: params => ({ url: 'dashboard/customer-counts', params }),
 			providesTags: ['customers'],
 		}),
 
@@ -3093,6 +3147,8 @@ export const {
 	useGetSuppliersQuery,
 	useGetSingleSupplierQuery,
 	useGetCustomersQuery,
+	useGetDashboardCustomerCountsQuery,
+	useGetDashboardPartyBalancesQuery,
 	useGetProjectsQuery,
 	useCreateProjectMutation,
 	useDeleteProjectMutation,

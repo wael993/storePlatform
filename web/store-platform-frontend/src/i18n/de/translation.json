@@ -119,7 +119,10 @@
 				"totalPayable": "Was wir Kunden und Lieferanten schulden, aus ihren Rechnungen und Buchungen. Partner sind nicht enthalten.",
 				"bestSellerProducts": "Die fünf Produkte mit der höchsten verkauften Menge im gewählten Zeitraum.",
 				"bestProfitProducts": "Die fünf Produkte mit dem höchsten Gewinn im gewählten Zeitraum. Es zählt nur bekannte Kosten. Eine hervorgehobene Gewinnkarte bedeutet, dass diese Reihenfolge unvollständig ist.",
-				"inventoryWarnings": "Zahlen aus dem letzten täglichen Produkt-Digest. Niedriger Bestand folgt Ihrem Lagerzugriff. Als gelesen markierte Glockenbenachrichtigungen löschen diese Zahlen nicht."
+				"inventoryWarnings": "Zahlen aus dem letzten täglichen Produkt-Digest. Niedriger Bestand folgt Ihrem Lagerzugriff. Als gelesen markierte Glockenbenachrichtigungen löschen diese Zahlen nicht.",
+				"salesByCategory": "Nettoumsatz je Produktkategorie im gewählten Zeitraum. Produkte ohne Kategorie werden zusammengefasst.",
+				"salesByMonth": "Umsatz je Monat für die 12 Monate bis zum Enddatum des gewählten Zeitraums.",
+				"salesProfit7Days": "Täglicher Umsatz und Gewinn für die 7 Tage bis zum Enddatum des gewählten Zeitraums. Ein hervorgehobener Hinweis bedeutet, dass einigen verkauften Artikeln die Kosten fehlen; der Gewinn ist daher unvollständig."
 			}
 		},
 		"kpis": {
@@ -193,33 +196,9 @@
 				"sales": "Umsatz",
 				"profit": "Gewinn"
 			},
-			"mockCategories": {
-				"electronics": "Elektronik",
-				"food": "Lebensmittel",
-				"clothing": "Kleidung",
-				"toys": "Spielzeug",
-				"other": "Sonstiges"
-			},
-			"mockMonths": {
-				"jan": "Jan",
-				"feb": "Feb",
-				"mar": "Mär",
-				"apr": "Apr",
-				"may": "Mai",
-				"jun": "Jun",
-				"jul": "Jul",
-				"aug": "Aug",
-				"sep": "Sep"
-			},
-			"mockDays": {
-				"mon": "Mo",
-				"tue": "Di",
-				"wed": "Mi",
-				"thu": "Do",
-				"fri": "Fr",
-				"sat": "Sa",
-				"sun": "So"
-			}
+			"uncategorized": "Ohne Kategorie",
+			"other": "Sonstiges",
+			"noSales": "Keine Verkäufe in diesem Zeitraum"
 		},
 		"inventory": {
 			"soldCount": "{{count}} verkauft",

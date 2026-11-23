@@ -1,24 +1,19 @@
+import { format } from 'date-fns'
 import { businessDayKey } from 'store-domain'
 
 import {
 	useGetCurrencySettingsQuery,
-	useGetCustomersQuery,
+	useGetDashboardCustomerCountsQuery,
+	useGetDashboardPartyBalancesQuery,
 	useGetInventoryQuery,
 	useGetProductsQuery,
 	useGetSellingInvoicesQuery,
-	useGetSuppliersQuery,
 } from '../../api/apiStore'
 import { useSee } from '../../shared/hooks/useSee'
 import { SEE } from '../../shared/seeFlags'
 import { formatNumber } from '../../shared/utils'
 import { config } from '../../config'
-import {
-	combineSideStatus,
-	countCreatedInRange,
-	countPostedInvoices,
-	splitPartyBalances,
-	sumInventoryCost,
-} from './overviewKpis'
+import { countPostedInvoices, sumInventoryCost } from './overviewKpis'
 
 export type OverviewKpiStatus =
 	'loading' | 'offline' | 'unavailable' | 'error' | 'ready'
@@ -58,17 +53,19 @@ export const useOverviewKpis = (dateFrom: Date, dateTo: Date) => {
 		{ limit: 1 },
 		{ skip: !canProducts, refetchOnMountOrArgChange: false },
 	)
-	const customersQuery = useGetCustomersQuery(undefined, {
-		skip: !canCustomers,
+	// Counts are cheap SQL and follow the dates; balances read the history, so they take no dates and cache once.
+	const countsQuery = useGetDashboardCustomerCountsQuery(
+		{
+			dateFrom: format(dateFrom, 'yyyy-MM-dd'),
+			dateTo: format(dateTo, 'yyyy-MM-dd'),
+		},
+		{ skip: !canCustomers, refetchOnMountOrArgChange: false },
+	)
+	const canBalances = canCustomerBalances || canSupplierBalances
+	const balancesQuery = useGetDashboardPartyBalancesQuery(undefined, {
+		skip: !canBalances,
 		refetchOnMountOrArgChange: false,
 	})
-	const suppliersQuery = useGetSuppliersQuery(
-		{},
-		{
-			skip: !canSupplierBalances,
-			refetchOnMountOrArgChange: false,
-		},
-	)
 	const inventoryQuery = useGetInventoryQuery(undefined, {
 		skip: !canCost,
 		refetchOnMountOrArgChange: false,
@@ -84,11 +81,13 @@ export const useOverviewKpis = (dateFrom: Date, dateTo: Date) => {
 		refetchOnMountOrArgChange: false,
 	})
 
-	const customers = customersQuery.data ?? []
-	const balances = splitPartyBalances(
-		canCustomerBalances ? customers : [],
-		canSupplierBalances ? (suppliersQuery.data ?? []) : [],
-	)
+	const counts = countsQuery.data
+	const balances = balancesQuery.data
+	// The server sends null for a number this role may not see.
+	const readyUnlessHidden = (
+		status: OverviewKpiStatus,
+		amount: number | null | undefined,
+	) => (status === 'ready' && amount == null ? 'unavailable' : status)
 	const inventoryCost = sumInventoryCost(inventoryQuery.data ?? [])
 	const currencyLabel =
 		currencySettings?.primaryCurrency?.internalCode ||
@@ -100,11 +99,6 @@ export const useOverviewKpis = (dateFrom: Date, dateTo: Date) => {
 		return currencyLabel ? `${formatted} ${currencyLabel}` : formatted
 	}
 
-	const balanceStatus = combineSideStatus([
-		canCustomerBalances ? queryStatus(true, customersQuery) : null,
-		canSupplierBalances ? queryStatus(true, suppliersQuery) : null,
-	])
-
 	return {
 		formatMoney,
 		products: {
@@ -112,16 +106,18 @@ export const useOverviewKpis = (dateFrom: Date, dateTo: Date) => {
 			amount: productsQuery.data?.totalCount ?? 0,
 		},
 		registeredCustomers: {
-			status: queryStatus(canCustomers, customersQuery),
-			amount: customers.length,
+			status: readyUnlessHidden(
+				queryStatus(canCustomers, countsQuery),
+				counts?.registeredCustomers,
+			),
+			amount: counts?.registeredCustomers ?? 0,
 		},
 		newCustomers: {
-			status: queryStatus(canCustomers, customersQuery),
-			amount: countCreatedInRange(
-				customers.map(customer => customer.createdAt),
-				dateFrom,
-				dateTo,
+			status: readyUnlessHidden(
+				queryStatus(canCustomers, countsQuery),
+				counts?.newCustomers,
 			),
+			amount: counts?.newCustomers ?? 0,
 		},
 		inventoryCost: {
 			status: queryStatus(canCost, inventoryQuery),
@@ -134,7 +130,19 @@ export const useOverviewKpis = (dateFrom: Date, dateTo: Date) => {
 				(invoicesQuery.data?.invoices ?? []).map(invoice => invoice.status),
 			),
 		},
-		owedToUs: { status: balanceStatus, amount: balances.owedToUs },
-		weOwe: { status: balanceStatus, amount: balances.weOwe },
+		owedToUs: {
+			status: readyUnlessHidden(
+				queryStatus(canBalances, balancesQuery),
+				balances?.owedToUs,
+			),
+			amount: balances?.owedToUs ?? 0,
+		},
+		weOwe: {
+			status: readyUnlessHidden(
+				queryStatus(canBalances, balancesQuery),
+				balances?.weOwe,
+			),
+			amount: balances?.weOwe ?? 0,
+		},
 	}
 }

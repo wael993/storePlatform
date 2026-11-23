@@ -8,10 +8,7 @@ import { Supplier, type ISupplier } from '../../models/Supplier'
 import { ERROR_CODES } from '../../shared/errorCodes'
 import logger, { EntityType } from '../../shared/logger/logger'
 import DocumentController from '../../shared/documents/documentController'
-import {
-	filterByWarehouseAcl,
-	warehouseAclFilter,
-} from '../../shared/warehouseAccess'
+import { filterByWarehouseAcl } from '../../shared/warehouseAccess'
 import { loadCashCurrencyRates } from '../../shared/cashAccounts/posting'
 import CurrencySettings from '../../models/CurrencySettings'
 import {
@@ -27,7 +24,7 @@ import {
 	DeleteBlockReason,
 	stampDeleteAvailability,
 } from '../../shared/deleteBlock'
-import { ensureTenantAccess, getTenantContext } from '../../shared/tenant'
+import { getTenantContext } from '../../shared/tenant'
 import { resolveSyncClientId } from '../../shared/uuid'
 import {
 	CreateSupplierResponse,
@@ -37,11 +34,8 @@ import {
 	RequestContext,
 } from '../../shared/types'
 import { DailyActionResponse, SuppliersResponse } from '../../shared/types/api'
-import {
-	filterSupplierRelatedActions,
-	groupInvoicesByPartyId,
-	mapSuppliers,
-} from '../mappings/mapper'
+import { mapSuppliers } from '../mappings/mapper'
+import { loadPartyLedger, supplierPayable } from '../mappings/partyLedger'
 
 export type SupplierInvoiceCollaborator = {
 	getDailyActions(
@@ -105,52 +99,17 @@ export default class SupplierController {
 			sort: { createdAt: 'desc' },
 		})
 
-		// ACL scope, same as the detail page; other warehouses' invoices stay in Postgres
-		const warehouseAcl = warehouseAclFilter(requestContext) ?? {}
-		const dailyActions = await this.invoiceCollaborator.getDailyActions(
+		const ledger = await loadPartyLedger(
 			requestContext,
-			{},
-			'acl',
+			this.invoiceCollaborator,
 		)
-
-		await ensureTenantAccess(requestContext, COLLECTION_NAMES.BUYING_INVOICES)
-		const buyingInvoices = await (pgFind(
-			BuyingInvoice,
-			tenantId,
-			warehouseAcl,
-			{ sort: { createdAt: 'desc' } },
-		) as unknown as Promise<Array<Record<string, unknown>>>)
-
-		await ensureTenantAccess(requestContext, COLLECTION_NAMES.INVOICES)
-		const sellingInvoices = await (pgFind(Invoice, tenantId, warehouseAcl, {
-			sort: { createdAt: 'desc' },
-		}) as unknown as Promise<Array<Record<string, unknown>>>)
-		const invoicesBySupplierId = groupInvoicesByPartyId(
-			buyingInvoices,
-			'supplierId',
-		)
-		const sellingInvoicesByCustomerId = groupInvoicesByPartyId(
-			sellingInvoices,
-			'customerId',
-		)
-		const rates = await loadCashCurrencyRates(tenantId)
 
 		const data = suppliers.documents.map((supplier: SupplierDocument) => {
-			const actions = filterSupplierRelatedActions(dailyActions.data, supplier)
-			const { totalPayable: buyingPayable } =
-				this.invoiceCollaborator.buildSupplierInvoiceSummary(
-					invoicesBySupplierId.get(supplier.supplierId) ?? [],
-					actions,
-					rates,
-				)
-			const sellingOwed = this.invoiceCollaborator.buildSupplierInvoiceSummary(
-				sellingInvoicesByCustomerId.get(supplier.supplierId) ?? [],
-				[],
+			const { actions, totalPayable } = supplierPayable(
+				supplier,
+				ledger,
+				this.invoiceCollaborator,
 			)
-			const totalPayable =
-				buyingPayable -
-				(sellingOwed.totalInvoiced - sellingOwed.totalPaid) +
-				openingBalancePrimary('supplier', supplier.openingBalances, rates)
 
 			return {
 				supplierId: supplier.supplierId,

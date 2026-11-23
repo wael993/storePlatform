@@ -48,9 +48,11 @@ import {
 	businessDayEnd,
 	businessDayKey,
 	businessDayStart,
+	splitPartyBalances,
 	toBusinessDayKey,
 } from 'store-domain'
 import { config } from '../config'
+import { countCreatedInRange } from '../components/dashboard/overviewKpis'
 import {
 	customerPartySummary,
 	customerRelatedEntries,
@@ -82,9 +84,11 @@ import {
 } from './localStore'
 import type {
 	LocalBuyingInvoice,
+	LocalCustomer,
 	LocalDailyAction,
 	LocalInvoice,
 	LocalInventoryItem,
+	LocalSupplier,
 	OutboxEntity,
 } from './types'
 import {
@@ -1925,6 +1929,67 @@ const loadOfflinePartyBalanceSources = async () => {
 	}
 }
 
+type OfflinePartyBalanceSources = Awaited<
+	ReturnType<typeof loadOfflinePartyBalanceSources>
+>
+
+// note: sums retained local rows only. Pruned history stays out until the next online sync.
+const customersWithBalances = (
+	customers: LocalCustomer[],
+	{
+		sellingInvoices,
+		buyingInvoices,
+		actions,
+		rates,
+	}: OfflinePartyBalanceSources,
+) => {
+	const sellingByCustomer = groupInvoicesByPartyId(
+		sellingInvoices,
+		'customerId',
+	)
+	const buyingByCustomer = groupInvoicesByPartyId(buyingInvoices, 'supplierId')
+	const scopedActions = filterByWarehouseScope(actions)
+
+	return customers.map(customer => ({
+		...customer,
+		totalReceivable: customerPartySummary(
+			sellingByCustomer.get(customer.customerId) ?? [],
+			customerRelatedEntries(scopedActions, customer),
+			buyingByCustomer.get(customer.customerId) ?? [],
+			rates,
+			customer.openingBalances,
+		).outstanding,
+	}))
+}
+
+const suppliersWithBalances = (
+	suppliers: LocalSupplier[],
+	{
+		sellingInvoices,
+		buyingInvoices,
+		actions,
+		rates,
+	}: OfflinePartyBalanceSources,
+) => {
+	const buyingBySupplier = groupInvoicesByPartyId(buyingInvoices, 'supplierId')
+	const sellingBySupplier = groupInvoicesByPartyId(
+		sellingInvoices,
+		'customerId',
+	)
+	const scopedActions = filterByWarehouseScope(actions)
+
+	return suppliers.map(supplier => ({
+		...supplier,
+		totalPayable: supplierPartySummary(
+			buyingBySupplier.get(supplier.supplierId) ?? [],
+			supplierRelatedEntries(scopedActions, supplier),
+			sellingBySupplier.get(supplier.supplierId) ?? [],
+			rates,
+			supplier.openingBalances,
+		).outstanding,
+	}))
+}
+
 export const handleOfflineQuery = async (
 	args: string | FetchArgs,
 ): Promise<
@@ -2108,6 +2173,43 @@ export const handleOfflineQuery = async (
 				}
 			}
 
+			if (path === 'dashboard/party-balances') {
+				const [customers, suppliers, sources] = await Promise.all([
+					offlineDb.customers.toArray(),
+					offlineDb.suppliers.toArray(),
+					loadOfflinePartyBalanceSources(),
+				])
+
+				return {
+					data: splitPartyBalances(
+						customersWithBalances(customers, sources),
+						suppliersWithBalances(suppliers, sources),
+					),
+				}
+			}
+
+			if (path === 'dashboard/customer-counts') {
+				const customers = await offlineDb.customers.toArray()
+				const timeZone = config.businessTimeZone
+				const today = businessDayKey(new Date(), timeZone)
+				const dayParam = (name: string) =>
+					toBusinessDayKey(params.get(name) ?? undefined, timeZone) ?? today
+
+				return {
+					data: {
+						registeredCustomers: customers.length,
+						newCustomers: countCreatedInRange(
+							customers.map(customer => customer.createdAt),
+							{
+								fromDay: dayParam('dateFrom'),
+								toDay: dayParam('dateTo'),
+								timeZone,
+							},
+						),
+					},
+				}
+			}
+
 			if (path === 'customers' || path.startsWith('customers/')) {
 				if (path !== 'customers') {
 					const customer = await offlineDb.customers.get(path.split('/')[1])
@@ -2147,29 +2249,10 @@ export const handleOfflineQuery = async (
 						},
 					}
 				}
-				const data = await offlineDb.customers.toArray()
-				const { sellingInvoices, buyingInvoices, actions, rates } =
-					await loadOfflinePartyBalanceSources()
-				// note: sums retained local rows only. Pruned history stays out until the next online sync.
-				const sellingByCustomer = groupInvoicesByPartyId(
-					sellingInvoices,
-					'customerId',
+				const withBalances = customersWithBalances(
+					await offlineDb.customers.toArray(),
+					await loadOfflinePartyBalanceSources(),
 				)
-				const buyingByCustomer = groupInvoicesByPartyId(
-					buyingInvoices,
-					'supplierId',
-				)
-				const scopedActions = filterByWarehouseScope(actions)
-				const withBalances = data.map(customer => ({
-					...customer,
-					totalReceivable: customerPartySummary(
-						sellingByCustomer.get(customer.customerId) ?? [],
-						customerRelatedEntries(scopedActions, customer),
-						buyingByCustomer.get(customer.customerId) ?? [],
-						rates,
-						customer.openingBalances,
-					).outstanding,
-				}))
 				return { data: { data: withBalances, totalCount: withBalances.length } }
 			}
 
@@ -2212,28 +2295,10 @@ export const handleOfflineQuery = async (
 						},
 					}
 				}
-				const data = await offlineDb.suppliers.toArray()
-				const { sellingInvoices, buyingInvoices, actions, rates } =
-					await loadOfflinePartyBalanceSources()
-				const buyingBySupplier = groupInvoicesByPartyId(
-					buyingInvoices,
-					'supplierId',
+				const withBalances = suppliersWithBalances(
+					await offlineDb.suppliers.toArray(),
+					await loadOfflinePartyBalanceSources(),
 				)
-				const sellingBySupplier = groupInvoicesByPartyId(
-					sellingInvoices,
-					'customerId',
-				)
-				const scopedActions = filterByWarehouseScope(actions)
-				const withBalances = data.map(supplier => ({
-					...supplier,
-					totalPayable: supplierPartySummary(
-						buyingBySupplier.get(supplier.supplierId) ?? [],
-						supplierRelatedEntries(scopedActions, supplier),
-						sellingBySupplier.get(supplier.supplierId) ?? [],
-						rates,
-						supplier.openingBalances,
-					).outstanding,
-				}))
 				return { data: { data: withBalances, totalCount: withBalances.length } }
 			}
 

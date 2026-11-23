@@ -1,19 +1,36 @@
 import { Box, Flex, Text } from '@chakra-ui/react'
+import { format } from 'date-fns'
 import type { EChartsOption } from 'echarts'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
-import { TimeIcon } from '../../shared/icons/Time'
+import { useGetSellingInvoicesQuery } from '../../api/apiStore'
 import type { SalesProfitChartId } from '../../shared/dashboardShell'
+import { useSee } from '../../shared/hooks/useSee'
+import { SEE } from '../../shared/seeFlags'
+import { formatNumber } from '../../shared/utils'
 import EChartsHost from './EChartsHost'
 import { KpiHint } from './kpiComponents'
+import {
+	categorySalesSlices,
+	dailySalesProfitPoints,
+	monthlySalesPoints,
+	salesProfitChartRange,
+	type SalesProfitPoint,
+} from './salesProfitSeries'
 
-const CHART_COLORS = [
-	'#94A3B8',
-	'#64748B',
-	'#CBD5E1',
-	'#475569',
-	'#E2E8F0',
+const SALES_COLOR = '#2563EB'
+const PROFIT_COLOR = '#16A34A'
+// Distinct but muted hues so slices stay apart without looking loud; "Other" stays gray.
+const CATEGORY_COLORS = [
+	'#4A6FA5',
+	'#5B9A8B',
+	'#C9A15B',
+	'#8E7CB8',
+	'#C47F7A',
+	'#A0AEC0',
 ] as const
+
+const CHART_HEIGHT = { base: '20rem', md: '24rem' }
 
 const chartCardStyles = {
 	card: {
@@ -29,57 +46,61 @@ const chartCardStyles = {
 		py: { base: 4, sm: 5 },
 		boxShadow: '0 8px 30px rgba(15, 23, 42, 0.06)',
 	},
-	ribbon: {
-		position: 'absolute',
-		top: { base: '1.5rem', lg: '1.25rem' },
-		right: { base: '-3.75rem', lg: '-3.25rem' },
-		w: { base: '11rem', lg: '9.5rem' },
-		transform: 'rotate(45deg)',
-		bg: 'gray.500',
-		color: 'white',
-		py: { base: 1.5, lg: 1 },
-		boxShadow: '0 3px 8px rgba(15, 23, 42, 0.15)',
-		zIndex: 2,
-		pointerEvents: 'none',
-	},
-	ribbonLabel: {
-		alignItems: 'center',
-		justifyContent: 'center',
-		gap: 1.5,
-		fontSize: { base: '0.65rem', lg: '0.55rem' },
-		fontWeight: 800,
-		letterSpacing: '0.08em',
-		textTransform: 'uppercase',
-	},
 	title: {
 		fontSize: { base: 'md', sm: 'lg' },
 		fontWeight: 600,
-		color: 'gray.500',
+		color: 'gray.800',
 		lineHeight: '1.2',
 		mb: 3,
-		pr: 10,
+		pe: 8,
+	},
+	placeholder: {
+		h: CHART_HEIGHT,
+		alignItems: 'center',
+		justifyContent: 'center',
+		color: 'gray.500',
+		fontSize: 'sm',
 	},
 } satisfies StylesObject
 
-const buildSalesByCategoryOption = (labels: string[]): EChartsOption => ({
-	backgroundColor: '#F8FAFC',
-	color: [...CHART_COLORS],
-	tooltip: {
-		trigger: 'item',
-		backgroundColor: 'rgba(15, 23, 42, 0.95)',
-		borderWidth: 0,
-		padding: [10, 14],
-		textStyle: { color: '#FFFFFF', fontSize: 13 },
-		formatter: (params: unknown) => {
-			const p = params as {
-				name: string
-				value: number
-				percent: number
-			}
-			return `<div style="font-weight:600;margin-bottom:4px;">${p.name}</div>
-<div style="color:#CBD5E1;">${p.value.toLocaleString()} <span style="color:#94A3B8;">(${p.percent}%)</span></div>`
-		},
-	},
+const STATUS_KEYS = {
+	loading: 'dashboard.kpi.loading',
+	unavailable: 'dashboard.kpi.unavailable',
+	error: 'dashboard.kpi.error',
+} as const
+
+const formatChartValue = (value: unknown) =>
+	formatNumber(Number(value)) ?? String(value)
+
+const tooltipBase = {
+	backgroundColor: 'rgba(15, 23, 42, 0.95)',
+	borderWidth: 0,
+	textStyle: { color: '#FFFFFF', fontSize: 13 },
+	valueFormatter: formatChartValue,
+	// On narrow screens a tap near the edge would place the tooltip outside the clipped card.
+	confine: true,
+} satisfies EChartsOption['tooltip']
+
+const valueAxis = {
+	type: 'value',
+	axisLine: { show: false },
+	splitLine: { lineStyle: { color: '#E2E8F0' } },
+	axisLabel: { color: '#64748B' },
+} as const
+
+const categoryAxis = (labels: string[]) =>
+	({
+		type: 'category',
+		data: labels,
+		axisLine: { lineStyle: { color: '#E2E8F0' } },
+		axisLabel: { color: '#64748B' },
+	}) as const
+
+const buildSalesByCategoryOption = (
+	slices: Array<{ name: string; value: number }>,
+): EChartsOption => ({
+	color: [...CATEGORY_COLORS],
+	tooltip: { ...tooltipBase, trigger: 'item' },
 	legend: {
 		bottom: '4%',
 		left: 'center',
@@ -91,123 +112,66 @@ const buildSalesByCategoryOption = (labels: string[]): EChartsOption => ({
 	},
 	series: [
 		{
-			name: 'Sales',
 			type: 'pie',
 			radius: '70%',
 			center: ['50%', '43%'],
-			avoidLabelOverlap: true,
-			itemStyle: {
-				borderRadius: 8,
-				borderColor: '#F8FAFC',
-				borderWidth: 4,
-			},
+			itemStyle: { borderRadius: 8, borderColor: '#FFFFFF', borderWidth: 4 },
 			label: { show: false },
 			labelLine: { show: false },
 			emphasis: {
 				scale: true,
 				scaleSize: 6,
-				itemStyle: {
-					shadowBlur: 20,
-					shadowOffsetX: 0,
-					shadowColor: 'rgba(15, 23, 42, 0.18)',
-				},
 				label: {
 					show: true,
 					position: 'center',
-					formatter: (params: unknown) => {
-						const p = params as {
-							name: string
-							value: number
-							percent: number
-						}
-						return [
-							`{name|${p.name}}`,
-							`{value|${p.value.toLocaleString()}}`,
-							`{percent|${p.percent}%}`,
-						].join('\n')
-					},
-					rich: {
-						name: {
-							color: '#64748B',
-							fontSize: 14,
-							fontWeight: 500,
-							lineHeight: 24,
-						},
-						value: {
-							color: '#0F172A',
-							fontSize: 28,
-							fontWeight: 700,
-							lineHeight: 36,
-						},
-						percent: {
-							color: '#64748B',
-							fontSize: 13,
-							fontWeight: 600,
-							lineHeight: 22,
-						},
-					},
+					formatter: '{b}\n{d}%',
+					fontSize: 16,
+					fontWeight: 700,
+					color: '#0F172A',
 				},
 			},
-			data: [
-				{ value: 1048, name: labels[0] },
-				{ value: 735, name: labels[1] },
-				{ value: 580, name: labels[2] },
-				{ value: 484, name: labels[3] },
-				{ value: 300, name: labels[4] },
-			],
+			data: slices,
 		},
 	],
 })
 
-const buildSalesByMonthOption = (
-	months: string[],
-	salesLabel: string,
-): EChartsOption => ({
-	backgroundColor: '#F8FAFC',
-	color: [...CHART_COLORS],
-	tooltip: {
-		trigger: 'axis',
-		backgroundColor: 'rgba(15, 23, 42, 0.95)',
-		borderWidth: 0,
-		textStyle: { color: '#FFFFFF', fontSize: 13 },
-	},
-	grid: { left: 40, right: 16, top: 24, bottom: 32 },
-	xAxis: {
-		type: 'category',
-		data: months,
-		axisLine: { lineStyle: { color: '#E2E8F0' } },
-		axisLabel: { color: '#64748B' },
-	},
-	yAxis: {
-		type: 'value',
-		axisLine: { show: false },
-		splitLine: { lineStyle: { color: '#E2E8F0' } },
-		axisLabel: { color: '#64748B' },
-	},
+const buildSalesByMonthOption = ({
+	labels,
+	sales,
+	salesLabel,
+}: {
+	labels: string[]
+	sales: number[]
+	salesLabel: string
+}): EChartsOption => ({
+	tooltip: { ...tooltipBase, trigger: 'axis' },
+	grid: { left: 8, right: 16, top: 24, bottom: 8, containLabel: true },
+	xAxis: categoryAxis(labels),
+	yAxis: valueAxis,
 	series: [
 		{
 			name: salesLabel,
 			type: 'bar',
 			barWidth: '48%',
-			itemStyle: { borderRadius: [6, 6, 0, 0], color: '#94A3B8' },
-			data: [4200, 5100, 4800, 6200, 5900, 7100, 8000, 7600, 4000],
+			itemStyle: { borderRadius: [6, 6, 0, 0], color: SALES_COLOR },
+			data: sales,
 		},
 	],
 })
 
-const buildSalesProfit7DaysOption = (
-	days: string[],
-	salesLabel: string,
-	profitLabel: string,
-): EChartsOption => ({
-	backgroundColor: '#F8FAFC',
-	color: ['#64748B', '#94A3B8'],
-	tooltip: {
-		trigger: 'axis',
-		backgroundColor: 'rgba(15, 23, 42, 0.95)',
-		borderWidth: 0,
-		textStyle: { color: '#FFFFFF', fontSize: 13 },
-	},
+const buildSalesProfit7DaysOption = ({
+	labels,
+	points,
+	salesLabel,
+	profitLabel,
+}: {
+	labels: string[]
+	points: SalesProfitPoint[]
+	salesLabel: string
+	profitLabel: string
+}): EChartsOption => ({
+	color: [SALES_COLOR, PROFIT_COLOR],
+	tooltip: { ...tooltipBase, trigger: 'axis' },
 	legend: {
 		bottom: 0,
 		icon: 'circle',
@@ -215,105 +179,141 @@ const buildSalesProfit7DaysOption = (
 		itemHeight: 9,
 		textStyle: { color: '#475569', fontSize: 12, fontWeight: 500 },
 	},
-	grid: { left: 40, right: 16, top: 24, bottom: 48 },
-	xAxis: {
-		type: 'category',
-		data: days,
-		boundaryGap: false,
-		axisLine: { lineStyle: { color: '#E2E8F0' } },
-		axisLabel: { color: '#64748B' },
-	},
-	yAxis: {
-		type: 'value',
-		axisLine: { show: false },
-		splitLine: { lineStyle: { color: '#E2E8F0' } },
-		axisLabel: { color: '#64748B' },
-	},
+	grid: { left: 8, right: 16, top: 24, bottom: 36, containLabel: true },
+	xAxis: { ...categoryAxis(labels), boundaryGap: false },
+	yAxis: valueAxis,
 	series: [
 		{
 			name: salesLabel,
 			type: 'line',
-			smooth: true,
 			symbol: 'circle',
 			symbolSize: 7,
 			lineStyle: { width: 3 },
-			data: [820, 932, 901, 1134, 1290, 1330, 1420],
+			data: points.map(point => point.sales),
 		},
 		{
 			name: profitLabel,
 			type: 'line',
-			smooth: true,
 			symbol: 'circle',
 			symbolSize: 7,
 			lineStyle: { width: 3 },
-			data: [220, 282, 251, 314, 390, 410, 450],
+			data: points.map(point => point.profit),
 		},
 	],
 })
 
-interface KpiChartComingSoonProps {
-	chartId: SalesProfitChartId
+const useSalesProfitCharts = (range: { dateFrom: Date; dateTo: Date }) => {
+	const { canSee } = useSee()
+	const allowed = canSee(SEE.sellingInvoicesSummary)
+	const query = useGetSellingInvoicesQuery(
+		{
+			dateFrom: format(range.dateFrom, 'yyyy-MM-dd'),
+			dateTo: format(range.dateTo, 'yyyy-MM-dd'),
+			summaryOnly: true,
+			includeCharts: true,
+		},
+		{ skip: !allowed, refetchOnMountOrArgChange: false },
+	)
+	const charts = query.data?.summary?.charts
+	const isLoading =
+		allowed && (query.isLoading || (query.isFetching && !query.data))
+
+	let status: keyof typeof STATUS_KEYS | 'ready' = 'ready'
+	if (!allowed) status = 'unavailable'
+	else if (isLoading) status = 'loading'
+	else if (query.isError) status = 'error'
+	else if (!charts) status = 'unavailable'
+
+	return { status, charts }
 }
 
-export const KpiChartComingSoon = ({ chartId }: KpiChartComingSoonProps) => {
-	const { t } = useTranslation()
+interface SalesProfitChartCardProps {
+	chartId: SalesProfitChartId
+	dateFrom: Date
+	dateTo: Date
+}
 
-	const option = useMemo(() => {
+export const SalesProfitChartCard = ({
+	chartId,
+	dateFrom,
+	dateTo,
+}: SalesProfitChartCardProps) => {
+	const { t, i18n } = useTranslation()
+	const { status, charts } = useSalesProfitCharts(
+		salesProfitChartRange({ chartId, dateFrom, dateTo }),
+	)
+
+	const chart = useMemo(() => {
+		if (!charts) return null
+
 		if (chartId === 'salesByCategory') {
-			return buildSalesByCategoryOption([
-				t('dashboard.charts.mockCategories.electronics'),
-				t('dashboard.charts.mockCategories.food'),
-				t('dashboard.charts.mockCategories.clothing'),
-				t('dashboard.charts.mockCategories.toys'),
-				t('dashboard.charts.mockCategories.other'),
-			])
+			return {
+				hasSales: charts.categories.length > 0,
+				isProfitPartial: false,
+				option: buildSalesByCategoryOption(
+					categorySalesSlices(charts.categories, {
+						uncategorized: t('dashboard.charts.uncategorized'),
+						other: t('dashboard.charts.other'),
+					}),
+				),
+			}
 		}
+
 		if (chartId === 'salesByMonth') {
-			return buildSalesByMonthOption(
-				[
-					t('dashboard.charts.mockMonths.jan'),
-					t('dashboard.charts.mockMonths.feb'),
-					t('dashboard.charts.mockMonths.mar'),
-					t('dashboard.charts.mockMonths.apr'),
-					t('dashboard.charts.mockMonths.may'),
-					t('dashboard.charts.mockMonths.jun'),
-					t('dashboard.charts.mockMonths.jul'),
-					t('dashboard.charts.mockMonths.aug'),
-					t('dashboard.charts.mockMonths.sep'),
-				],
-				t('dashboard.charts.series.sales'),
-			)
+			const points = monthlySalesPoints(charts.months, dateTo)
+			const monthLabel = new Intl.DateTimeFormat(i18n.language, {
+				month: 'short',
+				year: '2-digit',
+			})
+
+			return {
+				hasSales: charts.months.length > 0,
+				isProfitPartial: false,
+				option: buildSalesByMonthOption({
+					labels: points.map(point => monthLabel.format(point.date)),
+					sales: points.map(point => point.sales),
+					salesLabel: t('dashboard.charts.series.sales'),
+				}),
+			}
 		}
-		return buildSalesProfit7DaysOption(
-			[
-				t('dashboard.charts.mockDays.mon'),
-				t('dashboard.charts.mockDays.tue'),
-				t('dashboard.charts.mockDays.wed'),
-				t('dashboard.charts.mockDays.thu'),
-				t('dashboard.charts.mockDays.fri'),
-				t('dashboard.charts.mockDays.sat'),
-				t('dashboard.charts.mockDays.sun'),
-			],
-			t('dashboard.charts.series.sales'),
-			t('dashboard.charts.series.profit'),
-		)
-	}, [chartId, t])
+
+		const points = dailySalesProfitPoints(charts.days, dateTo)
+		const dayLabel = new Intl.DateTimeFormat(i18n.language, {
+			weekday: 'short',
+			day: 'numeric',
+		})
+
+		return {
+			hasSales: points.some(point => point.sales !== 0),
+			isProfitPartial: points.some(point => !point.profitReliable),
+			option: buildSalesProfit7DaysOption({
+				labels: points.map(point => dayLabel.format(point.date)),
+				points,
+				salesLabel: t('dashboard.charts.series.sales'),
+				profitLabel: t('dashboard.charts.series.profit'),
+			}),
+		}
+	}, [charts, chartId, dateTo, i18n.language, t])
+
+	const readPlaceholder = () => {
+		if (status !== 'ready') return t(STATUS_KEYS[status])
+		if (!chart?.hasSales) return t('dashboard.charts.noSales')
+		return null
+	}
+	const placeholder = readPlaceholder()
 
 	return (
-		<Box sx={chartCardStyles.card}>
-			<KpiHint label={t('dashboard.kpi.comingSoonDescription')} side="start" />
-			<Box sx={chartCardStyles.ribbon}>
-				<Flex sx={chartCardStyles.ribbonLabel}>
-					<TimeIcon boxSize={{ base: '0.8rem', lg: '0.65rem' }} />
-					{t('dashboard.kpi.comingSoon')}
-				</Flex>
-			</Box>
-			<Text sx={chartCardStyles.title} noOfLines={2}>
-				{t(`dashboard.charts.${chartId}`)}
-			</Text>
-			<Box borderRadius="xl" overflow="hidden" bg="#F8FAFC">
-				<EChartsHost option={option} height={{ base: '16rem', md: '18rem' }} />
-			</Box>
+		<Box sx={{ ...chartCardStyles.card }}>
+			<KpiHint
+				label={t(`dashboard.kpi.hints.${chartId}`)}
+				uncertain={Boolean(chart?.isProfitPartial)}
+			/>
+			<Text sx={chartCardStyles.title}>{t(`dashboard.charts.${chartId}`)}</Text>
+			{placeholder !== null || !chart ? (
+				<Flex sx={chartCardStyles.placeholder}>{placeholder}</Flex>
+			) : (
+				<EChartsHost option={chart.option} height={CHART_HEIGHT} />
+			)}
 		</Box>
 	)
 }

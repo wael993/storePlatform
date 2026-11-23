@@ -1041,6 +1041,84 @@ paths:
           $ref: '#/components/responses/Conflict'
         '500':
           $ref: '#/components/responses/InternalError'
+  /api/data/dashboard/party-balances:
+    get:
+      tags:
+        - Customers
+      summary: Dashboard balance totals
+      description: >-
+        Same balance rules as the customer and supplier lists (ACL warehouse scope, primary currency),
+        loaded once and summed. Takes no dates. A total this role may not see is `null`:
+        it needs `customers.totalReceivable` and/or `suppliers.totalPayable`.
+      operationId: getApiDataDashboardPartyBalances
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  owedToUs:
+                    type: number
+                    nullable: true
+                  weOwe:
+                    type: number
+                    nullable: true
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/data/dashboard/customer-counts:
+    get:
+      tags:
+        - Customers
+      summary: Dashboard registered and new customers
+      description: SQL counts. Both are `null` when the role may not see customers.
+      operationId: getApiDataDashboardCustomerCounts
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: dateFrom
+          in: query
+          required: false
+          description: First business day (YYYY-MM-DD) for `newCustomers`; default today
+          schema:
+            type: string
+        - name: dateTo
+          in: query
+          required: false
+          description: Last business day (YYYY-MM-DD) for `newCustomers`; default today
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  registeredCustomers:
+                    type: number
+                    nullable: true
+                  newCustomers:
+                    type: number
+                    nullable: true
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /api/data/customers:
     get:
       tags:
@@ -5616,7 +5694,9 @@ paths:
         - name: issuedDate
           in: query
           required: false
-          description: Business day (YYYY-MM-DD) in BUSINESS_TIME_ZONE, default Asia/Amman
+          description: >-
+            Business day (YYYY-MM-DD) in BUSINESS_TIME_ZONE, default Asia/Amman. Without `customerId`,
+            only that day's invoices are read, so `summary` covers that day only.
           schema:
             type: string
         - name: dateFrom
@@ -5646,7 +5726,21 @@ paths:
         - name: summaryOnly
           in: query
           required: false
-          description: Return summary only
+          description: >-
+            Return summary only. Without `customerId`, only invoices issued between `dateFrom` and
+            `dateTo` (business days) are read, so `paidInvoices`, `creditInvoices` and
+            `totalReceivable` cover that range, not all time.
+          schema:
+            type: boolean
+        - name: includeCharts
+          in: query
+          required: false
+          description: >-
+            Dashboard charts. Adds `summary.charts`: `days` (business day `YYYY-MM-DD`) and
+            `months` (`YYYY-MM`) buckets `{ bucket, sales, profit, profitReliable }` for days with
+            sales in the range, and `categories` `{ categoryId (null = none), categoryName, sales }`
+            sorted by sales. Same rules as the period summary (primary currency, net of discount,
+            snapshot sale cost). Needs the selling-invoice summary SEE.
           schema:
             type: boolean
         - name: x-warehouse-scope

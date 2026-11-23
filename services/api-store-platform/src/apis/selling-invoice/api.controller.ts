@@ -16,6 +16,7 @@ import {
 
 import { BusinessLogicError } from '../../middleware/errorHandler'
 import { BuyingInvoice } from '../../models/BuyingInvoices'
+import { Category } from '../../models/Category'
 import { Invoice } from '../../models/Invoice'
 import InvoiceSettings from '../../models/InvoiceSettings'
 import { Product } from '../../models/Products'
@@ -67,6 +68,7 @@ import {
 import { CASH_REFERENCE_TYPES } from '../../shared/cashAccounts/types'
 import {
 	buildPeriodProductAggregates,
+	buildSalesProfitBuckets,
 	filterAggregatesByProductIds,
 	originalSaleUnitCostByProduct,
 	pickBestSellerSummaryProducts,
@@ -81,6 +83,7 @@ import {
 	InvoiceRequestBody,
 	RequestContext,
 	SellingInvoicesListResponse,
+	SellingInvoicesCharts,
 	SellingInvoicesQueryParams,
 	SellingInvoicesSummary,
 } from '../../shared/types'
@@ -369,6 +372,33 @@ export default class SellingInvoiceController {
 		}
 	}
 
+	/**
+	 * Read only the days the request is about, so a list or the dashboard does not pull the whole history.
+	 * The in-memory filters below still decide; this only narrows the SQL read to the same bounds.
+	 * Customer views stay unbounded: their balance summary needs every invoice.
+	 */
+	private issuedAtRangeToLoad(
+		filters: SellingInvoicesQueryParams,
+	): { start: Date; end: Date } | null {
+		if (filters.customerId) return null
+
+		if (filters.issuedDate) {
+			const dayKey = toBusinessDayKey(
+				filters.issuedDate,
+				config.businessTimeZone,
+			)
+
+			if (!dayKey) return null
+
+			return {
+				start: businessDayStart(dayKey, config.businessTimeZone),
+				end: businessDayEnd(dayKey, config.businessTimeZone),
+			}
+		}
+
+		return filters.summaryOnly ? this.parseSummaryDateRange(filters) : null
+	}
+
 	private isInvoiceInSummaryPeriod(
 		invoice: Record<string, unknown>,
 		start: Date,
@@ -518,7 +548,119 @@ export default class SellingInvoiceController {
 			bestSellers,
 			topProfitProduct: topProfitProducts[0] ?? null,
 			topProfitProducts,
+			charts: filters.includeCharts
+				? await this.buildSalesProfitCharts(requestContext, {
+						periodInvoices,
+						stockMovings,
+						aggregates,
+					})
+				: undefined,
 		}
+	}
+
+	/** Dashboard charts reuse the invoices, movings and aggregates the summary already loaded. */
+	private async buildSalesProfitCharts(
+		requestContext: RequestContext,
+		{
+			periodInvoices,
+			stockMovings,
+			aggregates,
+		}: {
+			periodInvoices: Array<Record<string, unknown>>
+			stockMovings: Array<Record<string, unknown>>
+			aggregates: Map<string, ProductProfitAggregate>
+		},
+	): Promise<SellingInvoicesCharts> {
+		const dailyInvoices = periodInvoices.flatMap(invoice => {
+			const issuedAt = toDate(invoice.issuedAt)
+
+			if (!issuedAt) return []
+
+			return [
+				{
+					bucket: businessDayKey(issuedAt, config.businessTimeZone),
+					invoiceId: invoice.invoiceId,
+					items: asInvoiceLines(invoice.items),
+					grandTotal: getPrimaryInvoiceCurrencyAmounts(
+						asInvoiceAmountSource(invoice),
+					).grandTotal,
+				},
+			]
+		})
+		const monthlyInvoices = dailyInvoices.map(invoice => ({
+			...invoice,
+			bucket: invoice.bucket.slice(0, 'YYYY-MM'.length),
+		}))
+
+		return {
+			days: buildSalesProfitBuckets(dailyInvoices, stockMovings),
+			months: buildSalesProfitBuckets(monthlyInvoices, stockMovings),
+			categories: await this.salesByCategory(requestContext, aggregates),
+		}
+	}
+
+	/** Net revenue per category; products without a (live) category share one `null` slice. */
+	private async salesByCategory(
+		requestContext: RequestContext,
+		aggregates: Map<string, ProductProfitAggregate>,
+	): Promise<SellingInvoicesCharts['categories']> {
+		const productIds = [...aggregates.keys()]
+
+		if (!productIds.length) return []
+
+		const tenantId = this.getTenantId(requestContext)
+		const [products, categories] = await Promise.all([
+			pgFind(
+				Product,
+				tenantId,
+				{ productId: { $in: productIds } },
+				{ select: { productId: 1, categoryId: 1 } },
+			) as unknown as Promise<
+				Array<{ productId?: string; categoryId?: string }>
+			>,
+			pgFind(
+				Category,
+				tenantId,
+				{},
+				{ select: { categoryId: 1, name: 1 } },
+			) as unknown as Promise<Array<{ categoryId?: string; name?: string }>>,
+		])
+		const categoryNameById = new Map(
+			categories.map(category => [
+				String(category.categoryId),
+				String(category.name ?? ''),
+			]),
+		)
+		const categoryIdByProductId = new Map(
+			products.map(product => [
+				String(product.productId),
+				product.categoryId && categoryNameById.has(product.categoryId)
+					? product.categoryId
+					: null,
+			]),
+		)
+		const salesByCategoryId = new Map<string | null, number>()
+
+		for (const aggregate of aggregates.values()) {
+			if (aggregate.revenue === 0) continue
+
+			const categoryId = categoryIdByProductId.get(aggregate.productId) ?? null
+
+			salesByCategoryId.set(
+				categoryId,
+				(salesByCategoryId.get(categoryId) ?? 0) + aggregate.revenue,
+			)
+		}
+
+		return [...salesByCategoryId]
+			.map(([categoryId, sales]) => ({
+				categoryId,
+				categoryName: categoryId
+					? (categoryNameById.get(categoryId) ?? '')
+					: '',
+				sales,
+			}))
+			.sort((left, right) => right.sales - left.sales)
 	}
 
 	/** Keep period totals unfiltered; only product ranking lists follow supplier. */
@@ -811,23 +953,25 @@ export default class SellingInvoiceController {
 		const warehouse = filters.customerId
 			? warehouseAclFilter(requestContext)
 			: warehouseFilter(requestContext)
-		let invoices: Array<Record<string, unknown>>
+		const issuedAtRange = this.issuedAtRangeToLoad(filters)
 
-		if (warehouse === null) {
-			const invoiceResponse = await this.documentController.getDocuments({
-				requestContext,
-				collectionName: COLLECTION_NAMES.INVOICES,
-				model: Invoice,
-				sort: { createdAt: 'desc' },
-			})
-
-			invoices = invoiceResponse.documents
-		} else {
-			await ensureTenantAccess(requestContext, COLLECTION_NAMES.INVOICES)
-			invoices = await (pgFind(Invoice, tenantId, warehouse, {
-				sort: { createdAt: -1 },
-			}) as unknown as Promise<Array<Record<string, unknown>>>)
-		}
+		await ensureTenantAccess(requestContext, COLLECTION_NAMES.INVOICES)
+		const invoices = await (pgFind(
+			Invoice,
+			tenantId,
+			{
+				...(warehouse ?? {}),
+				...(issuedAtRange
+					? {
+							issuedAt: {
+								$gte: issuedAtRange.start,
+								$lte: issuedAtRange.end,
+							},
+						}
+					: {}),
+			},
+			{ sort: { createdAt: -1 } },
+		) as unknown as Promise<Array<Record<string, unknown>>>)
 
 		const normalizedSearch = filters.searchText?.trim().toLowerCase()
 

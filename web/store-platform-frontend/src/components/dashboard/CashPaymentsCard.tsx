@@ -65,7 +65,7 @@ const ACCOUNT_ICONS: Record<string, ComponentType<IconProps>> = {
 	total: FiShield as ComponentType<IconProps>,
 }
 
-/** Same shell as KpiCardComingSoon — white, quiet; live signal is chip + icon tint. */
+/** Same shell as KpiCardLive — white, quiet; live signal is chip + icon tint. */
 const cardStyles = {
 	card: {
 		position: 'relative',

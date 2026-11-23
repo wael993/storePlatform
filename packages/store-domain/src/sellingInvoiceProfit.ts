@@ -250,6 +250,65 @@ export const buildPeriodProductAggregates = (
 	return { aggregates, profitReliable }
 }
 
+export type SalesProfitBucket = {
+	/** Business day `YYYY-MM-DD` or month `YYYY-MM`, set by the caller. */
+	bucket: string
+	sales: number
+	profit: number
+	profitReliable: boolean
+}
+
+/** Sales and profit per bucket (day, month) with the same rules as the period totals. */
+export const buildSalesProfitBuckets = (
+	invoices: Array<{
+		bucket: string
+		invoiceId?: unknown
+		items?: ProfitInvoiceLine[]
+		grandTotal: number
+	}>,
+	stockMovings: ProfitStockMoving[],
+): SalesProfitBucket[] => {
+	const invoicesByBucket = new Map<string, typeof invoices>()
+
+	for (const invoice of invoices) {
+		const group = invoicesByBucket.get(invoice.bucket) ?? []
+
+		group.push(invoice)
+		invoicesByBucket.set(invoice.bucket, group)
+	}
+
+	// Index once so each bucket only scans its own invoices' movings.
+	const movingsByInvoiceId = new Map<string, ProfitStockMoving[]>()
+
+	for (const moving of stockMovings) {
+		const invoiceId = String(moving.referenceId ?? '')
+		const list = movingsByInvoiceId.get(invoiceId) ?? []
+
+		list.push(moving)
+		movingsByInvoiceId.set(invoiceId, list)
+	}
+
+	return [...invoicesByBucket]
+		.sort(([left], [right]) => left.localeCompare(right))
+		.map(([bucket, group]) => {
+			const groupMovings = group.flatMap(
+				invoice =>
+					movingsByInvoiceId.get(String(invoice.invoiceId ?? '')) ?? [],
+			)
+			const { aggregates, profitReliable } = buildPeriodProductAggregates(
+				group,
+				selectCurrentSaleMovings(group, groupMovings),
+			)
+
+			return {
+				bucket,
+				sales: group.reduce((total, invoice) => total + invoice.grandTotal, 0),
+				profit: totalProfitFromAggregates(aggregates),
+				profitReliable,
+			}
+		})
+}
+
 /** Keep only products whose ids are in `allowed` (e.g. one supplier's catalog). */
 export const filterAggregatesByProductIds = (
 	aggregates: Map<string, ProductProfitAggregate>,

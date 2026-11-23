@@ -12,6 +12,7 @@ import {
 import { buildRequestContext } from '../../shared/buildRequestContext'
 import { ERROR_CODES } from '../../shared/errorCodes'
 import SellingInvoiceController from './api.controller'
+import { queryString } from '../../shared/queryString'
 
 type SellingInvoiceHttpRequest = express.Request & {
 	user?: RequestContext['user'] & {
@@ -26,9 +27,6 @@ type SellingInvoiceHttpRequest = express.Request & {
 
 const isHandleableError = (error: unknown): error is HttpError =>
 	typeof error === 'object' && error !== null && 'message' in error
-
-const queryString = (value: unknown): string | undefined =>
-	typeof value === 'string' ? value : undefined
 
 export default class SellingInvoiceRoutes {
 	private readonly baseRoute = '/api/data'
@@ -117,6 +115,7 @@ export default class SellingInvoiceRoutes {
 			customerId: queryString(request.query.customerId),
 			supplierId: queryString(request.query.supplierId),
 			summaryOnly: queryString(request.query.summaryOnly) === 'true',
+			includeCharts: queryString(request.query.includeCharts) === 'true',
 		}
 
 		try {

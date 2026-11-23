@@ -1,6 +1,7 @@
 export {
 	allocateNetLineRevenues,
 	buildPeriodProductAggregates,
+	buildSalesProfitBuckets,
 	filterAggregatesByProductIds,
 	getProductProfitAggregate,
 	invoiceLineRevenue,
@@ -15,4 +16,5 @@ export {
 	type ProductProfitAggregate,
 	type ProfitInvoiceLine,
 	type ProfitStockMoving,
+	type SalesProfitBucket,
 } from './store-domain/sellingInvoiceProfit'

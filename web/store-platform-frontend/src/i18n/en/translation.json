@@ -119,7 +119,10 @@
 				"totalPayable": "What we owe customers and suppliers, from their invoices and entries. Partners are not included.",
 				"bestSellerProducts": "The five products with the highest quantity sold in the selected date range.",
 				"bestProfitProducts": "The five products with the highest profit in the selected date range. Profit uses known cost only, so a highlighted profit card means this ranking is incomplete.",
-				"inventoryWarnings": "Counts from the latest daily product digest. Low stock follows your warehouse access. Marking a bell notification as read does not clear these counts."
+				"inventoryWarnings": "Counts from the latest daily product digest. Low stock follows your warehouse access. Marking a bell notification as read does not clear these counts.",
+				"salesByCategory": "Net sales per product category in the selected date range. Products without a category are grouped together.",
+				"salesByMonth": "Sales per month for the 12 months up to the end date of the selected range.",
+				"salesProfit7Days": "Daily sales and profit for the 7 days up to the end date of the selected range. A highlighted note means some sold items have no cost, so profit is not complete."
 			}
 		},
 		"kpis": {
@@ -193,33 +196,9 @@
 				"sales": "Sales",
 				"profit": "Profit"
 			},
-			"mockCategories": {
-				"electronics": "Electronics",
-				"food": "Food",
-				"clothing": "Clothing",
-				"toys": "Toys",
-				"other": "Other"
-			},
-			"mockMonths": {
-				"jan": "Jan",
-				"feb": "Feb",
-				"mar": "Mar",
-				"apr": "Apr",
-				"may": "May",
-				"jun": "Jun",
-				"jul": "Jul",
-				"aug": "Aug",
-				"sep": "Sep"
-			},
-			"mockDays": {
-				"mon": "Mon",
-				"tue": "Tue",
-				"wed": "Wed",
-				"thu": "Thu",
-				"fri": "Fri",
-				"sat": "Sat",
-				"sun": "Sun"
-			}
+			"uncategorized": "Uncategorized",
+			"other": "Other",
+			"noSales": "No sales in this period"
 		},
 		"inventory": {
 			"soldCount": "{{count}} selling",

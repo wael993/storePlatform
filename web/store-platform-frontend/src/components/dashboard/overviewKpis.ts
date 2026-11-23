@@ -1,4 +1,4 @@
-import { endOfDay, startOfDay } from 'date-fns'
+import { businessDayEnd, businessDayStart } from 'store-domain'
 
 const EXCLUDED_INVOICE_STATUSES = new Set([
 	'draft',
@@ -7,54 +7,17 @@ const EXCLUDED_INVOICE_STATUSES = new Set([
 	'pending',
 ])
 
-/** Positive customer receivable and negative supplier payable are owed to us. */
-export const splitPartyBalances = (
-	customers: Array<{ totalReceivable?: number }>,
-	suppliers: Array<{ totalPayable?: number }>,
-) => {
-	let owedToUs = 0
-	let weOwe = 0
-
-	for (const customer of customers) {
-		const balance = customer.totalReceivable ?? 0
-		if (balance > 0) owedToUs += balance
-		else if (balance < 0) weOwe += -balance
-	}
-
-	for (const supplier of suppliers) {
-		const balance = supplier.totalPayable ?? 0
-		if (balance > 0) weOwe += balance
-		else if (balance < 0) owedToUs += -balance
-	}
-
-	return { owedToUs, weOwe }
-}
-
-export type KpiReadStatus =
-	'loading' | 'offline' | 'unavailable' | 'error' | 'ready'
-
-/** First blocking status across the sides this user can see. No sides means unavailable. */
-export const combineSideStatus = (
-	sides: Array<KpiReadStatus | null>,
-): KpiReadStatus => {
-	const present = sides.filter(
-		(status): status is KpiReadStatus => status != null,
-	)
-	if (!present.length) return 'unavailable'
-	if (present.includes('loading')) return 'loading'
-	if (present.includes('error')) return 'error'
-	if (present.includes('offline')) return 'offline'
-	if (present.includes('unavailable')) return 'unavailable'
-	return 'ready'
-}
-
+/** Offline mirror of the API's new-customer count: `fromDay`…`toDay` are business days in the shop's zone. */
 export const countCreatedInRange = (
 	createdAt: Array<string | undefined>,
-	dateFrom: Date,
-	dateTo: Date,
+	{
+		fromDay,
+		toDay,
+		timeZone,
+	}: { fromDay: string; toDay: string; timeZone: string },
 ) => {
-	const start = startOfDay(dateFrom).getTime()
-	const end = endOfDay(dateTo).getTime()
+	const start = businessDayStart(fromDay, timeZone).getTime()
+	const end = businessDayEnd(toDay, timeZone).getTime()
 
 	return createdAt.reduce((count, value) => {
 		if (!value) return count

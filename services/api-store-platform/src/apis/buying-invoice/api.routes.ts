@@ -12,6 +12,7 @@ import {
 import { buildRequestContext } from '../../shared/buildRequestContext'
 import { ERROR_CODES } from '../../shared/errorCodes'
 import BuyingInvoiceController from './api.controller'
+import { queryString } from '../../shared/queryString'
 
 type BuyingInvoiceHttpRequest = express.Request & {
 	user?: RequestContext['user'] & {
@@ -26,9 +27,6 @@ type BuyingInvoiceHttpRequest = express.Request & {
 
 const isHandleableError = (error: unknown): error is HttpError =>
 	typeof error === 'object' && error !== null && 'message' in error
-
-const queryString = (value: unknown): string | undefined =>
-	typeof value === 'string' ? value : undefined
 
 export default class BuyingInvoiceRoutes {
 	private readonly baseRoute = '/api/data'

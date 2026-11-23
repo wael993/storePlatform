@@ -28,6 +28,7 @@ No `setHours` / `getDate()` / `new Date(y, m, d)` day math anywhere else.
 | Selling summary `dateFrom/To` | `parseSummaryDateRange` | `parseSummaryDateRange` (localHandlers) |
 | Buying summary "today" | `buildBuyingInvoicesSummary` | `buildBuyingInvoicesSummary` (localHandlers) |
 | Cash ledger `dateFrom/To` | `parseLedgerDateBound` | online only |
+| Dashboard "new customers" | `getDashboardCustomerCounts` (customer controller) | `countCreatedInRange` (`overviewKpis.ts`, offline) |
 
 A full date string (not `YYYY-MM-DD`) stays an exact instant in the filters and the cash ledger. The selling summary
 maps it to its business day.
@@ -37,5 +38,5 @@ maps it to its business day.
 - **Saving**: forms build `issuedAt` / `invoiceDate` from the device's date + time (`shared/dateUtils.ts`), and lists show
   device-local times. Stored values are real instants, so they are correct. On a device outside the business zone,
   an entry saved near midnight can appear under the neighbouring business day.
-- RIVO report tools (UTC days, RA-BUG in [report-ai.md](report-ai.md)), dashboard "new customers" count,
+- RIVO report tools (UTC days, RA-BUG in [report-ai.md](report-ai.md)),
   offline-retention cutoffs.

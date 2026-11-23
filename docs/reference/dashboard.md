@@ -32,15 +32,34 @@ Overview cards that read real data (not Coming Soon):
 | Card | Source |
 | --- | --- |
 | Products | product count |
-| Registered / new customers | customer list / period |
+| Registered / new customers | `GET dashboard/customer-counts` (SQL counts; new = created on the picked business days) |
 | Inventory cost | scoped inventory + cost rules |
-| Invoices today | selling-invoice period summary |
+| Invoices today | `GET selling-invoices?issuedDate=<today>` (reads only today) |
 | Sales today / Profit | same summary; profit uses `profitReliable` → UI `profitPartial` when incomplete |
-| Total receivable / payable | party balances |
+| Total receivable / payable | `GET dashboard/party-balances` (no dates, cached once): same rules as the customer / supplier lists, one load, sums only; `null` when the role may not see it. Offline: same numbers from local data |
 | Cash | live `GET cash-accounts/balances` (`CashPaymentsCard`); history route `/dashboard/cash-history` |
 
 Profit stays visible when COGS is incomplete; the card is marked partial. See
 [`total-profit.md`](total-profit.md).
+
+---
+
+## Sales & Profit charts (live, DASH-005)
+
+One source: `GET selling-invoices?summaryOnly=true&includeCharts=true` → `summary.charts`
+(needs `SEE.sellingInvoicesSummary`). Server buckets with the period-summary rules
+(`buildSalesProfitBuckets` in `store-domain`: primary currency, net of invoice discount,
+snapshot sale cost; missing cost → bucket `profitReliable: false`).
+
+| Chart | Window | Data |
+| --- | --- | --- |
+| Sales by category | picked range | `categories` (net revenue per product category; none / deleted → one "Uncategorized" slice; top 5 + "Other") |
+| Sales by month | 12 months up to range end | `months` (`YYYY-MM`) |
+| Sales & profit — last 7 days | 7 business days up to range end | `days` (`YYYY-MM-DD`); orange hint when any day's profit is partial |
+
+Month and 7-day charts share one request. Days / months without sales show 0.
+Sales by category shares the period-sales request (same query args). With `summaryOnly` the API reads
+only the picked business days from SQL (`issuedAtRangeToLoad`); "Invoices today" reads only today.
 
 ---
 
