@@ -8,7 +8,10 @@ import {
 } from '@chakra-ui/react'
 import { useTranslation } from 'react-i18next'
 import ConfirmationDialog from '../../ConfirmationDialog'
-import { useDeletePartnerMutation } from '../../../api/apiStore'
+import {
+	useDeletePartnerMutation,
+	useRenamePartnerMutation,
+} from '../../../api/apiStore'
 import useCustomToast from '../../common/CustomToast'
 import { useSee } from '../../../shared/hooks/useSee'
 import { SEE } from '../../../shared/seeFlags'
@@ -20,6 +23,7 @@ import { PARTNER_LIST_WIDTHS_MAP_IN_REM } from '../../list/shared/constants'
 import { hoverFocusActiveButtonStyles } from '../../../theme/styles'
 import { listStyles } from '../../../shared/styles'
 import { formatDate } from '../../../shared/dateUtils'
+import EditableNameCell from '../../list/EditableNameCell'
 import OptionsPopover from '../../modals/OptionsPopover'
 import NotificationCircle from '../../NotificationCircle'
 import StateCircle from '../../StateCircle'
@@ -110,7 +114,6 @@ const PartnerListItem = ({
 	const { canSee } = useSee()
 	const canDelete = canSee(SEE.partnersDelete)
 	const showCheckbox = canDelete
-	const isReadyForExecution = false
 	const showToast = useCustomToast()
 	const { deleteDisabled, deleteTooltip } = useMasterDelete(partner)
 	const {
@@ -119,6 +122,7 @@ const PartnerListItem = ({
 		onClose: onDeleteClose,
 	} = useDisclosure()
 	const [deletePartner, { isLoading: isDeleting }] = useDeletePartnerMutation()
+	const [renamePartner, { isLoading: isRenaming }] = useRenamePartnerMutation()
 
 	return (
 		<>
@@ -158,17 +162,16 @@ const PartnerListItem = ({
 			)}
 			<Td sx={styles.tableRow}>
 				<Flex sx={styles.cellContentWrapper}>
-					<Skeleton isLoaded={!isLoading}>
-						<Text
-							sx={{
-								...styles.text,
-								fontWeight: 500,
-								color:
-									isReadyForExecution && !isHovered ? '#B2B2B2' : '#1E1E1E',
-							}}
-						>
-							{partner.name}
-						</Text>
+					<Skeleton isLoaded={!isLoading} width="100%">
+						<EditableNameCell
+							name={partner.name}
+							ariaLabel={t('partner.list.name')}
+							canEdit={canSee(SEE.partnersAdd)}
+							isSaving={isRenaming}
+							onRename={name =>
+								renamePartner({ partnerId: partner.partnerId, name }).unwrap()
+							}
+						/>
 					</Skeleton>
 				</Flex>
 			</Td>

@@ -8,11 +8,15 @@ import {
 } from '@chakra-ui/react'
 import { useTranslation } from 'react-i18next'
 import ConfirmationDialog from '../../ConfirmationDialog'
-import { useDeleteCustomerMutation } from '../../../api/apiStore'
+import {
+	useDeleteCustomerMutation,
+	useRenameCustomerMutation,
+} from '../../../api/apiStore'
 import useCustomToast from '../../common/CustomToast'
 import { CUSTOMER_LIST_WIDTHS_MAP_IN_REM } from '../../list/shared/constants'
 import { hoverFocusActiveButtonStyles } from '../../../theme/styles'
 import { listStyles } from '../../../shared/styles'
+import EditableNameCell from '../../list/EditableNameCell'
 import OptionsPopover from '../../modals/OptionsPopover'
 import NotificationCircle from '../../NotificationCircle'
 import StateCircle from '../../StateCircle'
@@ -112,7 +116,6 @@ const CustomerListItem = ({
 	const { canSee } = useSee()
 	const canDelete = canSee(SEE.customersDelete)
 	const showCheckbox = canDelete
-	const isReadyForExecution = false
 	const totalReceivable = customer.totalReceivable ?? 0
 	const showToast = useCustomToast()
 	const { deleteDisabled, deleteTooltip } = useMasterDelete(customer)
@@ -123,6 +126,8 @@ const CustomerListItem = ({
 	} = useDisclosure()
 	const [deleteCustomer, { isLoading: isDeleting }] =
 		useDeleteCustomerMutation()
+	const [renameCustomer, { isLoading: isRenaming }] =
+		useRenameCustomerMutation()
 
 	return (
 		<>
@@ -162,17 +167,19 @@ const CustomerListItem = ({
 			)}
 			<Td sx={styles.tableRow}>
 				<Flex sx={styles.cellContentWrapper}>
-					<Skeleton isLoaded={!isLoading}>
-						<Text
-							sx={{
-								...styles.text,
-								fontWeight: 500,
-								color:
-									isReadyForExecution && !isHovered ? '#B2B2B2' : '#1E1E1E',
-							}}
-						>
-							{customer.name}
-						</Text>
+					<Skeleton isLoaded={!isLoading} width="100%">
+						<EditableNameCell
+							name={customer.name}
+							ariaLabel={t('components.customer.name')}
+							canEdit={canSee(SEE.customersAdd)}
+							isSaving={isRenaming}
+							onRename={name =>
+								renameCustomer({
+									customerId: customer.customerId,
+									name,
+								}).unwrap()
+							}
+						/>
 					</Skeleton>
 				</Flex>
 			</Td>

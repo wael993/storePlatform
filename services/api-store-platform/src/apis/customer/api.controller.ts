@@ -33,6 +33,7 @@ import {
 } from '../../shared/store-domain'
 import { SEE } from '../../shared/seeCatalog'
 import { canSeeResource, ensureSeeIds } from '../../shared/seePermissions'
+import { renameRecord } from '../../shared/renameRecord'
 import {
 	DeleteBlockReason,
 	stampDeleteAvailability,
@@ -457,6 +458,21 @@ export default class CustomerController {
 			customerId: updated.customerId,
 			openingBalances: updated.openingBalances ?? [],
 		}
+	}
+
+	public async renameCustomer(
+		customerId: string,
+		name: unknown,
+		requestContext: RequestContext,
+	): Promise<void> {
+		await ensureSeeIds(requestContext, [SEE.customersAdd])
+		await renameRecord({
+			model: Customer,
+			idField: 'customerId',
+			id: customerId,
+			name,
+			requestContext,
+		})
 	}
 
 	private async findCustomerDeleteBlocks(tenantId: string, ids: string[]) {

@@ -1021,6 +1021,15 @@ const getQuery = (
 			invalidatesTags: ['project'],
 		}),
 
+		renameProject: builder.mutation<void, { projectId: string; name: string }>({
+			query: ({ projectId, name }) => ({
+				url: `projects/${projectId}`,
+				method: 'PATCH',
+				body: { name },
+			}),
+			invalidatesTags: ['projects', 'project'],
+		}),
+
 		getCategories: builder.query<Category[], void>({
 			query: () => ({
 				url: 'categories',
@@ -1038,6 +1047,18 @@ const getQuery = (
 				url: 'categories',
 				method: 'POST',
 				body: newCategory,
+			}),
+			invalidatesTags: ['categories'],
+		}),
+
+		renameCategory: builder.mutation<
+			void,
+			{ categoryId: string; name: string }
+		>({
+			query: ({ categoryId, name }) => ({
+				url: `categories/${categoryId}/name`,
+				method: 'PATCH',
+				body: { name },
 			}),
 			invalidatesTags: ['categories'],
 		}),
@@ -1555,6 +1576,18 @@ const getQuery = (
 			invalidatesTags: ['supplier', 'suppliers'],
 		}),
 
+		renameSupplier: builder.mutation<
+			void,
+			{ supplierId: string; name: string }
+		>({
+			query: ({ supplierId, name }) => ({
+				url: `suppliers/${supplierId}/name`,
+				method: 'PATCH',
+				body: { name },
+			}),
+			invalidatesTags: ['suppliers', 'supplier'],
+		}),
+
 		deleteSupplier: builder.mutation<void, string>({
 			query: supplierId => ({
 				url: `suppliers/${supplierId}`,
@@ -1600,6 +1633,18 @@ const getQuery = (
 				body: { openingBalances },
 			}),
 			invalidatesTags: ['customer', 'customers'],
+		}),
+
+		renameCustomer: builder.mutation<
+			void,
+			{ customerId: string; name: string }
+		>({
+			query: ({ customerId, name }) => ({
+				url: `customers/${customerId}/name`,
+				method: 'PATCH',
+				body: { name },
+			}),
+			invalidatesTags: ['customers', 'customer'],
 		}),
 
 		deleteCustomer: builder.mutation<void, string>({
@@ -1742,6 +1787,15 @@ const getQuery = (
 				body: newPartner,
 			}),
 			invalidatesTags: ['partners'],
+		}),
+
+		renamePartner: builder.mutation<void, { partnerId: string; name: string }>({
+			query: ({ partnerId, name }) => ({
+				url: `partners/${partnerId}/name`,
+				method: 'PATCH',
+				body: { name },
+			}),
+			invalidatesTags: ['partners', 'partner'],
 		}),
 
 		deletePartner: builder.mutation<void, string>({
@@ -3155,6 +3209,11 @@ export const {
 	useBulkDeleteProjectsMutation,
 	useGetSingleProjectQuery,
 	useUpdateProjectMutation,
+	useRenameCustomerMutation,
+	useRenameSupplierMutation,
+	useRenamePartnerMutation,
+	useRenameCategoryMutation,
+	useRenameProjectMutation,
 	useGetCategoriesQuery,
 	useCreateCategoryMutation,
 	useDeleteCategoryMutation,

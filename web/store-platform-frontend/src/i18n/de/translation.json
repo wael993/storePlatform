@@ -1564,6 +1564,7 @@
 		"notDirect": "Dieser Link ist kein direktes Bild. Laden Sie die Bilddatei hoch."
 	},
 	"common": {
+		"renameFailed": "Der Name konnte nicht gespeichert werden. Er ist leer oder wird bereits verwendet.",
 		"onlineOnly": "Nur online",
 		"note": "Notiz",
 		"beta": "Beta",

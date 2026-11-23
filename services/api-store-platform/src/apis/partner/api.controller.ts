@@ -16,6 +16,7 @@ import type { CustomerInvoiceSummary } from '../../shared/types'
 import { COLLECTION_NAMES } from '../../shared/general'
 import { SEE } from '../../shared/seeCatalog'
 import { ensureSeeIds } from '../../shared/seePermissions'
+import { renameRecord } from '../../shared/renameRecord'
 import {
 	DeleteBlockReason,
 	stampDeleteAvailability,
@@ -305,6 +306,21 @@ export default class PartnerController {
 		return {
 			_id: createPartnerResponse._id,
 		}
+	}
+
+	public async renamePartner(
+		partnerId: string,
+		name: unknown,
+		requestContext: RequestContext,
+	): Promise<void> {
+		await ensureSeeIds(requestContext, [SEE.partnersAdd])
+		await renameRecord({
+			model: Partner,
+			idField: 'partnerId',
+			id: partnerId,
+			name,
+			requestContext,
+		})
 	}
 
 	private async findPartnerDeleteBlocks(tenantId: string, ids: string[]) {

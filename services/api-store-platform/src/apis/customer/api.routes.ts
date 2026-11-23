@@ -110,6 +110,13 @@ export default class CustomerRoutes {
 			)
 
 		app
+			.route(`${baseRoute}/customers/:id/name`)
+			.patch(
+				this.authorizationValidator.bind(this),
+				this.patchCustomerName.bind(this),
+			)
+
+		app
 			.route(`${baseRoute}/customers/:id`)
 			.get(this.authorizationValidator.bind(this), this.getCustomer.bind(this))
 			.patch(
@@ -225,6 +232,25 @@ export default class CustomerRoutes {
 			)
 
 			response.status(200).json(resp)
+		} catch (error: unknown) {
+			this.handleRouteError(error, 409, response)
+		}
+	}
+
+	private async patchCustomerName(
+		request: CustomerHttpRequest,
+		response: express.Response,
+	): Promise<void> {
+		const requestContext = this.getRequestContext(request)
+
+		try {
+			await this.customerController.renameCustomer(
+				request.params.id,
+				request.body?.name,
+				requestContext,
+			)
+
+			response.status(204).send()
 		} catch (error: unknown) {
 			this.handleRouteError(error, 409, response)
 		}

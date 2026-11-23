@@ -1564,6 +1564,7 @@
 		"notDirect": "This link is not a direct image. Upload the image file instead."
 	},
 	"common": {
+		"renameFailed": "Could not save the name. It may be empty or already in use.",
 		"onlineOnly": "Online only",
 		"note": "Note",
 		"beta": "Beta",

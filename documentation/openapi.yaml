@@ -840,6 +840,48 @@ paths:
           $ref: '#/components/responses/Conflict'
         '500':
           $ref: '#/components/responses/InternalError'
+  /api/data/categories/{id}/name:
+    patch:
+      tags:
+        - Categories
+      summary: Rename category
+      description: >-
+        Online only. Trims the name and refuses an empty name or one another
+        category of the tenant already uses (case-insensitive).
+        Invoices and entries keep the name they saved at create.
+        Needs the `categories.add` permission.
+      operationId: patchApiDataCategoriesIdName
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Category id
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - name
+              properties:
+                name:
+                  type: string
+      responses:
+        '204':
+          description: Renamed
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /api/data/categories/{id}:
     get:
       tags:
@@ -1215,6 +1257,48 @@ paths:
               schema:
                 type: object
                 additionalProperties: true
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/data/customers/{id}/name:
+    patch:
+      tags:
+        - Customers
+      summary: Rename customer
+      description: >-
+        Online only. Trims the name and refuses an empty name or one another
+        customer of the tenant already uses (case-insensitive).
+        Invoices and entries keep the name they saved at create.
+        Needs the `customers.add` permission.
+      operationId: patchApiDataCustomersIdName
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Customer id
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - name
+              properties:
+                name:
+                  type: string
+      responses:
+        '204':
+          description: Renamed
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -4082,6 +4166,48 @@ paths:
           $ref: '#/components/responses/Conflict'
         '500':
           $ref: '#/components/responses/InternalError'
+  /api/data/partners/{id}/name:
+    patch:
+      tags:
+        - Partners
+      summary: Rename partner
+      description: >-
+        Online only. Trims the name and refuses an empty name or one another
+        partner of the tenant already uses (case-insensitive).
+        Invoices and entries keep the name they saved at create.
+        Needs the `partners.add` permission.
+      operationId: patchApiDataPartnersIdName
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Partner id
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - name
+              properties:
+                name:
+                  type: string
+      responses:
+        '204':
+          description: Renamed
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /api/data/partners/{id}:
     get:
       tags:
@@ -6218,6 +6344,48 @@ paths:
               schema:
                 type: object
                 additionalProperties: true
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/data/suppliers/{id}/name:
+    patch:
+      tags:
+        - Suppliers
+      summary: Rename supplier
+      description: >-
+        Online only. Trims the name and refuses an empty name or one another
+        supplier of the tenant already uses (case-insensitive).
+        Invoices and entries keep the name they saved at create.
+        Needs the `suppliers.add` permission.
+      operationId: patchApiDataSuppliersIdName
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Supplier id
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - name
+              properties:
+                name:
+                  type: string
+      responses:
+        '204':
+          description: Renamed
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':

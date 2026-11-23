@@ -14,4 +14,12 @@ describe('isOfflineCapableEndpoint', () => {
 		expect(isOfflineCapableEndpoint('stock-count?page=1')).toBe(false)
 		expect(isOfflineCapableEndpoint('stock-count/c1/close')).toBe(false)
 	})
+
+	it('keeps party and category renames online while their other writes stay offline-capable', () => {
+		expect(isOfflineCapableEndpoint('customers/c1/name')).toBe(false)
+		expect(isOfflineCapableEndpoint('suppliers/s1/name')).toBe(false)
+		expect(isOfflineCapableEndpoint('partners/p1/name')).toBe(false)
+		expect(isOfflineCapableEndpoint('categories/k1/name')).toBe(false)
+		expect(isOfflineCapableEndpoint('customers/c1')).toBe(true)
+	})
 })

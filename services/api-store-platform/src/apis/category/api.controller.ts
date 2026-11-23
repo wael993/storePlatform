@@ -9,6 +9,7 @@ import { redisCache } from '../../shared/cache/redisCache'
 import { COLLECTION_NAMES } from '../../shared/general'
 import { SEE } from '../../shared/seeCatalog'
 import { ensureSeeIds } from '../../shared/seePermissions'
+import { renameRecord } from '../../shared/renameRecord'
 import {
 	DeleteBlockReason,
 	stampDeleteAvailability,
@@ -158,6 +159,21 @@ export default class CategoryController {
 		await this.invalidateCategoryCache(requestContext)
 
 		return { _id: categoryId }
+	}
+
+	public async renameCategory(
+		categoryId: string,
+		name: unknown,
+		requestContext: RequestContext,
+	): Promise<void> {
+		await ensureSeeIds(requestContext, [SEE.categoriesAdd])
+		await renameRecord({
+			model: Category,
+			idField: 'categoryId',
+			id: categoryId,
+			name,
+			requestContext,
+		})
 	}
 
 	private async findCategoryDeleteBlocks(tenantId: string, ids: string[]) {

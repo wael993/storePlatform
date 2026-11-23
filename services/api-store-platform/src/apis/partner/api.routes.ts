@@ -92,6 +92,13 @@ export default class PartnerRoutes {
 			)
 
 		app
+			.route(`${baseRoute}/partners/:id/name`)
+			.patch(
+				this.authorizationValidator.bind(this),
+				this.patchPartnerName.bind(this),
+			)
+
+		app
 			.route(`${baseRoute}/partners/:id`)
 			.get(this.authorizationValidator.bind(this), this.getPartner.bind(this))
 			.delete(
@@ -147,6 +154,25 @@ export default class PartnerRoutes {
 			)
 
 			response.status(200).json(resp)
+		} catch (error: unknown) {
+			this.handleRouteError(error, 409, response)
+		}
+	}
+
+	private async patchPartnerName(
+		request: PartnerHttpRequest,
+		response: express.Response,
+	): Promise<void> {
+		const requestContext = this.getRequestContext(request)
+
+		try {
+			await this.partnerController.renamePartner(
+				request.params.id,
+				request.body?.name,
+				requestContext,
+			)
+
+			response.status(204).send()
 		} catch (error: unknown) {
 			this.handleRouteError(error, 409, response)
 		}

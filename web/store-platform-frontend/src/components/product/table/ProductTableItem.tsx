@@ -6,7 +6,7 @@ import {
 	Skeleton,
 	useDisclosure,
 } from '@chakra-ui/react'
-import { memo, ReactNode } from 'react'
+import { memo, ReactNode, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import useAllowedActions from '../../../shared/hooks/useAllowedActions'
 import { useWarehouseScope } from '../../../shared/hooks/useWarehouseScope'
@@ -31,8 +31,10 @@ import ConfirmationDialog from '../../ConfirmationDialog'
 import { useDeleteProductMutation } from '../../../api/apiStore'
 import useCustomToast from '../../common/CustomToast'
 import { useListColumnConfig } from '../../list/columnConfig/ListColumnConfigProvider'
-import { useUser } from '../../../shared/hooks/useUser'
-import { useOfflineSync } from '../../../shared/hooks/useOfflineSync'
+import {
+	getIsOnline,
+	subscribeConnectivity,
+} from '../../../offline/connectivity'
 import {
 	deleteErrorDescription,
 	useMasterDelete,
@@ -86,8 +88,9 @@ const ProductTableItem = memo(
 			canPrintBarcode,
 		} = useAllowedActions()
 		const { isOperational, hasMultipleAccessible } = useWarehouseScope()
-		const { user } = useUser()
-		const { isOnline } = useOfflineSync(user?.tenantId)
+		const [isOnline, setIsOnline] = useState(getIsOnline)
+
+		useEffect(() => subscribeConnectivity(setIsOnline), [])
 		const canMoveProduct =
 			canEditStockQuantity && isOperational && hasMultipleAccessible && isOnline
 		const {
