@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useDispatch } from 'react-redux'
 import { storeApi, useGetWarehousesQuery } from '../../api/apiStore'
 import { useUser } from './useUser'
+import { UserRole } from '../globalEnums'
 import {
 	getWarehouseScopeIds,
 	setWarehouseScopeIds,
@@ -28,7 +29,8 @@ export const useWarehouseScope = () => {
 	const { data: warehouses = [], isSuccess } = useGetWarehousesQuery(
 		undefined,
 		{
-			skip: !user?.userId,
+			// the super admin has no warehouses; the API answers 403
+			skip: !user?.userId || user.role === UserRole.SUPER_ADMIN,
 			refetchOnMountOrArgChange: false,
 		},
 	)
