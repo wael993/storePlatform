@@ -21,6 +21,16 @@ Superseded:
 
 ---
 
+## PROD-MOV-2 — Keep sale movings when a selling invoice is cancelled or edited
+
+Today `deleteSaleStockMovingsForInvoice` removes the `sale` rows after writing `return_in`, so the
+product movement history ([`../reference/product-movements.md`](../reference/product-movements.md))
+shows a cancelled sale as only a Reversal row. Buying invoices keep their `purchase` rows.
+Money/COGS change: profit uses `selectCurrentSaleMovings` and may rely on the deletion. Spec + test
+first, separate from any other change.
+
+---
+
 ## 2 — Rename TopBar “Invoices” nav to “Daily”
 
 Rename the invoices option in the TopBar nav select (`TopBar.tsx` + i18n) to

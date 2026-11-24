@@ -2754,6 +2754,8 @@ export const isOfflineCapableEndpoint = (url: string): boolean => {
 	])
 	if (unsupported.has(path)) return false
 	if (/^products\/[^/]+\/barcode$/.test(path)) return false
+	// movement history lives only on the server; the products/:id handler would answer with the product
+	if (/^products\/[^/]+\/movements$/.test(path)) return false
 	// Renames are online-only; offline they would be queued as an opening-balance update.
 	if (/^(customers|suppliers|partners|categories)\/[^/]+\/name$/.test(path)) {
 		return false

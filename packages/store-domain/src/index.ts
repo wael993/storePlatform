@@ -36,7 +36,13 @@ export {
 	availableQuantityFromStock,
 	findOversellLines,
 	isLowStock,
+	signedMovingQuantity,
+	stockAfterEachMoving,
+	stockBeforeMovings,
+	stockValueAfterEachMoving,
+	type CostedMoving,
 	type OversellLine,
+	type WarehouseStock,
 } from './inventoryQuantity'
 export { PRODUCT_NAME_MAX_LENGTH } from './productRules'
 export {

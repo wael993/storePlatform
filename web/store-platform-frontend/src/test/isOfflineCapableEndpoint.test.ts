@@ -13,6 +13,8 @@ describe('isOfflineCapableEndpoint', () => {
 		expect(isOfflineCapableEndpoint('newsroom/feed')).toBe(false)
 		expect(isOfflineCapableEndpoint('stock-count?page=1')).toBe(false)
 		expect(isOfflineCapableEndpoint('stock-count/c1/close')).toBe(false)
+		expect(isOfflineCapableEndpoint('products/p1/movements?page=2')).toBe(false)
+		expect(isOfflineCapableEndpoint('products/p1')).toBe(true)
 	})
 
 	it('keeps party and category renames online while their other writes stay offline-capable', () => {

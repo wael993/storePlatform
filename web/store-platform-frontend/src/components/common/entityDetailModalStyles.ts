@@ -47,6 +47,8 @@ export const entityDetailModalStyles = {
 	},
 	modalContent: {
 		maxH: '100dvh',
+		// size="full" adds minH 100vh, which beats h and pushes the bottom (mt) off-screen, unscrollable
+		minH: 0,
 		h: { base: 'calc(100dvh - 4rem)', md: 'calc(100dvh - 5rem)' },
 		m: 0,
 		mt: { base: 0, md: '5rem' },

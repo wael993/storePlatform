@@ -10,6 +10,7 @@ import {
 	InvoicePrintFormat,
 } from '../shared/globalEnums'
 import { ApiSellingInvoice } from '../components/SellingInvoice/invoiceApiMappers'
+import type { InvoiceCurrencyAmount } from '../components/SellingInvoice/currencyDisplay'
 import { ApiBuyingInvoice } from '../components/BuyingInvoice/buyingInvoiceApiMappers'
 import type { ScoredInvoiceExtraction } from '../shared/invoiceExtraction'
 import type {
@@ -262,6 +263,40 @@ type StockCountLineArgs = { countId: string; productId: string }
 
 const stockCountLineUrl = ({ countId, productId }: StockCountLineArgs) =>
 	`stock-count/${encodeURIComponent(countId)}/lines/${encodeURIComponent(productId)}`
+
+/** docs/reference/product-movements.md */
+export type ProductMovementKind =
+	'selling' | 'buying' | 'reversal' | 'transfer' | 'adjustment' | 'opening'
+
+export type ProductMovementRow = {
+	stockMovingId: string
+	movedAt: string
+	movementKind: ProductMovementKind
+	/** + stock in, − stock out */
+	quantity: number
+	stockAfter: number
+	/** Primary currency; null = hidden for this role or stock at an unknown cost */
+	stockValueAfter: number | null
+	/** Primary currency as stored; shown in the invoice currency */
+	unitPrice: number | null
+	invoiceNumber?: string
+	partyName?: string
+	paymentType?: string
+	/** Who made the moving; the stock's creator for the opening row */
+	createdByName?: string
+	warehouseName?: string
+	invoiceCurrencyId?: string
+	/** Saved on the invoice at create */
+	currencyAmounts?: InvoiceCurrencyAmount[]
+	lastUpdatedAt: string
+}
+
+export type ProductMovementsPage = {
+	rows: ProductMovementRow[]
+	page: number
+	pageSize: number
+	total: number
+}
 
 export type NewsroomTopic = {
 	topicId: string
@@ -2959,6 +2994,16 @@ const getQuery = (
 		}),
 		// Stock count: online only (excluded in isOfflineCapableEndpoint).
 		// warehouseId only keys the cache (the scope header picks the warehouse): another warehouse never reuses this page
+		getProductMovements: builder.query<
+			ProductMovementsPage,
+			{ productId: string; page: number; warehouseKey: string }
+		>({
+			query: ({ productId, page }) => ({
+				url: `products/${encodeURIComponent(productId)}/movements`,
+				params: { page },
+			}),
+			providesTags: ['product'],
+		}),
 		getStockCount: builder.query<
 			StockCountResponse,
 			{ page: number; warehouseId: string | null }
@@ -3285,6 +3330,7 @@ export const {
 	useDisconnectBackupProviderMutation,
 	useRestoreBackupMutation,
 	useGetStockCountQuery,
+	useGetProductMovementsQuery,
 	useGetStockCountUnscannedQuery,
 	useStartStockCountMutation,
 	useLazyGetStockCountProductQuery,

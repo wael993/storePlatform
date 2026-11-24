@@ -2,8 +2,8 @@ import express from 'express'
 import { format } from 'date-fns'
 import ProductController from '../api.controller'
 import ActivityAuthorization from '../api.authorize'
-import { handleError } from '../../middleware/errorHandler'
-import { HttpError, RequestContext } from '../../shared/types'
+import { handleError, isHandleableError } from '../../middleware/errorHandler'
+import { RequestContext } from '../../shared/types'
 import { buildRequestContext } from '../../shared/buildRequestContext'
 import { ERROR_CODES } from '../../shared/errorCodes'
 import StockCountController from './api.controller'
@@ -18,9 +18,6 @@ type StockCountHttpRequest = express.Request & {
 	allowedFields?: string[]
 	see?: string[]
 }
-
-const isHandleableError = (error: unknown): error is HttpError =>
-	typeof error === 'object' && error !== null && 'message' in error
 
 export default class StockCountRoutes {
 	private readonly baseRoute = '/api/data'

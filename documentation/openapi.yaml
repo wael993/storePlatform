@@ -5182,6 +5182,108 @@ paths:
           $ref: '#/components/responses/Conflict'
         '500':
           $ref: '#/components/responses/InternalError'
+  /api/data/products/{id}/movements:
+    get:
+      tags:
+        - Products
+      summary: Stock movements of one product (read-only, newest first)
+      description: >-
+        Stock movings of the product in the caller's warehouse scope, newest first,
+        with the stock after each one (walked back from today's quantity).
+        Selling-invoice fields need SEE sellingInvoices; buying-invoice fields need
+        SEE sellingInvoicesBuyingButton. unitPrice of buying / transfer / count rows
+        and stockValueAfter are null without SEE products.buyingPrice.
+        See docs/reference/product-movements.md.
+      operationId: getApiDataProductsIdMovements
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Product id
+          schema:
+            type: string
+        - name: page
+          in: query
+          required: false
+          description: 1-based page (30 rows per page). Invalid values fall back to 1.
+          schema:
+            type: integer
+            minimum: 1
+        - name: x-warehouse-scope
+          in: header
+          required: false
+          description: "Comma-separated warehouse ids (working scope)"
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [rows, page, pageSize, total]
+                properties:
+                  page:
+                    type: integer
+                  pageSize:
+                    type: integer
+                  total:
+                    type: integer
+                  rows:
+                    type: array
+                    items:
+                      type: object
+                      required: [stockMovingId, movedAt, movementKind, quantity, stockAfter, stockValueAfter, unitPrice, lastUpdatedAt]
+                      properties:
+                        stockMovingId:
+                          type: string
+                        movedAt:
+                          type: string
+                          format: date-time
+                        movementKind:
+                          type: string
+                          enum: [selling, buying, reversal, transfer, adjustment, opening]
+                          description: opening is computed (stock before the oldest moving), last row, omitted when 0.
+                        quantity:
+                          type: number
+                          description: Signed. + stock in, - stock out.
+                        stockAfter:
+                          type: number
+                        stockValueAfter:
+                          type: number
+                          nullable: true
+                          description: Primary currency. Sum over warehouses of stock x average cost after this moving (walked back from today's inventory). null without SEE products.buyingPrice or when stock had an unknown cost.
+                        unitPrice:
+                          type: number
+                          nullable: true
+                          description: Primary currency as stored on the invoice line or moving.
+                        invoiceNumber:
+                          type: string
+                        partyName:
+                          type: string
+                        paymentType:
+                          type: string
+                        createdByName:
+                          type: string
+                          description: Who made the moving; for the opening row, who created the stock.
+                        warehouseName:
+                          type: string
+                        invoiceCurrencyId:
+                          type: string
+                        currencyAmounts:
+                          type: array
+                          description: Currency amounts saved on the invoice at create.
+                          items:
+                            type: object
+                            additionalProperties: true
+                        lastUpdatedAt:
+                          type: string
+                          format: date-time
+        '401':
+          $ref: '#/components/responses/Unauthorized'
   /api/data/products/{id}/barcode:
     post:
       tags:

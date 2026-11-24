@@ -2,7 +2,8 @@ import express from 'express'
 import ProductController from './api.controller'
 import { PlatformValidator } from './api.validator'
 import ActivityAuthorization from './api.authorize'
-import { handleError } from '../middleware/errorHandler'
+import { handleError, isHandleableError } from '../middleware/errorHandler'
+import { ERROR_CODES } from '../shared/errorCodes'
 import {
 	InventoryRequestBody,
 	ProductRequestBody,
@@ -152,6 +153,13 @@ export default class StoreRoutes extends PlatformValidator {
 			.post(
 				this.authorizationValidator.bind(this),
 				this.generateProductBarcode.bind(this),
+			)
+
+		app
+			.route(`${baseRoute}/products/:id/movements`)
+			.get(
+				this.authorizationValidator.bind(this),
+				this.getProductMovements.bind(this),
 			)
 
 		app
@@ -1074,6 +1082,37 @@ export default class StoreRoutes extends PlatformValidator {
 			response.status(200).json(resp)
 		} catch (error: any) {
 			handleError(error, 409, response)
+		}
+	}
+
+	private async getProductMovements(
+		request: express.Request,
+		response: express.Response,
+	): Promise<void> {
+		const requestedPage = Number(request.query.page ?? 1)
+		const page =
+			Number.isInteger(requestedPage) && requestedPage >= 1 ? requestedPage : 1
+
+		try {
+			const resp = await this.productController.getProductMovements(
+				request.params.id,
+				page,
+				this.getRequestContext(request),
+			)
+
+			response.status(200).json(resp)
+		} catch (error: unknown) {
+			handleError(
+				isHandleableError(error)
+					? error
+					: {
+							httpStatus: 409,
+							message: 'Unknown error',
+							errorCode: ERROR_CODES.GLOBAL.GLOBAL_UNKNOWN_ERROR,
+						},
+				409,
+				response,
+			)
 		}
 	}
 

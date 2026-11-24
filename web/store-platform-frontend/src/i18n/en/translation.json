@@ -1277,6 +1277,35 @@
 				"deleteSuccess": "Warehouse movement deleted.",
 				"deleteError": "Could not delete this warehouse movement.",
 				"movementOffline": "Warehouse movement is not available in offline mode."
+			},
+			"movements": {
+				"title": "Stock movements",
+				"onlineOnly": "Stock movements are available online only.",
+				"loadFailed": "Could not load stock movements.",
+				"empty": "No stock movements yet.",
+				"kinds": {
+					"selling": "Selling",
+					"buying": "Buying",
+					"reversal": "Reversal",
+					"transfer": "Transfer",
+					"adjustment": "Adjustment",
+					"opening": "Opening stock"
+				},
+				"columns": {
+					"date": "Date",
+					"movementType": "Movement type",
+					"invoiceNumber": "Invoice no.",
+					"party": "Customer / Supplier",
+					"quantity": "Quantity",
+					"unitPrice": "Unit price",
+					"stockAfter": "Stock after",
+					"stockValueAfter": "Stock value after",
+					"paymentType": "Payment type",
+					"warehouse": "Warehouse",
+					"createdBy": "User",
+					"lastUpdate": "Last update"
+				},
+				"showing": "Showing {{start}} to {{end}} of {{total}} movements"
 			}
 		},
 		"columnConfig": {

@@ -1277,6 +1277,35 @@
 				"deleteSuccess": "Umlagerung gelöscht.",
 				"deleteError": "Umlagerung konnte nicht gelöscht werden.",
 				"movementOffline": "Umlagerung ist im Offline-Modus nicht verfügbar."
+			},
+			"movements": {
+				"title": "Lagerbewegungen",
+				"onlineOnly": "Lagerbewegungen sind nur online verfügbar.",
+				"loadFailed": "Lagerbewegungen konnten nicht geladen werden.",
+				"empty": "Noch keine Lagerbewegungen.",
+				"kinds": {
+					"selling": "Verkauf",
+					"buying": "Einkauf",
+					"reversal": "Storno",
+					"transfer": "Umlagerung",
+					"adjustment": "Inventurkorrektur",
+					"opening": "Anfangsbestand"
+				},
+				"columns": {
+					"date": "Datum",
+					"movementType": "Bewegungsart",
+					"invoiceNumber": "Rechnungsnr.",
+					"party": "Kunde / Lieferant",
+					"quantity": "Menge",
+					"unitPrice": "Stückpreis",
+					"stockAfter": "Bestand danach",
+					"stockValueAfter": "Bestandswert danach",
+					"paymentType": "Zahlungsart",
+					"warehouse": "Lager",
+					"createdBy": "Benutzer",
+					"lastUpdate": "Zuletzt geändert"
+				},
+				"showing": "{{start}} bis {{end}} von {{total}} Bewegungen"
 			}
 		},
 		"columnConfig": {

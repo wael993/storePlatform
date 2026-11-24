@@ -48,6 +48,7 @@ and [password reset](backlog/reset-pass.md) (in clarification — do not build t
 | [dashboard.md](reference/dashboard.md) | Tenant Dashboard shell + live KPIs |
 | [product-import.md](reference/product-import.md) | Excel product import |
 | [report-ai.md](reference/report-ai.md) | RIVO: what it can / will add / bugs + how to fix |
+| [product-movements.md](reference/product-movements.md) | Product modal stock movement history: running balance, colors, SEE gating |
 | [master-data-delete.md](reference/master-data-delete.md) | Hard delete + block reasons (online) |
 | [master-data-rename.md](reference/master-data-rename.md) | Inline name edit for parties, categories, projects (online) |
 | [backup.md](reference/backup.md) | Tenant backup: dataVersion, queue/worker, archive v2, drivers, restore |

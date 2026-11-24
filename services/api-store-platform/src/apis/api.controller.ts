@@ -64,8 +64,8 @@ import CurrencySettings, {
 	ICurrencySettings,
 } from '../models/CurrencySettings'
 import InvoiceSettings from '../models/InvoiceSettings'
-import { Invoice } from '../models/Invoice'
-import { BuyingInvoice } from '../models/BuyingInvoices'
+import { IInvoice, Invoice } from '../models/Invoice'
+import { BuyingInvoice, IBuyingInvoice } from '../models/BuyingInvoices'
 import { Inventory } from '../models/Inventory'
 import { DailyAction } from '../models/DailyAction'
 import {
@@ -119,6 +119,18 @@ import {
 	normalizeProductPatchRequest,
 } from './productHelper/productPatchNormalize'
 import { parseBulkEditProductsBody } from './productHelper/productBulkEdit'
+import { withSnapshot } from '../db/repos/backups'
+import {
+	BUYING_INVOICE_REFERENCE,
+	PRODUCT_MOVEMENTS_PAGE_SIZE,
+	SELLING_INVOICE_REFERENCE,
+	pageMovingsWithStockAfter,
+	toProductMovementRow,
+	type MovementInvoice,
+	type MovementLookups,
+	type ProductMovementsPage,
+	type ProductStockMoving,
+} from './productHelper/productMovements'
 import {
 	filterProductRelatedActions,
 	mapProductAction,
@@ -1571,6 +1583,182 @@ export default class ProductController {
 		}
 
 		return stripProductSeeFields(mappedProduct, productSee)
+	}
+
+	/** Read-only stock history of one product in the caller's warehouse scope (docs/reference/product-movements.md). */
+	public async getProductMovements(
+		productId: string,
+		page: number,
+		requestContext: RequestContext,
+	): Promise<ProductMovementsPage> {
+		const tenantId = this.getTenantId(requestContext)
+		const emptyPage = {
+			rows: [],
+			page,
+			pageSize: PRODUCT_MOVEMENTS_PAGE_SIZE,
+			total: 0,
+		}
+		const accessibleProductIds = await loadAccessibleProductIds(
+			requestContext,
+			tenantId,
+		)
+
+		if (
+			accessibleProductIds !== null &&
+			!accessibleProductIds.includes(productId)
+		) {
+			return emptyPage
+		}
+
+		const scope = { productId, ...(warehouseFilter(requestContext) ?? {}) }
+		// one snapshot: a sale committing between the two reads would shift every stock-after
+		const [movings, inventoryRows] = await withSnapshot(tx =>
+			Promise.all([
+				// shortcut: loads every moving of the product in scope for the running balance; use a SQL window function if one product reaches tens of thousands
+				pgFind<ProductStockMoving>(StockMoving, tenantId, scope, {
+					// seq breaks createdAt ties (an invoice edit writes reversal + new sale in one transaction)
+					sort: { createdAt: -1, seq: -1 },
+					db: tx,
+				}),
+				pgFind<
+					InventoryDocument & {
+						createdAt: Date
+						createdBy?: { displayName?: string }
+					}
+				>(Inventory, tenantId, scope, { db: tx }),
+			]),
+		)
+		const firstInventoryRow = [...inventoryRows].sort(
+			(a, b) => a.createdAt.getTime() - b.createdAt.getTime(),
+		)[0]
+		const { rows: pageMovings, total } = pageMovingsWithStockAfter({
+			movingsNewestFirst: movings.map(moving => ({
+				...moving,
+				quantity: Number(moving.quantity),
+			})),
+			currentStock: inventoryRows.map(row => ({
+				warehouseId: row.warehouseId,
+				quantity: Number(row.quantity ?? 0),
+				averageCost: finiteCost(row.averageCost),
+			})),
+			page,
+			opening: {
+				createdAt: firstInventoryRow?.createdAt ?? new Date(),
+				createdByName: firstInventoryRow?.createdBy?.displayName,
+				// combined view: the opening is a sum over warehouses, so no single warehouse
+				warehouseId:
+					inventoryRows.length === 1 ? firstInventoryRow.warehouseId : '',
+			},
+		})
+		const lookups = await this.loadProductMovementLookups(
+			requestContext,
+			pageMovings,
+		)
+
+		return {
+			rows: pageMovings.map(moving =>
+				toProductMovementRow(moving, productId, lookups),
+			),
+			page,
+			pageSize: PRODUCT_MOVEMENTS_PAGE_SIZE,
+			total,
+		}
+	}
+
+	/** Invoices and warehouse names for one page only; invoice details stay hidden without that invoice SEE. */
+	private async loadProductMovementLookups(
+		requestContext: RequestContext,
+		movings: ProductStockMoving[],
+	): Promise<MovementLookups> {
+		const tenantId = this.getTenantId(requestContext)
+		const referenceIdsOf = (referenceType: string) => [
+			...new Set(
+				movings
+					.filter(moving => moving.referenceType === referenceType)
+					.map(moving => moving.referenceId),
+			),
+		]
+		const sellingIds = referenceIdsOf(SELLING_INVOICE_REFERENCE)
+		const buyingIds = referenceIdsOf(BUYING_INVOICE_REFERENCE)
+		const warehouseIds = [
+			...new Set(movings.map(moving => moving.warehouseId).filter(Boolean)),
+		]
+		const [canSeeSelling, canSeeBuying] = await Promise.all([
+			canSeeResource(requestContext, COLLECTION_NAMES.INVOICES),
+			canSeeResource(requestContext, COLLECTION_NAMES.BUYING_INVOICES),
+		])
+
+		const [sellingInvoices, buyingInvoices, warehouses] = await Promise.all([
+			canSeeSelling && sellingIds.length
+				? pgFind<IInvoice & { updatedAt: Date }>(Invoice, tenantId, {
+						invoiceId: { $in: sellingIds },
+					})
+				: [],
+			canSeeBuying && buyingIds.length
+				? pgFind<IBuyingInvoice & { updatedAt: Date }>(
+						BuyingInvoice,
+						tenantId,
+						{ buyingInvoiceId: { $in: buyingIds } },
+					)
+				: [],
+			warehouseIds.length
+				? pgFind<{ warehouseId: string; name: string }>(
+						Warehouse,
+						tenantId,
+						{ warehouseId: { $in: warehouseIds } },
+						{ select: { warehouseId: 1, name: 1 } },
+					)
+				: [],
+		])
+
+		const toMovementInvoice = (
+			invoice: (IInvoice | IBuyingInvoice) & { updatedAt: Date },
+			partyName: string | undefined,
+		): MovementInvoice => ({
+			invoiceNumber: invoice.invoiceNumber,
+			status: invoice.status,
+			partyName,
+			paymentType: invoice.paymentType,
+			invoiceCurrencyId: invoice.invoiceCurrencyId,
+			currencyAmounts: (invoice.currencyAmounts ?? []).map(amount => ({
+				currencyId: amount.currencyId,
+				name: amount.name,
+				internalCode: amount.internalCode,
+				isPrimary: amount.isPrimary,
+				exchangeRate: Number(amount.exchangeRate),
+				amount: Number(amount.amount),
+				paidAmount: Number(amount.paidAmount),
+				remainingAmount: Number(amount.remainingAmount),
+				subtotal: Number(amount.subtotal),
+				tax: Number(amount.tax),
+				discount: Number(amount.discount),
+			})),
+			items: (invoice.items ?? []).map(item => ({
+				productId: item.productId,
+				quantity: Number(item.quantity),
+				unitPrice: Number(item.unitPrice),
+			})),
+			updatedAt: invoice.updatedAt,
+		})
+
+		return {
+			sellingInvoicesById: new Map(
+				sellingInvoices.map(invoice => [
+					invoice.invoiceId,
+					toMovementInvoice(invoice, invoice.customerName),
+				]),
+			),
+			buyingInvoicesById: new Map(
+				buyingInvoices.map(invoice => [
+					invoice.buyingInvoiceId,
+					toMovementInvoice(invoice, invoice.supplierName),
+				]),
+			),
+			warehouseNamesById: new Map(
+				warehouses.map(warehouse => [warehouse.warehouseId, warehouse.name]),
+			),
+			canSeeCost: (requestContext.see ?? []).includes(SEE.productsBuyingPrice),
+		}
 	}
 
 	public async postProduct(

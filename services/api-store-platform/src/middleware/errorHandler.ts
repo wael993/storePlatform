@@ -69,6 +69,9 @@ export const errorHandler = (
 	})
 }
 
+export const isHandleableError = (error: unknown): error is HttpError =>
+	typeof error === 'object' && error !== null && 'message' in error
+
 export const handleError = (
 	error: HttpError,
 	defaultHttpStatusCode: number,

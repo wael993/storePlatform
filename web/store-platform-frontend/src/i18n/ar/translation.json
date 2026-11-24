@@ -1277,6 +1277,35 @@
 				"deleteSuccess": "تم حذف حركة المستودع.",
 				"deleteError": "تعذر حذف حركة المستودع هذه.",
 				"movementOffline": "لا يمكن النقل في وضع غير متصل بالإنترنت."
+			},
+			"movements": {
+				"title": "حركة المادة",
+				"onlineOnly": "حركة المادة متاحة عند الاتصال بالإنترنت فقط.",
+				"loadFailed": "تعذر تحميل حركة المادة.",
+				"empty": "لا توجد حركات بعد.",
+				"kinds": {
+					"selling": "بيع",
+					"buying": "شراء",
+					"reversal": "عكس",
+					"transfer": "نقل",
+					"adjustment": "تسوية جرد",
+					"opening": "رصيد افتتاحي"
+				},
+				"columns": {
+					"date": "التاريخ",
+					"movementType": "نوع الحركة",
+					"invoiceNumber": "رقم الفاتورة",
+					"party": "العميل / المورد",
+					"quantity": "الكمية",
+					"unitPrice": "سعر الوحدة",
+					"stockAfter": "الكمية بعد الحركة",
+					"stockValueAfter": "قيمة المخزون بعد الحركة",
+					"paymentType": "طريقة الدفع",
+					"warehouse": "المستودع",
+					"createdBy": "المستخدم",
+					"lastUpdate": "آخر تعديل"
+				},
+				"showing": "عرض {{start}} إلى {{end}} من {{total}} حركة"
 			}
 		},
 		"columnConfig": {
