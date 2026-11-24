@@ -391,7 +391,8 @@
 			"stockCountDescription": "Lager per Scan zählen; „Inventur fertig“ kann den Bestand genau auf die gezählte Menge setzen."
 		},
 		"backupRetentionCount": "Anzahl Backups:",
-		"backupRetentionInvalid": "Die Anzahl Backups muss eine ganze Zahl zwischen 1 und {{max}} sein."
+		"backupRetentionInvalid": "Die Anzahl Backups muss eine ganze Zahl zwischen 1 und {{max}} sein.",
+		"sectionTitle": "Mandanten"
 	},
 	"login": {
 		"welcomeBack": "Willkommen zurück",
@@ -1600,6 +1601,34 @@
 			"feature": "Etwas Neues, das der Nutzer tun kann.",
 			"change": "Bestehendes Verhalten, das anders funktioniert.",
 			"bug_fix": "Ein Fehler, der behoben wurde."
+		},
+		"advertisements": {
+			"title": "Werbeanzeigen",
+			"create": "Neue Anzeige",
+			"editTitle": "Anzeige bearbeiten",
+			"body": "Text",
+			"image": "Bild (optional)",
+			"imageHint": "PNG oder JPEG, bis 1,2 MB.",
+			"oneLiveHint": "Es kann nur eine Anzeige live sein. Stoppe die aktive Anzeige, bevor du eine neue sendest. Nutzer sehen sie als Popup, bis sie auf \"Gesehen\" klicken.",
+			"empty": "Noch keine Anzeigen.",
+			"updatedAt": "Letzte Änderung",
+			"save": "Speichern",
+			"send": "Senden",
+			"stop": "Stoppen",
+			"showAgain": "Erneut anzeigen",
+			"showAgainConfirm": "Diese Anzeige allen erneut zeigen, auch denen, die sie schon bestätigt haben?",
+			"deleteTitle": "Anzeige löschen",
+			"deleteConfirm": "Diese Anzeige löschen? Ist sie live, verschwindet das Popup für alle. Das kann nicht rückgängig gemacht werden.",
+			"iHaveSeen": "Gesehen",
+			"status": {
+				"draft": "Entwurf",
+				"live": "Live",
+				"stopped": "Gestoppt"
+			},
+			"errors": {
+				"ADVERTISEMENT_ALREADY_LIVE": "Eine andere Anzeige ist live. Stoppe sie, bevor du diese sendest.",
+				"ADVERTISEMENT_NOT_LIVE": "Diese Anzeige ist nicht mehr live. Lade die Seite neu."
+			}
 		}
 	},
 	"imageUpload": {

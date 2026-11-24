@@ -71,6 +71,7 @@ export type TagType =
 	| 'newsroom-release-notes'
 	| 'newsroom-feed'
 	| 'newsroom-unread'
+	| 'newsroom-advertisements'
 	| 'backup'
 	| 'stock-count'
 
@@ -118,6 +119,7 @@ const tagTypes: TagType[] = [
 	'newsroom-release-notes',
 	'newsroom-feed',
 	'newsroom-unread',
+	'newsroom-advertisements',
 	'backup',
 	'stock-count',
 ]

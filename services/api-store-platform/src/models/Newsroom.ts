@@ -1,6 +1,8 @@
 import { defineModel, Schema } from '../db/modelSchema'
 
 import {
+	ADVERTISEMENT_STATUS,
+	AdvertisementStatus,
 	NEWSROOM_CHANGE_TYPE,
 	NEWSROOM_NOTE_STATUS,
 	NewsroomChangeType,
@@ -57,6 +59,16 @@ export interface INewsroomUserState {
 	pinned: boolean
 	lastVisitedAt?: Date
 	acknowledged: boolean
+	createdAt: Date
+	updatedAt: Date
+}
+
+export interface INewsroomAdvertisement {
+	advertisementId: string
+	title: string
+	body: string
+	image: string
+	status: AdvertisementStatus
 	createdAt: Date
 	updatedAt: Date
 }
@@ -129,6 +141,23 @@ const UserStateSchema = new Schema(
 	{ timestamps: true },
 )
 
+// "I have seen" reuses UserStateSchema: newsroomItemId = advertisementId, acknowledged = true.
+const AdvertisementSchema = new Schema(
+	{
+		advertisementId: { type: String, required: true, unique: true },
+		title: { type: String, required: true, trim: true },
+		body: { type: String, required: true },
+		image: { type: String, default: '' },
+		status: {
+			type: String,
+			required: true,
+			enum: Object.values(ADVERTISEMENT_STATUS),
+			default: ADVERTISEMENT_STATUS.DRAFT,
+		},
+	},
+	{ timestamps: true },
+)
+
 export const NewsroomTopic = defineModel('NewsroomTopic', TopicSchema)
 export const NewsroomReleaseNote = defineModel(
 	'NewsroomReleaseNote',
@@ -138,4 +167,8 @@ export const NewsroomChange = defineModel('NewsroomChange', ChangeSchema)
 export const NewsroomUserState = defineModel(
 	'NewsroomUserState',
 	UserStateSchema,
+)
+export const NewsroomAdvertisement = defineModel(
+	'NewsroomAdvertisement',
+	AdvertisementSchema,
 )

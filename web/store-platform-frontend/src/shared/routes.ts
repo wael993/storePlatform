@@ -38,6 +38,7 @@ export const RoutePaths = {
 	NEWSROOM_RELEASE_NOTE_NEW: withBasePath('/newsroom/release-notes/new'),
 	NEWSROOM_RELEASE_NOTE: withBasePath('/newsroom/release-notes/:releaseNoteId'),
 	NEWSROOM_SETTINGS: withBasePath('/newsroom/settings'),
+	NEWSROOM_ADVERTISEMENTS: withBasePath('/newsroom/advertisements'),
 	CUSTOMER_MODAL: withBasePath('/customer-modal'),
 	WILDCARD: '*',
 }

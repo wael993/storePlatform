@@ -377,6 +377,25 @@ export type NewsroomFeedDetail = NewsroomFeedItem & {
 	changes: NewsroomChange[]
 }
 
+export type NewsroomAdvertisement = {
+	advertisementId: string
+	title: string
+	body: string
+	image: string
+	status: 'draft' | 'live' | 'stopped'
+	createdAt: string
+	updatedAt: string
+}
+
+/** The list leaves out the image (up to 1.2 MB); load one advertisement to get it. */
+export type NewsroomAdvertisementListItem = Omit<NewsroomAdvertisement, 'image'>
+
+export type NewsroomAdvertisementWrite = {
+	title: string
+	body: string
+	image: string
+}
+
 export type InvoiceSettingsUpdate = Pick<
 	InvoiceSettings,
 	| 'noMergeInvoiceLines'
@@ -3225,6 +3244,76 @@ const getQuery = (
 			}),
 			invalidatesTags: ['newsroom-unread'],
 		}),
+		getNewsroomAdvertisements: builder.query<
+			NewsroomAdvertisementListItem[],
+			void
+		>({
+			query: () => ({ url: 'newsroom/advertisements' }),
+			transformResponse: (response: {
+				data: NewsroomAdvertisementListItem[]
+			}) => response.data,
+			providesTags: ['newsroom-advertisements'],
+		}),
+		getNewsroomAdvertisement: builder.query<NewsroomAdvertisement, string>({
+			query: advertisementId => ({
+				url: `newsroom/advertisements/${advertisementId}`,
+			}),
+			providesTags: ['newsroom-advertisements'],
+		}),
+		createNewsroomAdvertisement: builder.mutation<
+			NewsroomAdvertisement,
+			NewsroomAdvertisementWrite
+		>({
+			query: body => ({
+				url: 'newsroom/advertisements',
+				method: 'POST',
+				body,
+			}),
+			invalidatesTags: ['newsroom-advertisements'],
+		}),
+		updateNewsroomAdvertisement: builder.mutation<
+			NewsroomAdvertisement,
+			{ advertisementId: string; body: NewsroomAdvertisementWrite }
+		>({
+			query: ({ advertisementId, body }) => ({
+				url: `newsroom/advertisements/${advertisementId}`,
+				method: 'PATCH',
+				body,
+			}),
+			invalidatesTags: ['newsroom-advertisements'],
+		}),
+		runNewsroomAdvertisementAction: builder.mutation<
+			NewsroomAdvertisement,
+			{ advertisementId: string; action: 'send' | 'stop' | 'show-again' }
+		>({
+			query: ({ advertisementId, action }) => ({
+				url: `newsroom/advertisements/${advertisementId}/${action}`,
+				method: 'POST',
+			}),
+			invalidatesTags: ['newsroom-advertisements'],
+		}),
+		deleteNewsroomAdvertisement: builder.mutation<void, string>({
+			query: advertisementId => ({
+				url: `newsroom/advertisements/${advertisementId}`,
+				method: 'DELETE',
+			}),
+			invalidatesTags: ['newsroom-advertisements'],
+		}),
+		getCurrentNewsroomAdvertisement: builder.query<
+			{ advertisement: NewsroomAdvertisement | null },
+			void
+		>({
+			query: () => ({ url: 'newsroom/advertisements/current' }),
+		}),
+		confirmNewsroomAdvertisementSeen: builder.mutation<
+			{ acknowledged: boolean },
+			string
+		>({
+			query: advertisementId => ({
+				url: `newsroom/advertisements/${advertisementId}/seen`,
+				method: 'POST',
+			}),
+		}),
 		editInventory: builder.mutation<void, EditInventoryQueryArgument>({
 			query: ({ id, body }: EditInventoryQueryArgument) => ({
 				url: `inventory/by-product/${id}`,
@@ -3361,6 +3450,14 @@ export const {
 	useUnpinNewsroomItemMutation,
 	useGetNewsroomUnreadCountQuery,
 	useVisitNewsroomMutation,
+	useGetNewsroomAdvertisementsQuery,
+	useLazyGetNewsroomAdvertisementQuery,
+	useCreateNewsroomAdvertisementMutation,
+	useUpdateNewsroomAdvertisementMutation,
+	useRunNewsroomAdvertisementActionMutation,
+	useDeleteNewsroomAdvertisementMutation,
+	useGetCurrentNewsroomAdvertisementQuery,
+	useConfirmNewsroomAdvertisementSeenMutation,
 	useGetUserQuery,
 	useGetUserFrontendResourcesQuery,
 	useGetRoleSeeCatalogQuery,

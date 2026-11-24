@@ -20,6 +20,7 @@ import OfflineSyncBanner from './OfflineSyncBanner'
 import SubscriptionRenewalBanner from './SubscriptionRenewalBanner'
 import { getOfflineState } from '../offline/syncService'
 import ProductImportGate from './productImport/ProductImportGate'
+import AdvertisementPopup from './newsroom/AdvertisementPopup'
 
 const TenantLayout = () => {
 	const { t } = useTranslation()
@@ -159,6 +160,7 @@ const TenantLayout = () => {
 					onLaterChange={setShowImportProducts}
 					openWizardSignal={importWizardSignal}
 				/>
+				<AdvertisementPopup />
 				<SubscriptionRenewalBanner />
 				<NoInternetBanner />
 				<OfflineSyncBanner />

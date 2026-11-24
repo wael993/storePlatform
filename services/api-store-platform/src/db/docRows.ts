@@ -310,6 +310,11 @@ export const SPECS: Spec[] = [
 	},
 	{ model: 'NewsroomChange', table: t.newsroomChanges, scope: 'global' },
 	{ model: 'NewsroomUserState', table: t.newsroomUserStates, scope: 'global' },
+	{
+		model: 'NewsroomAdvertisement',
+		table: t.newsroomAdvertisements,
+		scope: 'global',
+	},
 
 	// store: master data
 	{ model: 'Currency', table: t.currencies, scope: 'tenant' },

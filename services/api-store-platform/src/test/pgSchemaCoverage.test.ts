@@ -49,6 +49,7 @@ const MODEL_TABLES: Record<string, string> = {
 	NewsroomReleaseNote: 'platform.newsroom_release_notes',
 	NewsroomChange: 'platform.newsroom_changes',
 	NewsroomUserState: 'platform.newsroom_user_states',
+	NewsroomAdvertisement: 'platform.newsroom_advertisements',
 }
 
 const tables = Object.values(schema)

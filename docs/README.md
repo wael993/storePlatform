@@ -54,6 +54,7 @@ and [password reset](backlog/reset-pass.md) (in clarification — do not build t
 | [backup.md](reference/backup.md) | Tenant backup: dataVersion, queue/worker, archive v2, drivers, restore |
 | [web-app-update.md](reference/web-app-update.md) | Stale client after deploy (nginx + shell reload) |
 | [business-day.md](reference/business-day.md) | Business time zone (`BUSINESS_TIME_ZONE`, default Asia/Amman): what a day filter / "today" means |
+| [advertisements.md](reference/advertisements.md) | Superadmin advertisement popup: one live, "I have seen" per user, show again, stop |
 
 ## Architecture
 

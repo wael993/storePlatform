@@ -180,6 +180,25 @@ export const newsroomUserStates = platform.table(
 	t => [uniqueIndex().on(t.userId, t.newsroomItemId)],
 )
 
+/** ADV-1 popup. The partial unique index keeps at most one advertisement live. */
+export const newsroomAdvertisements = platform.table(
+	'newsroom_advertisements',
+	{
+		...docId,
+		advertisementId: text().notNull().unique(),
+		title: text().notNull(),
+		body: text().notNull(),
+		image: text().notNull().default(''),
+		status: text().notNull(),
+		...timestamps,
+	},
+	t => [
+		uniqueIndex()
+			.on(t.status)
+			.where(sql`${t.status} = 'live'`),
+	],
+)
+
 /**
  * Tenant backup: one row is both the queue job and the history entry. Not tenant
  * business data, so it is never inside a backup itself.

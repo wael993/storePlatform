@@ -104,6 +104,24 @@ export const NEWSROOM_MAX_IMAGE_BYTES = 1_200_000
 const optionalString = (value: unknown): string =>
 	typeof value === 'string' ? value.trim() : ''
 
+/** Empty image is fine; otherwise an http(s) URL or an image data URL within the size cap. */
+const newsroomImageProblem = (image: string): string | null => {
+	if (!image) return null
+
+	if (DATA_IMAGE.test(image)) {
+		const bytes = Buffer.from(
+			image.slice(image.indexOf(',') + 1),
+			'base64',
+		).length
+
+		return bytes > NEWSROOM_MAX_IMAGE_BYTES ? 'Image is too large.' : null
+	}
+
+	return HTTP_IMAGE.test(image) && image.length <= MAX_IMAGE_URL_LENGTH
+		? null
+		: 'Image must be an http(s) URL or an image data URL.'
+}
+
 const fieldError = (fields: Record<string, string>): BusinessLogicError =>
 	new BusinessLogicError(
 		ERROR_CODES.VALIDATION.REQUIRED_FIELD_MISSING,
@@ -174,26 +192,11 @@ export const parseDraftReleaseNote = (body: unknown): DraftNoteInput => {
 		}
 
 		const changeId = optionalString(change.changeId)
-		const image = typeof change.image === 'string' ? change.image.trim() : ''
-		const imageField = `changes.${index}.image`
+		const image = optionalString(change.image)
+		const imageProblem = newsroomImageProblem(image)
 
-		if (image) {
-			if (DATA_IMAGE.test(image)) {
-				const bytes = Buffer.from(
-					image.slice(image.indexOf(',') + 1),
-					'base64',
-				).length
-
-				if (bytes > NEWSROOM_MAX_IMAGE_BYTES) {
-					fields[imageField] = 'Image is too large.'
-				}
-			} else if (
-				!HTTP_IMAGE.test(image) ||
-				image.length > MAX_IMAGE_URL_LENGTH
-			) {
-				fields[imageField] =
-					'Image must be an http(s) URL or an image data URL.'
-			}
+		if (imageProblem) {
+			fields[`changes.${index}.image`] = imageProblem
 		}
 
 		return {
@@ -406,4 +409,43 @@ export const parseFeedFilters = (query: {
 		...(topicId ? { topicId } : {}),
 		...(pinnedRaw === 'true' ? { pinned: true } : {}),
 	}
+}
+
+/** ADV-1: one advertisement is `live` at a time (partial unique index in the schema). */
+export const ADVERTISEMENT_STATUS = {
+	DRAFT: 'draft',
+	LIVE: 'live',
+	STOPPED: 'stopped',
+} as const
+
+export type AdvertisementStatus =
+	(typeof ADVERTISEMENT_STATUS)[keyof typeof ADVERTISEMENT_STATUS]
+
+export type AdvertisementInput = {
+	title: string
+	body: string
+	image: string
+}
+
+/** Title and body are free text in any language; only presence and image are checked. */
+export const parseAdvertisement = (body: unknown): AdvertisementInput => {
+	const payload =
+		body && typeof body === 'object' ? (body as Record<string, unknown>) : {}
+	const fields: Record<string, string> = {}
+	const title = optionalString(payload.title)
+	const text = optionalString(payload.body)
+	const image = optionalString(payload.image)
+	const imageProblem = newsroomImageProblem(image)
+
+	if (!title) fields.title = 'Title is required.'
+
+	if (!text) fields.body = 'Text is required.'
+
+	if (imageProblem) fields.image = imageProblem
+
+	if (Object.keys(fields).length > 0) {
+		throw fieldError(fields)
+	}
+
+	return { title, body: text, image }
 }

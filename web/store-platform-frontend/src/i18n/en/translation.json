@@ -391,7 +391,8 @@
 			"stockCountDescription": "Count a warehouse by scanning; Inventory done can set stock to exactly what was counted."
 		},
 		"backupRetentionCount": "Backups to keep:",
-		"backupRetentionInvalid": "Backups to keep must be a whole number between 1 and {{max}}."
+		"backupRetentionInvalid": "Backups to keep must be a whole number between 1 and {{max}}.",
+		"sectionTitle": "Tenants"
 	},
 	"login": {
 		"welcomeBack": "Welcome Back",
@@ -1600,6 +1601,34 @@
 			"feature": "Something new the user can do.",
 			"change": "Existing behavior that works differently.",
 			"bug_fix": "A defect that was corrected."
+		},
+		"advertisements": {
+			"title": "Advertisements",
+			"create": "New advertisement",
+			"editTitle": "Edit advertisement",
+			"body": "Text",
+			"image": "Image (optional)",
+			"imageHint": "PNG or JPEG, up to 1.2 MB.",
+			"oneLiveHint": "Only one advertisement can be live. Stop the live one before you send another. Users see it as a popup until they click \"I have seen\".",
+			"empty": "No advertisements yet.",
+			"updatedAt": "Last change",
+			"save": "Save",
+			"send": "Send",
+			"stop": "Stop",
+			"showAgain": "Show again",
+			"showAgainConfirm": "Show this advertisement again to everyone, including people who already confirmed it?",
+			"deleteTitle": "Delete advertisement",
+			"deleteConfirm": "Delete this advertisement? If it is live, the popup disappears for everyone. This cannot be undone.",
+			"iHaveSeen": "I have seen",
+			"status": {
+				"draft": "Draft",
+				"live": "Live",
+				"stopped": "Stopped"
+			},
+			"errors": {
+				"ADVERTISEMENT_ALREADY_LIVE": "Another advertisement is live. Stop it before you send this one.",
+				"ADVERTISEMENT_NOT_LIVE": "This advertisement is not live anymore. Reload the page."
+			}
 		}
 	},
 	"imageUpload": {
