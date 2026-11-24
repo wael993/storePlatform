@@ -24,7 +24,8 @@ const methodSchema = new Schema(
 		id: { type: String, required: true, trim: true },
 		name: { type: String, required: true, trim: true, maxlength: 80 },
 		details: { type: String, default: '', trim: true, maxlength: 500 },
-		qrUrl: { type: String, default: '', trim: true, maxlength: 2000 },
+		// no maxlength: an uploaded QR is a whole data URL; normalizeStoredImage caps it at 1.2 MB
+		qrUrl: { type: String, default: '', trim: true },
 	},
 	{ _id: false },
 )
