@@ -1004,6 +1004,17 @@
 					"discount": "Rabatt",
 					"total": "Gesamt"
 				}
+			},
+			"filters": {
+				"period": "Zeitraum",
+				"type": "Typ",
+				"status": "Status",
+				"periods": {
+					"today": "Heute",
+					"currentMonth": "Aktueller Monat",
+					"lastMonth": "Letzter Monat",
+					"custom": "Benutzerdefiniert"
+				}
 			}
 		},
 		"buyingInvoices": {

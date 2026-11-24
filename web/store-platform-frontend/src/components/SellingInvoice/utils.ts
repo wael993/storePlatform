@@ -1,3 +1,6 @@
+import dayjs from 'dayjs'
+
+import type { ActionsPeriod } from './constants'
 import type { InvoiceTableRow } from './entryTableMappers'
 import type {
 	SellingInvoice,
@@ -27,15 +30,64 @@ export const buildEntryPartyOptions = (
 	]
 }
 
-const parseTimeToMinutes = (time: string) => {
-	const [timePart, period] = time.split(' ')
-	const [hours, minutes] = timePart.split(':').map(Number)
-	let hour24 = hours
+/** When the row happened, in ms: a period can span days, so time of day alone does not sort. */
+export const getRowTimestamp = (row: InvoiceTableRow) =>
+	row.kind === 'entry' || row.kind === 'transfer'
+		? row.sortKey
+		: (row.timestamp ?? 0)
 
-	if (period === 'PM' && hours !== 12) hour24 += 12
-	if (period === 'AM' && hours === 12) hour24 = 0
+/** The Type filter value (ACTION_TYPE_FILTER_OPTIONS) a row belongs to. */
+const getRowActionType = (row: InvoiceTableRow): string => {
+	if (row.kind === 'entry') return row.entrySubType
 
-	return hour24 * 60 + minutes
+	return row.kind
+}
+
+/** Status only exists on invoices: it applies while no type, or an invoice type, is picked. */
+export const typesAllowStatusFilter = (types: string[]) =>
+	types.length === 0 ||
+	types.some(type => type === 'selling' || type === 'buying')
+
+/**
+ * Type and Status filters (multi-select). Nothing picked = everything.
+ * A status only exists on invoices, so a status pick hides entries and transfers;
+ * a status left picked while only non-invoice types are picked is ignored (its menu is hidden).
+ */
+export const filterTableRows = (
+	rows: InvoiceTableRow[],
+	{ types, statuses }: { types: string[]; statuses: string[] },
+) =>
+	rows.filter(row => {
+		if (types.length > 0 && !types.includes(getRowActionType(row))) {
+			return false
+		}
+		if (statuses.length === 0 || !typesAllowStatusFilter(types)) return true
+
+		return (
+			row.kind !== 'entry' &&
+			row.kind !== 'transfer' &&
+			statuses.includes(row.status)
+		)
+	})
+
+/** From / To of a preset period, `today` being the business day. */
+export const getPeriodRange = (
+	period: Exclude<ActionsPeriod, 'custom'>,
+	today: Date,
+): { dateFrom: Date; dateTo: Date } => {
+	if (period === 'currentMonth') {
+		return { dateFrom: dayjs(today).startOf('month').toDate(), dateTo: today }
+	}
+	if (period === 'lastMonth') {
+		const lastMonth = dayjs(today).subtract(1, 'month')
+
+		return {
+			dateFrom: lastMonth.startOf('month').toDate(),
+			dateTo: lastMonth.endOf('month').startOf('day').toDate(),
+		}
+	}
+
+	return { dateFrom: today, dateTo: today }
 }
 
 const getRowSortNumber = (row: InvoiceTableRow) =>
@@ -56,7 +108,7 @@ export const sortTableRows = (
 		if (sortKey === 'invoiceNumber') {
 			comparison = getRowSortNumber(a) - getRowSortNumber(b)
 		} else {
-			comparison = parseTimeToMinutes(a.time) - parseTimeToMinutes(b.time)
+			comparison = getRowTimestamp(a) - getRowTimestamp(b)
 		}
 
 		return direction === 'asc' ? comparison : -comparison

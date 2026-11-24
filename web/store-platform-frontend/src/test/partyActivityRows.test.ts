@@ -165,10 +165,11 @@ describe('party activity rows', () => {
 		expect(partyActivityBalanceTone(-10).sign).toBe('-')
 	})
 
-	it('prefixes the clock with the sortKey date', () => {
-		const sortKey = new Date(2024, 0, 2, 14, 5).valueOf()
-		expect(formatPartyActivityWhen(sortKey, '02:05 PM')).toBe(
-			'02.01.2024 02:05 PM',
+	it('prefixes the clock with the business day of the sortKey, not the device day', () => {
+		// 01:30 on 1 December in Amman is still 30 November in UTC
+		const sortKey = new Date('2026-11-30T22:30:00.000Z').valueOf()
+		expect(formatPartyActivityWhen(sortKey, '01:30 AM')).toBe(
+			'01.12.2026 01:30 AM',
 		)
 		expect(formatPartyActivityWhen(0, '02:05 PM')).toBe('02:05 PM')
 	})

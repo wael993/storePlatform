@@ -542,6 +542,9 @@ export interface SellingInvoicesQueryParams {
 	searchText?: string
 	status?: string
 	issuedDate?: string
+	/** List range (business days, inclusive); issuedDate wins when both are sent. */
+	issuedDateFrom?: string
+	issuedDateTo?: string
 	dateFrom?: string
 	dateTo?: string
 	customerId?: string
@@ -678,6 +681,9 @@ export interface BuyingInvoicesQueryParams {
 	searchText?: string
 	status?: string
 	issuedDate?: string
+	/** List range (business days, inclusive); issuedDate wins when both are sent. */
+	issuedDateFrom?: string
+	issuedDateTo?: string
 	supplierId?: string
 }
 

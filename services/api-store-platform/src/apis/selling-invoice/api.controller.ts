@@ -4,6 +4,8 @@ import {
 	businessDayEnd,
 	businessDayKey,
 	businessDayStart,
+	isInBusinessDayRange,
+	listIssuedDayRange,
 	toBusinessDayKey,
 } from '../../shared/store-domain'
 import { DbTx } from '../../db'
@@ -382,17 +384,12 @@ export default class SellingInvoiceController {
 	): { start: Date; end: Date } | null {
 		if (filters.customerId) return null
 
-		if (filters.issuedDate) {
-			const dayKey = toBusinessDayKey(
-				filters.issuedDate,
-				config.businessTimeZone,
-			)
+		const listDayRange = listIssuedDayRange(filters, config.businessTimeZone)
 
-			if (!dayKey) return null
-
+		if (listDayRange) {
 			return {
-				start: businessDayStart(dayKey, config.businessTimeZone),
-				end: businessDayEnd(dayKey, config.businessTimeZone),
+				start: businessDayStart(listDayRange.firstDay, config.businessTimeZone),
+				end: businessDayEnd(listDayRange.lastDay, config.businessTimeZone),
 			}
 		}
 
@@ -974,6 +971,7 @@ export default class SellingInvoiceController {
 		) as unknown as Promise<Array<Record<string, unknown>>>)
 
 		const normalizedSearch = filters.searchText?.trim().toLowerCase()
+		const listDayRange = listIssuedDayRange(filters, config.businessTimeZone)
 
 		const warehouseScopedInvoices = invoices as Array<
 			Record<string, unknown> & { warehouseId?: string }
@@ -998,16 +996,19 @@ export default class SellingInvoiceController {
 					return false
 				}
 
-				if (filters.issuedDate) {
+				if (listDayRange) {
 					const issuedAt = toDate(invoice.issuedAt)
 
-					if (!issuedAt) return false
-
-					const isSameBusinessDay =
-						businessDayKey(issuedAt, config.businessTimeZone) ===
-						toBusinessDayKey(filters.issuedDate, config.businessTimeZone)
-
-					if (!isSameBusinessDay) return false
+					if (
+						!issuedAt ||
+						!isInBusinessDayRange(
+							issuedAt,
+							listDayRange,
+							config.businessTimeZone,
+						)
+					) {
+						return false
+					}
 				}
 
 				if (!normalizedSearch) return true

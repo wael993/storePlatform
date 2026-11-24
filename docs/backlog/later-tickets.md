@@ -116,3 +116,26 @@ setting; percentage discounts as `Fee`.
 **Related open item:** display all fees in default (invoice) currency — do with
 or after this component, without changing stored amounts.
 
+
+## INV-FILTER-2 — Currency exchanges in Today's Actions (Type filter "Exchange")
+
+Today's Actions has a multi-select Type filter (`ACTION_TYPE_FILTER_OPTIONS` in
+`SellingInvoice/constants.tsx`) with selling, buying, receipt, payment, expense, transfer. Currency
+exchanges live only in the cash ledger (`cash-accounts/ledger`, `cash-accounts/exchanges`) and are not
+rows of this table.
+
+Scope: a new `exchange` row kind (mapper next to `mapWarehouseTransfersToTableRows`, badge, eye →
+detail), loaded for the selected period, behind the cash-accounts permission; then add `exchange` to
+the Type options. Decide first: one row per exchange (both legs) and what the amount columns show.
+
+## INV-PAGE-1 — Server-side paging for Today's Actions
+
+The table asks for the whole period, then pages 30 rows in the browser (`INVOICES_PER_PAGE`).
+Current month at ~100 sales a day is ~3,000 full invoices with lines, plus entries and transfers.
+`getBuyingInvoices` reads every buying invoice of the warehouse and drops other days in memory, and a
+search drops the dates, so the selling list is then the whole history too.
+
+Scope: page on the server and move the Type and Status filters there with it (a bare `limit=30` would
+make the page count and the browser-side filters wrong). Smaller first step, if a month gets slow:
+bound the buying read to the period in SQL like selling (`issuedAtRangeToLoad`). Check first that
+nothing reads the buying `summary` (`totalPayable` is over all loaded invoices) from a dated request.

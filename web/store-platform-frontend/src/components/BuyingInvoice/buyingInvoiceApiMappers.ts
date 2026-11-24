@@ -19,7 +19,10 @@ import type { BuyingInvoiceDraft, BuyingInvoicePaymentType } from './types'
 import type { CurrencySettings } from '../../api/apiStore'
 import { parseInvoiceSequence } from '../../shared/invoiceNumbering'
 import { mapApiInvoiceStatusToUi } from '../../shared/globalConstant'
-import { buildInvoiceIssuedAtIso } from '../../shared/dateUtils'
+import {
+	buildInvoiceIssuedAtIso,
+	formatBusinessTime,
+} from '../../shared/dateUtils'
 import {
 	InvoicePaymentStatus,
 	InvoicePaymentType,
@@ -68,13 +71,6 @@ export interface ApiBuyingInvoice {
 	invoiceDiscountIsPercent?: boolean
 }
 
-const formatInvoiceTime = (issuedAt?: string, createdAt?: string) => {
-	const source = issuedAt ?? createdAt
-	if (!source) return '--:--'
-
-	return dayjs(source).format('hh:mm A')
-}
-
 export const mapApiBuyingInvoiceToTableRow = (
 	invoice: ApiBuyingInvoice,
 ): SellingInvoice => {
@@ -84,7 +80,8 @@ export const mapApiBuyingInvoiceToTableRow = (
 	return {
 		id: invoice.buyingInvoiceId,
 		invoiceNumber: parseInvoiceSequence(invoice.invoiceNumber),
-		time: formatInvoiceTime(invoice.issuedAt, invoice.createdAt),
+		time: formatBusinessTime(invoice.issuedAt ?? invoice.createdAt),
+		timestamp: dayjs(invoice.issuedAt ?? invoice.createdAt ?? 0).valueOf() || 0,
 		customerName: invoice.supplierName ?? '—',
 		status: mapApiInvoiceStatusToUi(invoice),
 		paymentType: invoice.paymentType ?? InvoicePaymentType.CASH,

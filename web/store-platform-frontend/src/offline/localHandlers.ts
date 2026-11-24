@@ -48,6 +48,8 @@ import {
 	businessDayEnd,
 	businessDayKey,
 	businessDayStart,
+	isInBusinessDayRange,
+	listIssuedDayRange,
 	splitPartyBalances,
 	toBusinessDayKey,
 } from 'store-domain'
@@ -272,6 +274,31 @@ const parseSummaryDateRange = (params: URLSearchParams) => {
 	}
 }
 
+/** Same rule as the API list: `issuedDate` (one day) wins over issuedDateFrom / issuedDateTo. */
+const filterByIssuedDayRange = <T extends { issuedAt?: string }>(
+	invoices: T[],
+	params: URLSearchParams,
+): T[] => {
+	const issuedDayRange = listIssuedDayRange(
+		{
+			issuedDate: params.get('issuedDate') ?? undefined,
+			issuedDateFrom: params.get('issuedDateFrom') ?? undefined,
+			issuedDateTo: params.get('issuedDateTo') ?? undefined,
+		},
+		config.businessTimeZone,
+	)
+	if (!issuedDayRange) return invoices
+
+	return invoices.filter(invoice => {
+		const issuedAt = invoice.issuedAt ? new Date(invoice.issuedAt) : null
+		return (
+			issuedAt != null &&
+			!Number.isNaN(issuedAt.getTime()) &&
+			isInBusinessDayRange(issuedAt, issuedDayRange, config.businessTimeZone)
+		)
+	})
+}
+
 const isIssuedOnBusinessDay = (
 	issuedAtValue: string | undefined,
 	day: string,
@@ -410,12 +437,7 @@ const filterInvoices = (invoices: LocalInvoice[], params: URLSearchParams) => {
 		})
 	}
 
-	const issuedDate = params.get('issuedDate')
-	if (issuedDate) {
-		filtered = filtered.filter(inv =>
-			isIssuedOnBusinessDay(inv.issuedAt, issuedDate),
-		)
-	}
+	filtered = filterByIssuedDayRange(filtered, params)
 
 	const searchText = params.get('searchText')?.trim().toLowerCase()
 	if (searchText) {
@@ -467,12 +489,7 @@ const filterBuyingInvoices = (
 		})
 	}
 
-	const issuedDate = params.get('issuedDate')
-	if (issuedDate) {
-		filtered = filtered.filter(inv =>
-			isIssuedOnBusinessDay(inv.issuedAt, issuedDate),
-		)
-	}
+	filtered = filterByIssuedDayRange(filtered, params)
 
 	const searchText = params.get('searchText')?.trim().toLowerCase()
 	if (searchText) {

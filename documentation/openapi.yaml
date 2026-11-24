@@ -278,6 +278,20 @@ paths:
           description: Business day (YYYY-MM-DD) in BUSINESS_TIME_ZONE, default Asia/Amman
           schema:
             type: string
+        - name: issuedDateFrom
+          in: query
+          required: false
+          description: >-
+            First business day (YYYY-MM-DD) of the list range, inclusive. Ignored when `issuedDate` is sent.
+            Only one side sent = that one day; a reversed range is swapped.
+          schema:
+            type: string
+        - name: issuedDateTo
+          in: query
+          required: false
+          description: Last business day (YYYY-MM-DD) of the list range, inclusive.
+          schema:
+            type: string
         - name: supplierId
           in: query
           required: false
@@ -5929,10 +5943,26 @@ paths:
             only that day's invoices are read, so `summary` covers that day only.
           schema:
             type: string
+        - name: issuedDateFrom
+          in: query
+          required: false
+          description: >-
+            First business day (YYYY-MM-DD) of the list range, inclusive. Ignored when `issuedDate` is sent.
+            Only one side sent = that one day; a reversed range is swapped.
+          schema:
+            type: string
+        - name: issuedDateTo
+          in: query
+          required: false
+          description: Last business day (YYYY-MM-DD) of the list range, inclusive.
+          schema:
+            type: string
         - name: dateFrom
           in: query
           required: false
-          description: First business day (YYYY-MM-DD) in BUSINESS_TIME_ZONE, default Asia/Amman
+          description: >-
+            Summary / chart range only (with `summaryOnly`). First business day (YYYY-MM-DD) in
+            BUSINESS_TIME_ZONE, default Asia/Amman. The list itself uses `issuedDate` or `issuedDateFrom/To`.
           schema:
             type: string
         - name: dateTo

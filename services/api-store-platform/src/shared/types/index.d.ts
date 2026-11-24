@@ -218,6 +218,10 @@ export type SellingInvoicesQueryParams = {
 	searchText?: string
 	status?: string
 	issuedDate?: string
+	/** List range (business days, inclusive); issuedDate wins when both are sent. */
+	issuedDateFrom?: string
+	issuedDateTo?: string
+	/** Summary / chart range only (summaryOnly). */
 	dateFrom?: string
 	dateTo?: string
 	customerId?: string
@@ -352,6 +356,9 @@ export type BuyingInvoicesQueryParams = {
 	searchText?: string
 	status?: string
 	issuedDate?: string
+	/** List range (business days, inclusive); issuedDate wins when both are sent. */
+	issuedDateFrom?: string
+	issuedDateTo?: string
 	supplierId?: string
 }
 

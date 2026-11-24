@@ -1004,6 +1004,17 @@
 					"discount": "الخصم",
 					"total": "الإجمالي"
 				}
+			},
+			"filters": {
+				"period": "الفترة",
+				"type": "النوع",
+				"status": "الحالة",
+				"periods": {
+					"today": "اليوم",
+					"currentMonth": "الشهر الحالي",
+					"lastMonth": "الشهر الماضي",
+					"custom": "مخصص"
+				}
 			}
 		},
 		"buyingInvoices": {

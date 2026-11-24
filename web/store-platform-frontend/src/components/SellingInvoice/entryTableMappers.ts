@@ -1,5 +1,6 @@
 import dayjs from 'dayjs'
 
+import { formatBusinessTime } from '../../shared/dateUtils'
 import { DailyActionType } from '../../shared/globalEnums'
 import { parseNumberValue } from '../../shared/utils'
 
@@ -102,12 +103,6 @@ const parseEntryAmount = (dailyAction: DailyAction) => {
 	return Number.isFinite(amount) ? amount : 0
 }
 
-const formatEntryTime = (dailyAction: DailyAction) => {
-	const source = dailyAction.createdAt ?? dailyAction.invoiceDate
-	if (!source) return '--:--'
-	return dayjs(source).format('hh:mm A')
-}
-
 export const mapDailyActionToEntryTableRow = (
 	dailyAction: DailyAction,
 ): EntryTableRow | null => {
@@ -133,14 +128,15 @@ export const mapDailyActionToEntryTableRow = (
 		dailyAction.partnerName ??
 		'-'
 
-	const sortSource = dailyAction.createdAt ?? dailyAction.invoiceDate
+	// invoiceDate is the entry's own day + time (can be back-dated) and what the period filters on
+	const sortSource = dailyAction.invoiceDate ?? dailyAction.createdAt
 
 	return {
 		kind: 'entry',
 		entrySubType,
 		id,
 		sortKey: sortSource ? dayjs(sortSource).valueOf() : 0,
-		time: formatEntryTime(dailyAction),
+		time: formatBusinessTime(sortSource),
 		entityName,
 		amount: parseEntryAmount(dailyAction),
 		currencyId: dailyAction.currencyId ?? '',
@@ -230,7 +226,7 @@ export const mapWarehouseTransfersToTableRows = (
 			kind: 'transfer' as const,
 			id: transfer.referenceId,
 			sortKey: sortSource ? dayjs(sortSource).valueOf() : 0,
-			time: sortSource ? dayjs(sortSource).format('hh:mm A') : '--:--',
+			time: formatBusinessTime(sortSource),
 			productSummary,
 			customerLabel: `${transfer.fromWarehouseName} ${isArabic ? '←' : '→'} ${transfer.toWarehouseName}`,
 			totalQuantity: transfer.totalQuantity,

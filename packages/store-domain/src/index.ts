@@ -79,7 +79,11 @@ export {
 	businessDayKey,
 	businessDayStart,
 	isDayKey,
+	isInBusinessDayRange,
 	isValidTimeZone,
+	listIssuedDayRange,
 	toBusinessDayKey,
+	toBusinessDayRange,
+	type BusinessDayRange,
 } from './businessDay'
 export { splitPartyBalances } from './partyBalances'

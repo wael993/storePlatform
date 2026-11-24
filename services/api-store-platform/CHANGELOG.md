@@ -6,6 +6,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+### Added
+
+- Stock movement history for one product: newest first, with the quantity and stock value after each movement
+- Warehouse stock count: scan what is on the shelf, then apply it to stock or close without changing stock, and export the sheet to Excel
+- Rename a customer, supplier, partner, category, or project from its list (online)
+- Shop default for selling-invoice printing: A4 or an 80 mm receipt
+- Dashboard sales by category, and registered and new customer counts for the selected days
+
+### Changed
+
+- Invoice, transfer, and stock-count quantities can be fractions
+- Dashboard party balances are loaded once per request
+
+### Security
+
+- Patch bumps for express, qs, body-parser, and dd-trace
+
 ## [1.1.0] - 2026-10-19
 
 ### Fixed

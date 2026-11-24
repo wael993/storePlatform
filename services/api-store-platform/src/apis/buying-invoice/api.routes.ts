@@ -138,6 +138,8 @@ export default class BuyingInvoiceRoutes {
 			searchText: queryString(request.query.searchText),
 			status: queryString(request.query.status),
 			issuedDate: queryString(request.query.issuedDate),
+			issuedDateFrom: queryString(request.query.issuedDateFrom),
+			issuedDateTo: queryString(request.query.issuedDateTo),
 			supplierId: queryString(request.query.supplierId),
 		}
 

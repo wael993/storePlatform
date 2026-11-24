@@ -1,6 +1,10 @@
 import { v4 as uuidv4 } from 'uuid'
 import { config } from '../../config/config'
-import { businessDayKey, toBusinessDayKey } from '../../shared/store-domain'
+import {
+	businessDayKey,
+	isInBusinessDayRange,
+	listIssuedDayRange,
+} from '../../shared/store-domain'
 import { DbTx } from '../../db'
 import { pgFind, pgFindOne, pgUpdateMany } from '../../db/filterQuery'
 import { lockUnchangedInvoice } from '../../db/repos/invoices'
@@ -497,6 +501,7 @@ export default class BuyingInvoiceController {
 		>
 
 		const normalizedSearch = filters.searchText?.trim().toLowerCase()
+		const listDayRange = listIssuedDayRange(filters, config.businessTimeZone)
 
 		const filteredInvoices = invoices.filter(invoice => {
 			if (
@@ -516,16 +521,15 @@ export default class BuyingInvoiceController {
 				return false
 			}
 
-			if (filters.issuedDate) {
+			if (listDayRange) {
 				const issuedAt = toDate(invoice.issuedAt)
 
-				if (!issuedAt) return false
-
-				const isSameBusinessDay =
-					businessDayKey(issuedAt, config.businessTimeZone) ===
-					toBusinessDayKey(filters.issuedDate, config.businessTimeZone)
-
-				if (!isSameBusinessDay) return false
+				if (
+					!issuedAt ||
+					!isInBusinessDayRange(issuedAt, listDayRange, config.businessTimeZone)
+				) {
+					return false
+				}
 			}
 
 			if (!normalizedSearch) return true

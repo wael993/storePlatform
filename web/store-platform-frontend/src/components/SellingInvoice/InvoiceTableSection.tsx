@@ -12,7 +12,9 @@ import {
 	Menu,
 	MenuButton,
 	MenuItem,
+	MenuItemOption,
 	MenuList,
+	MenuOptionGroup,
 	Spinner,
 	Table,
 	Tbody,
@@ -55,7 +57,11 @@ import {
 	PAYMENT_TYPE_CONFIG,
 	PaymentTypeIcon,
 	STATUS_CONFIG,
-	STATUS_FILTER_TABS,
+	ACTION_TYPE_FILTER_OPTIONS,
+	ACTION_TYPE_LABEL_KEYS,
+	PERIOD_PRESETS,
+	STATUS_FILTER_OPTIONS,
+	type ActionsPeriod,
 } from './constants'
 import {
 	mapDailyActionsToEntryTableRows,
@@ -73,7 +79,13 @@ import type {
 	SellingInvoiceStatus,
 	SortDirection,
 } from './types'
-import { sortTableRows } from './utils'
+import {
+	filterTableRows,
+	getPeriodRange,
+	getRowTimestamp,
+	sortTableRows,
+	typesAllowStatusFilter,
+} from './utils'
 import { useInvoiceDisplayCurrency } from './useInvoiceDisplayCurrency'
 import { AsSearchIcon } from '../../icons/Search'
 import { AsWatcherEyeIcon } from '../../shared/icons/WatcherEye'
@@ -93,11 +105,9 @@ import {
 	formatEntryAmountForDisplay,
 	formatInvoiceAmountForDisplay,
 } from './currencyDisplay'
-import { ChevronRightIcon } from '../icons/ChevronRight'
-import { ChevronLeftIcon } from '../icons/ChevronLeftIcon'
 import { useInvoiceDocumentExport } from './useInvoiceDocumentExport'
 import { compareLanguage } from '../../shared/utils'
-import { parseDateInputValue } from '../../shared/dateUtils'
+import { formatBusinessDate, parseDateInputValue } from '../../shared/dateUtils'
 import { config } from '../../config'
 
 interface InvoiceTableSectionProps {
@@ -110,6 +120,67 @@ interface InvoiceTableSectionProps {
 	showSellingInvoices?: boolean
 	showEntries?: boolean
 }
+
+const filterDatePickerStyles = {
+	...datePickerStyles,
+	dateInput: {
+		...datePickerStyles.dateInput,
+		color: PAGE_COLORS.muted,
+		backgroundColor: PAGE_COLORS.cardShadow,
+	},
+}
+
+/** Dropdown with checkboxes; nothing picked = all. */
+const MultiSelectFilter = ({
+	label,
+	allLabel,
+	options,
+	value,
+	onChange,
+}: {
+	label: string
+	allLabel: string
+	options: Array<{ value: string; label: string }>
+	value: string[]
+	onChange: (value: string | string[]) => void
+}) => {
+	const isFiltering = value.length > 0
+	const selectedLabel =
+		value.length === 1
+			? options.find(option => option.value === value[0])?.label
+			: String(value.length)
+
+	return (
+		<Menu closeOnSelect={false}>
+			<MenuButton
+				as={Button}
+				size="sm"
+				variant="outline"
+				rightIcon={<ChevronDownIcon />}
+				borderRadius="lg"
+				borderColor={isFiltering ? PAGE_COLORS.primary : PAGE_COLORS.border}
+				color={isFiltering ? PAGE_COLORS.primary : 'gray.800'}
+				fontWeight={600}
+				bg="white"
+			>
+				{label}: {isFiltering ? selectedLabel : allLabel}
+			</MenuButton>
+			<MenuList zIndex={2}>
+				<MenuOptionGroup type="checkbox" value={value} onChange={onChange}>
+					{options.map(option => (
+						<MenuItemOption key={option.value} value={option.value}>
+							{option.label}
+						</MenuItemOption>
+					))}
+				</MenuOptionGroup>
+			</MenuList>
+		</Menu>
+	)
+}
+
+// The business day (what the API calls today), not this device's day.
+const businessToday = () =>
+	parseDateInputValue(businessDayKey(new Date(), config.businessTimeZone))
 
 const StatusBadge = ({ status }: { status: SellingInvoiceStatus }) => {
 	const { t } = useTranslation()
@@ -199,30 +270,39 @@ const InvoiceTableSection = ({
 	}
 
 	const [tableSearch, setTableSearch] = useState('')
-	const [statusFilter, setStatusFilter] = useState('all')
+	const [typeFilters, setTypeFilters] = useState<string[]>([])
+	const [statusFilters, setStatusFilters] = useState<string[]>([])
 	const [currentPage, setCurrentPage] = useState(1)
 	const [sortKey, setSortKey] = useState<SellingInvoiceSortKey>('invoiceNumber')
 	const [sortDirection, setSortDirection] = useState<SortDirection>('desc')
-	// Opens on the business day (what the API calls today), not this device's day.
-	const [selectedDate, setSelectedDate] = useState(() =>
-		parseDateInputValue(businessDayKey(new Date(), config.businessTimeZone)),
+	const [period, setPeriod] = useState<ActionsPeriod>('today')
+	const [dateRange, setDateRange] = useState(() =>
+		getPeriodRange('today', businessToday()),
 	)
 
 	const activeSearch = tableSearch.trim() || undefined
 
-	const selectedDateKey = dayjs(selectedDate).format('YYYY-MM-DD')
+	// a search looks through every day, so the period is not sent
+	const dateFromKey = activeSearch
+		? undefined
+		: dayjs(dateRange.dateFrom).format('YYYY-MM-DD')
+	const dateToKey = activeSearch
+		? undefined
+		: dayjs(dateRange.dateTo).format('YYYY-MM-DD')
+	const showsSeveralDays = !dateFromKey || dateFromKey !== dateToKey
 
+	// status is filtered here (multi-select), not by the API (one status only)
 	const queryParams = {
 		searchText: activeSearch,
-		status: statusFilter === 'all' ? undefined : statusFilter,
-		issuedDate: activeSearch ? undefined : selectedDateKey,
+		issuedDateFrom: dateFromKey,
+		issuedDateTo: dateToKey,
 	}
 
 	const entryQueryParams = {
 		searchText: activeSearch,
 		entryType: ['RECEIPT_ENTRY', 'PAYMENT_ENTRY', 'EXPENSE_ENTRY'],
-		invoiceDateFrom: activeSearch ? undefined : selectedDateKey,
-		invoiceDateTo: activeSearch ? undefined : selectedDateKey,
+		invoiceDateFrom: dateFromKey,
+		invoiceDateTo: dateToKey,
 	}
 
 	const {
@@ -258,8 +338,8 @@ const InvoiceTableSection = ({
 		isFetching: isFetchingTransfers,
 	} = useGetWarehouseTransfersQuery(
 		{
-			invoiceDateFrom: activeSearch ? undefined : selectedDateKey,
-			invoiceDateTo: activeSearch ? undefined : selectedDateKey,
+			invoiceDateFrom: dateFromKey,
+			invoiceDateTo: dateToKey,
 		},
 		// Movements are part of Today's Actions, so they follow the same permission.
 		{ skip: !showEntries, refetchOnMountOrArgChange: false },
@@ -319,16 +399,14 @@ const InvoiceTableSection = ({
 		activeSearch,
 	])
 
-	const filteredRows = useMemo((): InvoiceTableRow[] => {
-		if (statusFilter === 'all') return tableRows
-
-		return tableRows.filter(
-			row =>
-				row.kind !== 'entry' &&
-				row.kind !== 'transfer' &&
-				row.status === statusFilter,
-		)
-	}, [statusFilter, tableRows])
+	const filteredRows = useMemo(
+		(): InvoiceTableRow[] =>
+			filterTableRows(tableRows, {
+				types: typeFilters,
+				statuses: statusFilters,
+			}),
+		[tableRows, typeFilters, statusFilters],
+	)
 
 	const sortedRows = useMemo(
 		(): InvoiceTableRow[] =>
@@ -379,19 +457,41 @@ const InvoiceTableSection = ({
 		submitTableSearch()
 	}
 
-	const handleStatusFilterChange = (status: string) => {
-		setStatusFilter(status)
+	const handlePeriodChange = (nextPeriod: Exclude<ActionsPeriod, 'custom'>) => {
+		setPeriod(nextPeriod)
+		setDateRange(getPeriodRange(nextPeriod, businessToday()))
 		setCurrentPage(1)
 	}
 
-	const handleDateChange = (date: Date | undefined) => {
-		setSelectedDate(date || new Date())
+	const handleDateFromChange = (date: Date | undefined) => {
+		if (!date) return
+		setPeriod('custom')
+		setDateRange(range => ({ ...range, dateFrom: date }))
 		setCurrentPage(1)
 	}
 
-	const shiftSelectedDate = (days: number) => {
-		handleDateChange(dayjs(selectedDate).add(days, 'day').toDate())
+	const handleDateToChange = (date: Date | undefined) => {
+		if (!date) return
+		setPeriod('custom')
+		setDateRange(range => ({ ...range, dateTo: date }))
+		setCurrentPage(1)
 	}
+
+	const handleTypeFiltersChange = (value: string | string[]) => {
+		setTypeFilters(Array.isArray(value) ? value : [value])
+		setCurrentPage(1)
+	}
+
+	const handleStatusFiltersChange = (value: string | string[]) => {
+		setStatusFilters(Array.isArray(value) ? value : [value])
+		setCurrentPage(1)
+	}
+
+	// over several days the time alone is ambiguous; the date is the business day, like the period
+	const formatRowTime = (row: InvoiceTableRow): string =>
+		showsSeveralDays
+			? `${formatBusinessDate(new Date(getRowTimestamp(row)))} ${row.time}`
+			: row.time
 
 	const handleSortChange = (key: SellingInvoiceSortKey) => {
 		if (sortKey === key) {
@@ -456,6 +556,15 @@ const InvoiceTableSection = ({
 			setTransferPendingDelete(null)
 		}
 	}
+
+	// a role only filters by the kinds of rows it can see
+	const visibleTypeOptions = ACTION_TYPE_FILTER_OPTIONS.filter(type => {
+		if (type === 'selling') return showSellingInvoices
+		if (type === 'buying') return showBuyingInvoices
+
+		return showEntries
+	})
+	const showsStatusFilter = typesAllowStatusFilter(typeFilters)
 
 	const showInitialLoader =
 		isLoading &&
@@ -535,71 +644,87 @@ const InvoiceTableSection = ({
 								spellCheck={false}
 							/>
 						</InputGroup>
-						<Flex align="center" gap={1}>
-							<IconButton
-								aria-label={t('pagination.previous')}
-								icon={<ChevronRightIcon boxSize={5} />}
-								size="sm"
-								variant="ghost"
-								borderRadius="lg"
-								color={PAGE_COLORS.muted}
-								_hover={{ bg: 'gray.100' }}
-								onClick={() => shiftSelectedDate(-1)}
-							/>
-							<DatePickerLabel
-								label={''}
-								onChange={handleDateChange}
-								defaultDate={selectedDate}
-								styles={{
-									...datePickerStyles,
-									dateInput: {
-										...datePickerStyles.dateInput,
-										color: PAGE_COLORS.muted,
-										backgroundColor: PAGE_COLORS.cardShadow,
-									},
-								}}
-							/>
-							<IconButton
-								aria-label={t('pagination.next')}
-								icon={<ChevronLeftIcon boxSize={5} />}
-								size="sm"
-								variant="ghost"
-								borderRadius="lg"
-								color={PAGE_COLORS.muted}
-								_hover={{ bg: 'gray.100' }}
-								onClick={() => shiftSelectedDate(1)}
-							/>
-						</Flex>
 					</Flex>
 				</Flex>
 
-				<Flex gap={2} flexWrap="wrap">
-					{STATUS_FILTER_TABS.map(tab => {
-						const isActive = statusFilter === tab
-
-						return (
-							<Button
-								key={tab}
-								size="sm"
-								borderRadius="full"
-								fontWeight={600}
-								fontSize="sm"
-								px={4}
-								bg={isActive ? PAGE_COLORS.primary : 'white'}
-								color={isActive ? 'white' : PAGE_COLORS.muted}
-								border="1px solid"
-								borderColor={
-									isActive ? PAGE_COLORS.primary : PAGE_COLORS.border
+				<Flex gap={3} flexWrap="wrap" align="center">
+					<Menu>
+						<MenuButton
+							as={Button}
+							size="sm"
+							variant="outline"
+							rightIcon={<ChevronDownIcon />}
+							borderRadius="lg"
+							borderColor={PAGE_COLORS.border}
+							color="gray.800"
+							fontWeight={600}
+							bg="white"
+						>
+							{t('components.sellingInvoices.filters.period')}:{' '}
+							{t(`components.sellingInvoices.filters.periods.${period}`)}
+						</MenuButton>
+						<MenuList zIndex={2}>
+							<MenuOptionGroup
+								type="radio"
+								value={period}
+								onChange={value =>
+									handlePeriodChange(value as Exclude<ActionsPeriod, 'custom'>)
 								}
-								_hover={{
-									bg: isActive ? PAGE_COLORS.primary : 'gray.50',
-								}}
-								onClick={() => handleStatusFilterChange(tab)}
 							>
-								{t(`components.sellingInvoices.status.${tab}`)}
-							</Button>
-						)
-					})}
+								{PERIOD_PRESETS.map(preset => (
+									<MenuItemOption key={preset} value={preset}>
+										{t(`components.sellingInvoices.filters.periods.${preset}`)}
+									</MenuItemOption>
+								))}
+							</MenuOptionGroup>
+						</MenuList>
+					</Menu>
+					<HStack spacing={2}>
+						<Text fontSize="sm" color={PAGE_COLORS.muted}>
+							{t('common.from')}
+						</Text>
+						<DatePickerLabel
+							label=""
+							onChange={handleDateFromChange}
+							defaultDate={dateRange.dateFrom}
+							maxDate={dateRange.dateTo}
+							styles={filterDatePickerStyles}
+						/>
+					</HStack>
+					<HStack spacing={2}>
+						<Text fontSize="sm" color={PAGE_COLORS.muted}>
+							{t('common.to')}
+						</Text>
+						<DatePickerLabel
+							label=""
+							onChange={handleDateToChange}
+							defaultDate={dateRange.dateTo}
+							minDate={dateRange.dateFrom}
+							styles={filterDatePickerStyles}
+						/>
+					</HStack>
+					<MultiSelectFilter
+						label={t('components.sellingInvoices.filters.type')}
+						allLabel={t('components.sellingInvoices.status.all')}
+						options={visibleTypeOptions.map(type => ({
+							value: type,
+							label: t(ACTION_TYPE_LABEL_KEYS[type]),
+						}))}
+						value={typeFilters}
+						onChange={handleTypeFiltersChange}
+					/>
+					{showsStatusFilter && (
+						<MultiSelectFilter
+							label={t('components.sellingInvoices.filters.status')}
+							allLabel={t('components.sellingInvoices.status.all')}
+							options={STATUS_FILTER_OPTIONS.map(status => ({
+								value: status,
+								label: t(`components.sellingInvoices.status.${status}`),
+							}))}
+							value={statusFilters}
+							onChange={handleStatusFiltersChange}
+						/>
+					)}
 				</Flex>
 			</Box>
 
@@ -739,7 +864,7 @@ const InvoiceTableSection = ({
 														</Badge>
 													</Td>
 													<Td color={PAGE_COLORS.muted} whiteSpace="nowrap">
-														{row.time}
+														{formatRowTime(row)}
 													</Td>
 													<Td color="gray.800" whiteSpace="nowrap">
 														{row.customerLabel}
@@ -980,7 +1105,7 @@ const InvoiceTableSection = ({
 														</Badge>
 													</Td>
 													<Td color={PAGE_COLORS.muted} whiteSpace="nowrap">
-														{row.time}
+														{formatRowTime(row)}
 													</Td>
 													<Td color="gray.800" whiteSpace="nowrap">
 														{row.entityName}
@@ -1167,7 +1292,7 @@ const InvoiceTableSection = ({
 													</Badge>
 												</Td>
 												<Td color={PAGE_COLORS.muted} whiteSpace="nowrap">
-													{invoice.time}
+													{formatRowTime(invoice)}
 												</Td>
 												<Td color="gray.800" whiteSpace="nowrap">
 													{invoice.customerName}

@@ -72,11 +72,16 @@ describe.skipIf(!enabled)(
 			const oneDay = await controller.getInvoices(context, {
 				issuedDate: '2026-12-05',
 			})
+			const twoMonths = await controller.getInvoices(context, {
+				issuedDateFrom: '2026-10-01',
+				issuedDateTo: '2026-11-30',
+			})
 
 			expect(dashboard.summary?.paidInvoices).toBe(1)
 			expect(dashboard.summary?.todaySales).toBe(10)
 			expect(oneDay.summary?.paidInvoices).toBe(1)
 			expect(oneDay.invoices).toHaveLength(1)
+			expect(twoMonths.invoices).toHaveLength(2)
 		})
 	},
 )

@@ -110,6 +110,8 @@ export default class SellingInvoiceRoutes {
 			searchText: queryString(request.query.searchText),
 			status: queryString(request.query.status),
 			issuedDate: queryString(request.query.issuedDate),
+			issuedDateFrom: queryString(request.query.issuedDateFrom),
+			issuedDateTo: queryString(request.query.issuedDateTo),
 			dateFrom: queryString(request.query.dateFrom),
 			dateTo: queryString(request.query.dateTo),
 			customerId: queryString(request.query.customerId),

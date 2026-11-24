@@ -1004,6 +1004,17 @@
 					"discount": "Discount",
 					"total": "Total"
 				}
+			},
+			"filters": {
+				"period": "Period",
+				"type": "Type",
+				"status": "Status",
+				"periods": {
+					"today": "Today",
+					"currentMonth": "Current month",
+					"lastMonth": "Last month",
+					"custom": "Custom"
+				}
 			}
 		},
 		"buyingInvoices": {
