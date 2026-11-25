@@ -226,6 +226,25 @@ describe('toProductMovementRow', () => {
 		expect([sale.unitPrice, sale.stockValueAfter]).toEqual([9, null])
 	})
 
+	it('links a transfer row to its warehouse transfer and no invoice', () => {
+		const row = toProductMovementRow(
+			{
+				...moving({
+					type: 'transfer_in',
+					referenceType: 'warehouse_transfer',
+					referenceId: 'tr-1',
+				}),
+				stockAfter: 4,
+				stockValueAfter: 28,
+			},
+			'p-1',
+			lookups(),
+		)
+
+		expect(row).toMatchObject({ movementKind: 'transfer', transferId: 'tr-1' })
+		expect(row.invoiceId).toBeUndefined()
+	})
+
 	it('leaves invoice columns empty when the invoice was not loaded (no invoice permission)', () => {
 		const row = toProductMovementRow(
 			{ ...moving({}), stockAfter: 4, stockValueAfter: 28 },

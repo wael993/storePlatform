@@ -268,6 +268,8 @@ const stockCountLineUrl = ({ countId, productId }: StockCountLineArgs) =>
 export type ProductMovementKind =
 	'selling' | 'buying' | 'reversal' | 'transfer' | 'adjustment' | 'opening'
 
+export type MovementInvoiceKind = 'selling' | 'buying'
+
 export type ProductMovementRow = {
 	stockMovingId: string
 	movedAt: string
@@ -279,6 +281,11 @@ export type ProductMovementRow = {
 	stockValueAfter: number | null
 	/** Primary currency as stored; shown in the invoice currency */
 	unitPrice: number | null
+	/** Only when the invoice still exists and this role may see it */
+	invoiceId?: string
+	invoiceKind?: MovementInvoiceKind
+	/** Transfer rows: the warehouse transfer's referenceId */
+	transferId?: string
 	invoiceNumber?: string
 	partyName?: string
 	paymentType?: string

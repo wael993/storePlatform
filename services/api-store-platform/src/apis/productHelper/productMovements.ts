@@ -14,6 +14,7 @@ export const PRODUCT_MOVEMENTS_PAGE_SIZE = 30
 
 export const SELLING_INVOICE_REFERENCE = 'selling_invoice'
 export const BUYING_INVOICE_REFERENCE = 'buying_invoice'
+const WAREHOUSE_TRANSFER_REFERENCE = 'warehouse_transfer'
 
 export type ProductMovementKind =
 	| 'selling'
@@ -22,6 +23,8 @@ export type ProductMovementKind =
 	| 'transfer'
 	| 'adjustment'
 	| 'opening'
+
+export type MovementInvoiceKind = 'selling' | 'buying'
 
 /** Not a stored moving: the row for stock that existed before the oldest moving. */
 const OPENING_MOVING_TYPE = 'opening'
@@ -76,6 +79,11 @@ export type ProductMovementRow = {
 	stockValueAfter: number | null
 	/** Primary currency, as stored. The web shows it in the invoice currency. null: hidden or unknown. */
 	unitPrice: number | null
+	/** Set only when the invoice still exists and this role may see it; opens it in view mode. */
+	invoiceId?: string
+	invoiceKind?: MovementInvoiceKind
+	/** The warehouse transfer this moving belongs to (transfer rows only); opens it in the web. */
+	transferId?: string
 	invoiceNumber?: string
 	partyName?: string
 	paymentType?: string
@@ -168,15 +176,22 @@ export const pageMovingsWithStockAfter = ({
 	}
 }
 
+const INVOICE_KIND_BY_REFERENCE: Record<string, MovementInvoiceKind> = {
+	[SELLING_INVOICE_REFERENCE]: 'selling',
+	[BUYING_INVOICE_REFERENCE]: 'buying',
+}
+
 const findInvoiceFor = (
 	moving: ProductStockMoving,
 	lookups: MovementLookups,
 ): MovementInvoice | undefined => {
-	if (moving.referenceType === SELLING_INVOICE_REFERENCE) {
+	const invoiceKind = INVOICE_KIND_BY_REFERENCE[moving.referenceType]
+
+	if (invoiceKind === 'selling') {
 		return lookups.sellingInvoicesById.get(moving.referenceId)
 	}
 
-	if (moving.referenceType === BUYING_INVOICE_REFERENCE) {
+	if (invoiceKind === 'buying') {
 		return lookups.buyingInvoicesById.get(moving.referenceId)
 	}
 
@@ -233,6 +248,14 @@ export const toProductMovementRow = (
 		stockAfter: moving.stockAfter,
 		stockValueAfter: lookups.canSeeCost ? moving.stockValueAfter : null,
 		unitPrice: resolveUnitPrice(moving, invoice, productId, lookups.canSeeCost),
+		invoiceId: invoice ? moving.referenceId : undefined,
+		invoiceKind: invoice
+			? INVOICE_KIND_BY_REFERENCE[moving.referenceType]
+			: undefined,
+		transferId:
+			moving.referenceType === WAREHOUSE_TRANSFER_REFERENCE
+				? moving.referenceId
+				: undefined,
 		invoiceNumber: invoice?.invoiceNumber,
 		partyName: invoice?.partyName,
 		paymentType: invoice?.paymentType,

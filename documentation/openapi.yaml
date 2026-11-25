@@ -5646,6 +5646,15 @@ paths:
                           type: number
                           nullable: true
                           description: Primary currency as stored on the invoice line or moving.
+                        invoiceId:
+                          type: string
+                          description: Only when the invoice still exists and the caller may see it. Opens the invoice.
+                        invoiceKind:
+                          type: string
+                          enum: [selling, buying]
+                        transferId:
+                          type: string
+                          description: Transfer rows only. The warehouse transfer's referenceId.
                         invoiceNumber:
                           type: string
                         partyName:

@@ -1,5 +1,5 @@
 import { ChakraProvider } from '@chakra-ui/react'
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { ProductMovementRow, ProductMovementsPage } from '../api/apiStore'
@@ -8,6 +8,12 @@ import ProductMovementsTable from '../components/product/ProductMovementsTable'
 const state = vi.hoisted(() => ({
 	isOnline: true,
 	data: undefined as ProductMovementsPage | undefined,
+	canEdit: true,
+	dispatch: vi.fn(),
+}))
+
+vi.mock('../shared/hooks/useSee', () => ({
+	useSee: () => ({ canSee: () => state.canEdit }),
 }))
 
 vi.mock('react-i18next', () => ({
@@ -38,6 +44,50 @@ vi.mock('../api/apiStore', () => ({
 		isFetching: false,
 		isError: false,
 	}),
+	storeApi: {
+		util: {
+			invalidateTags: (tags: string[]) => ({ type: 'invalidate', tags }),
+		},
+	},
+}))
+
+vi.mock('react-redux', () => ({
+	useDispatch: () => state.dispatch,
+}))
+
+vi.mock('../components/SellingInvoice/InvoiceDetailModal', () => ({
+	default: (props: {
+		isOpen: boolean
+		invoiceId?: string | null
+		mode: string
+	}) =>
+		props.isOpen ? (
+			<div>{`selling ${props.invoiceId} ${props.mode}`}</div>
+		) : null,
+}))
+
+vi.mock('../components/BuyingInvoice/BuyingInvoiceDetailModal', () => ({
+	default: (props: {
+		isOpen: boolean
+		buyingInvoiceId?: string | null
+		mode: string
+		onRequestEdit?: () => void
+		onClose: () => void
+	}) =>
+		props.isOpen ? (
+			<div>
+				{`buying ${props.buyingInvoiceId} ${props.mode}`}
+				{props.onRequestEdit ? (
+					<button onClick={props.onRequestEdit}>edit</button>
+				) : null}
+				<button onClick={props.onClose}>close</button>
+			</div>
+		) : null,
+}))
+
+vi.mock('../components/product/WarehouseTransferDetailModal', () => ({
+	default: (props: { isOpen: boolean; referenceId: string | null }) =>
+		props.isOpen ? <div>{`transfer ${props.referenceId}`}</div> : null,
 }))
 
 const row = (overrides: Partial<ProductMovementRow>): ProductMovementRow => ({
@@ -124,6 +174,134 @@ describe('ProductMovementsTable', () => {
 
 		expect(screen.getByText('+5')).toBeTruthy()
 		expect(screen.getAllByText('—').length).toBeGreaterThanOrEqual(3)
+	})
+
+	it('opens the buying invoice in view mode when its number is clicked', () => {
+		state.isOnline = true
+		state.data = {
+			rows: [
+				row({
+					movementKind: 'buying',
+					invoiceId: 'bi-1',
+					invoiceKind: 'buying',
+					invoiceNumber: 'BI-3',
+				}),
+			],
+			page: 1,
+			pageSize: 30,
+			total: 1,
+		}
+		renderTable()
+
+		fireEvent.click(screen.getByRole('button', { name: 'BI-3' }))
+
+		expect(screen.getByText('buying bi-1 view')).toBeTruthy()
+		expect(screen.queryByText(/^selling /)).toBeNull()
+	})
+
+	it('switches the opened invoice to edit mode with the edit permission only', () => {
+		state.isOnline = true
+		state.canEdit = true
+		state.data = {
+			rows: [
+				row({
+					movementKind: 'buying',
+					invoiceId: 'bi-1',
+					invoiceKind: 'buying',
+					invoiceNumber: 'BI-3',
+				}),
+			],
+			page: 1,
+			pageSize: 30,
+			total: 1,
+		}
+		const { unmount } = renderTable()
+
+		fireEvent.click(screen.getByRole('button', { name: 'BI-3' }))
+		fireEvent.click(screen.getByRole('button', { name: 'edit' }))
+
+		expect(screen.getByText('buying bi-1 edit')).toBeTruthy()
+		unmount()
+
+		state.canEdit = false
+		renderTable()
+		fireEvent.click(screen.getByRole('button', { name: 'BI-3' }))
+
+		expect(screen.queryByRole('button', { name: 'edit' })).toBeNull()
+		state.canEdit = true
+	})
+
+	it('reloads the product and its history when the opened invoice closes', () => {
+		state.isOnline = true
+		state.dispatch.mockClear()
+		state.data = {
+			rows: [
+				row({
+					movementKind: 'buying',
+					invoiceId: 'bi-1',
+					invoiceKind: 'buying',
+					invoiceNumber: 'BI-3',
+				}),
+			],
+			page: 1,
+			pageSize: 30,
+			total: 1,
+		}
+		renderTable()
+
+		fireEvent.click(screen.getByRole('button', { name: 'BI-3' }))
+		fireEvent.click(screen.getByRole('button', { name: 'close' }))
+
+		expect(state.dispatch).toHaveBeenCalledWith({
+			type: 'invalidate',
+			tags: ['product'],
+		})
+		expect(screen.queryByText(/^buying /)).toBeNull()
+	})
+
+	it('opens the warehouse transfer from the short reference of a transfer row', () => {
+		state.isOnline = true
+		state.data = {
+			rows: [
+				row({
+					movementKind: 'transfer',
+					invoiceNumber: undefined,
+					transferId: 'tr-0000-1111-2222-ab12cd34',
+				}),
+			],
+			page: 1,
+			pageSize: 30,
+			total: 1,
+		}
+		renderTable()
+
+		fireEvent.click(screen.getByRole('button', { name: '#AB12CD34' }))
+
+		expect(screen.getByText('transfer tr-0000-1111-2222-ab12cd34')).toBeTruthy()
+	})
+
+	it('shows a red reversal badge and the moving id tail when there is no invoice', () => {
+		state.isOnline = true
+		state.data = {
+			rows: [
+				row({
+					stockMovingId: '0f1e2d3c-aaaa-bbbb-cccc-1234abcd5678',
+					movementKind: 'reversal',
+					invoiceNumber: undefined,
+				}),
+			],
+			page: 1,
+			pageSize: 30,
+			total: 1,
+		}
+		renderTable()
+
+		const kindBadge = screen.getByText(
+			'components.product.movements.kinds.reversal',
+		)
+
+		expect(getComputedStyle(kindBadge).color).toBe('rgb(220, 38, 38)')
+		expect(screen.getByText('#ABCD5678')).toBeTruthy()
 	})
 
 	it('tells the user the history needs a connection when offline', () => {

@@ -1,4 +1,4 @@
-import { ChevronDownIcon } from '@chakra-ui/icons'
+import { ChevronDownIcon, TimeIcon } from '@chakra-ui/icons'
 import {
 	Badge,
 	Box,
@@ -17,39 +17,45 @@ import {
 } from '@chakra-ui/react'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useDispatch } from 'react-redux'
 
 import {
+	storeApi,
 	useGetCurrencySettingsQuery,
 	useGetProductMovementsQuery,
+	type MovementInvoiceKind,
 	type ProductMovementKind,
 	type ProductMovementRow,
 } from '../../api/apiStore'
+import BuyingInvoiceDetailModal from '../BuyingInvoice/BuyingInvoiceDetailModal'
+import InvoiceDetailModal from '../SellingInvoice/InvoiceDetailModal'
+import WarehouseTransferDetailModal from './WarehouseTransferDetailModal'
 import { formatDate } from '../../shared/dateUtils'
 import { useIsOnline } from '../../shared/hooks/useIsOnline'
+import { useSee } from '../../shared/hooks/useSee'
 import { useWarehouseScope } from '../../shared/hooks/useWarehouseScope'
+import { SEE } from '../../shared/seeFlags'
 import { formatNumber } from '../../shared/utils'
 import {
 	INVOICE_KIND_BADGE,
 	PAGE_COLORS,
 	PAYMENT_TYPE_CONFIG,
 	PaymentTypeIcon,
-	STATUS_CONFIG,
 } from '../SellingInvoice/constants'
 import {
 	buildDisplayCurrencyOptions,
 	getInvoicePdfCurrencyAmounts,
 	roundDisplayAmount,
 } from '../SellingInvoice/currencyDisplay'
-import { InvoiceUiStatus } from '../../shared/globalEnums'
 
-// Selling / buying / reversal badges match the invoice pages (reversal = cancelled invoice); the rest get their own color.
+// Selling / buying badges match the invoice pages; the rest get their own color.
 const MOVEMENT_KIND_COLORS: Record<
 	ProductMovementKind,
 	{ bg: string; color: string }
 > = {
 	selling: INVOICE_KIND_BADGE.selling,
 	buying: INVOICE_KIND_BADGE.buying,
-	reversal: STATUS_CONFIG[InvoiceUiStatus.CANCELLED],
+	reversal: { bg: '#FEE2E2', color: '#DC2626' },
 	transfer: { bg: '#DBEAFE', color: '#1D4ED8' },
 	adjustment: { bg: '#F3E8FF', color: '#7C3AED' },
 	opening: { bg: '#E0E7FF', color: '#3730A3' },
@@ -78,6 +84,8 @@ const NUMERIC_COLUMNS = new Set([
 ])
 
 const EMPTY_CELL = '—'
+// Rows without an invoice show an id's tail as a reference: the transfer's, else the moving's (count, deleted invoice).
+const SHORT_REFERENCE_LENGTH = 8
 const MAX_VISIBLE_PAGES = 5
 
 const formatDateTime = (value: string) => {
@@ -130,12 +138,84 @@ const formatUnitPrice = (row: ProductMovementRow, primaryLabel: string) => {
 	return `${amount ?? row.unitPrice} ${label}`.trim()
 }
 
+/** The invoice or warehouse transfer opened from a row. */
+type OpenDetail = { kind: MovementInvoiceKind | 'transfer'; id: string }
+
+const shortReference = (id: string) =>
+	`#${id.slice(-SHORT_REFERENCE_LENGTH).toUpperCase()}`
+
+const DetailLink = ({
+	label,
+	onClick,
+}: {
+	label: string
+	onClick: () => void
+}) => (
+	<Button
+		variant="link"
+		color={PAGE_COLORS.primary}
+		fontWeight={600}
+		dir="ltr"
+		onClick={onClick}
+	>
+		{label}
+	</Button>
+)
+
+const InvoiceReferenceCell = ({
+	row,
+	onOpenDetail,
+}: {
+	row: ProductMovementRow
+	onOpenDetail: (detail: OpenDetail) => void
+}) => {
+	const { t } = useTranslation()
+	const { invoiceId, invoiceKind, invoiceNumber, transferId } = row
+
+	if (invoiceId && invoiceKind) {
+		return (
+			<DetailLink
+				label={invoiceNumber ?? EMPTY_CELL}
+				onClick={() => onOpenDetail({ kind: invoiceKind, id: invoiceId })}
+			/>
+		)
+	}
+
+	if (transferId) {
+		return (
+			<DetailLink
+				label={shortReference(transferId)}
+				onClick={() => onOpenDetail({ kind: 'transfer', id: transferId })}
+			/>
+		)
+	}
+
+	if (invoiceNumber) return <>{invoiceNumber}</>
+
+	if (row.movementKind === 'opening') {
+		return (
+			<TimeIcon
+				color={PAGE_COLORS.muted}
+				aria-label={t('components.product.movements.kinds.opening')}
+			/>
+		)
+	}
+
+	return (
+		<Text as="span" color={PAGE_COLORS.muted} fontWeight={500} dir="ltr">
+			{shortReference(row.stockMovingId)}
+		</Text>
+	)
+}
+
 const MovementRow = ({
 	row,
 	primaryLabel,
+	onOpenDetail,
 }: {
 	row: ProductMovementRow
 	primaryLabel: string
+	onOpenDetail: (detail: OpenDetail) => void
 }) => {
 	const { t } = useTranslation()
 	const colors = MOVEMENT_KIND_COLORS[row.movementKind]
@@ -166,7 +246,7 @@ const MovementRow = ({
 				</Badge>
 			</Td>
 			<Td fontWeight={600} color="gray.900" whiteSpace="nowrap">
-				{row.invoiceNumber ?? EMPTY_CELL}
+				<InvoiceReferenceCell row={row} onOpenDetail={onOpenDetail} />
 			</Td>
 			<Td color="gray.800" whiteSpace="nowrap">
 				{row.partyName || EMPTY_CELL}
@@ -227,12 +307,18 @@ const MovementsCard = ({
 	const { t } = useTranslation()
 	const isOnline = useIsOnline()
 	const [page, setPage] = useState(1)
+	const [openDetail, setOpenDetail] = useState<OpenDetail | null>(null)
+	const [invoiceMode, setInvoiceMode] = useState<'view' | 'edit'>('view')
+	const { canSee } = useSee()
+	const canEditSelling = canSee(SEE.sellingInvoicesEdit)
+	const canEditBuying = canSee(SEE.invoicesBuyingEdit)
 	const { data: currencySettings } = useGetCurrencySettingsQuery(undefined, {
 		refetchOnMountOrArgChange: false,
 	})
 	const primaryLabel =
 		buildDisplayCurrencyOptions(currencySettings)[0]?.label ?? ''
 
+	const dispatch = useDispatch()
 	const { data, isFetching, isError } = useGetProductMovementsQuery(
 		{ productId, page, warehouseKey },
 		// fresh on every open: invoices elsewhere change the history
@@ -247,6 +333,14 @@ const MovementsCard = ({
 	useEffect(() => {
 		if (data && page > totalPages) setPage(totalPages)
 	}, [data, page, totalPages])
+
+	// An edit there changes stock. Invoice saves don't touch the 'product' tag, so reload it:
+	// the product header (current stock) and this history both depend on it.
+	const closeDetail = () => {
+		setOpenDetail(null)
+		setInvoiceMode('view')
+		if (isOnline) dispatch(storeApi.util.invalidateTags(['product']))
+	}
 
 	const renderStateRow = (text: string) => (
 		<Tr>
@@ -278,6 +372,7 @@ const MovementsCard = ({
 				key={row.stockMovingId}
 				row={row}
 				primaryLabel={primaryLabel}
+				onOpenDetail={setOpenDetail}
 			/>
 		))
 	}
@@ -392,6 +487,29 @@ const MovementsCard = ({
 					</HStack>
 				</Flex>
 			) : null}
+			<InvoiceDetailModal
+				isOpen={openDetail?.kind === 'selling'}
+				invoiceId={openDetail?.kind === 'selling' ? openDetail.id : null}
+				mode={invoiceMode}
+				onClose={closeDetail}
+				onSaved={closeDetail}
+				onRequestEdit={
+					canEditSelling ? () => setInvoiceMode('edit') : undefined
+				}
+			/>
+			<BuyingInvoiceDetailModal
+				isOpen={openDetail?.kind === 'buying'}
+				buyingInvoiceId={openDetail?.kind === 'buying' ? openDetail.id : null}
+				mode={invoiceMode}
+				onClose={closeDetail}
+				onSaved={closeDetail}
+				onRequestEdit={canEditBuying ? () => setInvoiceMode('edit') : undefined}
+			/>
+			<WarehouseTransferDetailModal
+				referenceId={openDetail?.kind === 'transfer' ? openDetail.id : null}
+				isOpen={openDetail?.kind === 'transfer'}
+				onClose={closeDetail}
+			/>
 		</Box>
 	)
 }

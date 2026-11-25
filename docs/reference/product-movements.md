@@ -1,7 +1,11 @@
 # Product movements (product modal)
 
 A read-only table under the product modal's top section. It lists every stock movement of the
-product. Online only. No sorting, no filters, no row actions.
+product. Online only. No sorting, no filters. The invoice number opens that invoice in view mode
+(`InvoiceDetailModal` / `BuyingInvoiceDetailModal`, the same modal as the invoice list's eye icon);
+its edit pen switches to edit mode with `SEE.sellingInvoicesEdit` / `SEE.invoicesBuyingEdit`. A transfer
+row's reference opens `WarehouseTransferDetailModal`. Closing or saving either invalidates the `product` tag, which reloads
+the product header (current stock) and this history; invoice saves alone don't touch that tag.
 
 - API: `GET /api/data/products/:id/movements?page=` → `{ rows, page, pageSize: 30, total }`
   (`ProductController.getProductMovements`, pure logic in
@@ -21,7 +25,7 @@ accessible products returns an empty page.
 | --- | --- | --- |
 | `sale` | Selling | `INVOICE_KIND_BADGE.selling` |
 | `purchase` | Buying | `INVOICE_KIND_BADGE.buying` |
-| `return_in` (cancelled/edited selling invoice), `return_out` (cancelled/edited buying invoice) | Reversal | `STATUS_CONFIG.cancelled` |
+| `return_in` (cancelled/edited selling invoice), `return_out` (cancelled/edited buying invoice) | Reversal | red `#FEE2E2` / `#DC2626` |
 | `transfer_in` / `transfer_out` | Transfer | blue `#DBEAFE` |
 | `adjustment_in` / `adjustment_out` (stock count) | Adjustment | purple `#F3E8FF` |
 | none: computed | Opening stock (ar «رصيد افتتاحي») | indigo `#E0E7FF` |
@@ -46,7 +50,7 @@ invoice's `issuedAt`.
 | Stock after | `stockAfterEachMoving` (store-domain): walks **back** from today's scoped inventory quantity over every moving in scope, then slices the page |
 | Stock value after | `stockValueAfterEachMoving` (store-domain): Σ over warehouses of quantity × average cost after the moving. Walks **back** from today's inventory rows (quantity + `averageCost` per warehouse): a purchase / transfer_in is undone with the inverse of `averageCostAfterPurchase` (`db/repos/inventory.ts`); a sale / transfer_out / count moving recorded the average at that moment and re-anchors it; other movings leave the average. Every row, opening included; the newest equals today's stock value. Empty when a warehouse held stock at an unknown cost (e.g. an older purchase emptied the stock, so the earlier average left no trace). Primary currency, shown with the primary code |
 | Unit price | Selling rows: the invoice line with the same product **and** quantity. No such line (invoice edited since) → empty. A reversal (`return_in`) is priced only when the invoice is `cancelled`, because an edit replaces the lines. Other rows: the moving's `unitCost` (primary, shown with the primary code) |
-| Invoice no., customer/supplier, payment type | The referenced `invoices` / `buying_invoices` row |
+| Invoice no., customer/supplier, payment type | The referenced `invoices` / `buying_invoices` row. `invoiceId` + `invoiceKind` (`selling` / `buying`) are sent only when that row exists and is visible; the web links the number then. Transfer rows carry `transferId` (the moving's `referenceId`) and show `#` + its last 8 characters as a link. Other rows without an invoice (count, deleted invoice): `#` + the last 8 characters of `stockMovingId`; the opening row shows a clock icon |
 | User | The moving's `createdBy` (who posted the invoice, transfer or count); opening row: the oldest inventory row's `createdBy` |
 | Warehouse | `warehouses.name` |
 | Last update | The invoice's `updatedAt`, else the moving's `createdAt` |
@@ -72,5 +76,6 @@ invoice PDF uses for lines). If that currency isn't saved on the invoice, it sho
 - A quantity change without a moving (product edit, data from before the Postgres cutover) has no
   row of its own. It ends up in the opening-stock row, and older rows shift. Because the balance
   walks back from today, the newest row is always right.
+- Deleting an invoice keeps its movings, so their rows have no invoice number, party or payment type.
 - All of a product's movings in scope are loaded to compute the balance (`shortcut:` comment in
   `getProductMovements`). Move to a SQL window function if one product reaches tens of thousands of movings.

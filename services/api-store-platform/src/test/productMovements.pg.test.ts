@@ -5,6 +5,7 @@ import ProductController from '../apis/api.controller'
 import { closeDb, getDb } from '../db'
 import { insertDoc } from '../db/docs'
 import { adjustInventoryQuantity } from '../db/repos/inventory'
+import { BuyingInvoice } from '../models/BuyingInvoices'
 import { Invoice } from '../models/Invoice'
 import { StockMoving } from '../models/StockMovings'
 import { Warehouse } from '../models/Warehaus'
@@ -21,6 +22,7 @@ const addMoving = (
 		quantity: number
 		warehouseId: string
 		referenceId: string
+		referenceType?: string
 	},
 ) =>
 	insertDoc(StockMoving, {
@@ -142,6 +144,8 @@ describe.skipIf(!enabled)('product movements (Postgres)', () => {
 				quantity: 3,
 				stockAfter: 10,
 				stockValueAfter: 20,
+				invoiceId: 'inv-1',
+				invoiceKind: 'selling',
 				invoiceNumber: 'SI-1',
 				partyName: 'Rami',
 				createdByName: 'Ana',
@@ -181,7 +185,62 @@ describe.skipIf(!enabled)('product movements (Postgres)', () => {
 		})
 
 		expect(result.rows[0].invoiceNumber).toBeUndefined()
+		expect(result.rows[0].invoiceId).toBeUndefined()
 		expect(result.rows[0].partyName).toBeUndefined()
+	})
+
+	it('shows the buying invoice number, supplier and payment type on a purchase', async () => {
+		const tenantId = await seedTenant()
+
+		await insertDoc(BuyingInvoice, {
+			tenantId,
+			buyingInvoiceId: 'bi-1',
+			invoiceNumber: 'BI-1',
+			supplierName: 'Sami',
+			paymentType: 'cash',
+			status: 'paid',
+			warehouseId: 'wh-1',
+			issuedAt: new Date(),
+			createdBy: actor,
+			items: [{ productId: 'p-1', name: 'Tea', quantity: 2, unitPrice: 2 }],
+			currencyAmounts: [
+				{
+					currencyId: 'usd',
+					name: 'USD',
+					exchangeRate: 1,
+					isPrimary: true,
+					amount: 4,
+					paidAmount: 4,
+					remainingAmount: 0,
+					subtotal: 4,
+					tax: 0,
+					discount: 0,
+				},
+			],
+		})
+
+		await addMoving(tenantId, {
+			type: 'purchase',
+			quantity: 2,
+			warehouseId: 'wh-1',
+			referenceId: 'bi-1',
+			referenceType: 'buying_invoice',
+		})
+
+		const result = await controller.getProductMovements(
+			'p-1',
+			1,
+			contextFor(tenantId, Object.values(SEE)),
+		)
+
+		expect(result.rows[0]).toMatchObject({
+			movementKind: 'buying',
+			invoiceId: 'bi-1',
+			invoiceKind: 'buying',
+			invoiceNumber: 'BI-1',
+			partyName: 'Sami',
+			paymentType: 'cash',
+		})
 	})
 
 	it('shows nothing from another tenant', async () => {
