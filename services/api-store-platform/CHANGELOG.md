@@ -13,15 +13,52 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - Rename a customer, supplier, partner, category, or project from its list (online)
 - Shop default for selling-invoice printing: A4 or an 80 mm receipt
 - Dashboard sales by category, and registered and new customer counts for the selected days
+- Selling and buying invoice lists accept an issued-date range (`issuedDateFrom` / `issuedDateTo`) for Today's Actions
+- Product movements return `invoiceId` and `invoiceKind`, or `transferId`, so the web can open the source
+- Newsroom advertisements: create, send, stop, show again, and delete (super admin); current advertisement and "I have seen" for users
 
 ### Changed
 
 - Invoice, transfer, and stock-count quantities can be fractions
 - Dashboard party balances are loaded once per request
+- Dashboard and cash history default to the business day (`BUSINESS_TIME_ZONE`)
+- Mongoose removed; model write rules run in `db/modelSchema`
+
+### Fixed
+
+- Uploaded QR images are accepted in subscription payment settings
+- A restore compares sync records and the snapshot on the database clock, to the microsecond
+- Stock ids stay UUIDs and report `createdBy` stays text after the Mongoose removal
+- The API refuses to start without `DATABASE_URL`
 
 ### Security
 
 - Patch bumps for express, qs, body-parser, and dd-trace
+
+## [1.2.0] - 2026-11-20
+
+### Added
+
+- Tenant backup and restore to Google Drive, Dropbox, or OneDrive: encrypted, scheduled, with retention (owner only)
+- Currency exchange inside one cash account (`POST /cash-accounts/exchanges`)
+- Image values are checked and converted on upload, for invoice settings, subscription payments, and release notes
+- Selling invoice summary filter by supplier
+
+### Changed
+
+- Data store moved from MongoDB to PostgreSQL (Drizzle), live since 2026-11-20
+- Redis caches only master data, keyed by generation; scoped data is no longer cached
+- Request logging runs in one app-level middleware
+
+### Fixed
+
+- Invoice numbers are allocated one at a time per tenant, so two sales never get the same number
+- An invoice edit based on an old copy is refused
+- Daily actions keep the exchange rate saved when they were created
+- Owner warehouse scope is limited to the tenant's warehouses, and settings writes check permissions
+- Server checks invoice money totals
+- Deleting a purchase or sale locks the rows and runs in one transaction
+- A rate of 0 is refused
 
 ## [1.1.0] - 2026-10-19
 
