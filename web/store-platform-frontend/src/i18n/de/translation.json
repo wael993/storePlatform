@@ -122,7 +122,7 @@
 				"inventoryWarnings": "Zahlen aus dem letzten täglichen Produkt-Digest. Niedriger Bestand folgt Ihrem Lagerzugriff. Als gelesen markierte Glockenbenachrichtigungen löschen diese Zahlen nicht.",
 				"salesByCategory": "Nettoumsatz je Produktkategorie im gewählten Zeitraum. Produkte ohne Kategorie werden zusammengefasst.",
 				"salesByMonth": "Umsatz je Monat für die 12 Monate bis zum Enddatum des gewählten Zeitraums.",
-				"salesProfit7Days": "Täglicher Umsatz und Gewinn für die 7 Tage bis zum Enddatum des gewählten Zeitraums. Ein hervorgehobener Hinweis bedeutet, dass einigen verkauften Artikeln die Kosten fehlen; der Gewinn ist daher unvollständig."
+				"salesProfit7Days": "Täglicher Umsatz und Gewinn für die {{count}} Tage bis zum Enddatum des gewählten Zeitraums. Ein hervorgehobener Hinweis bedeutet, dass einigen verkauften Artikeln die Kosten fehlen; der Gewinn ist daher unvollständig."
 			}
 		},
 		"kpis": {
@@ -191,7 +191,8 @@
 		"charts": {
 			"salesByCategory": "Umsatz nach Kategorie",
 			"salesByMonth": "Umsatz nach Monat",
-			"salesProfit7Days": "Umsatz & Gewinn — letzte 7 Tage",
+			"salesProfit7Days": "Umsatz & Gewinn — letzte {{count}} Tage",
+			"dayCountOption": "{{count}} Tage",
 			"series": {
 				"sales": "Umsatz",
 				"profit": "Gewinn"

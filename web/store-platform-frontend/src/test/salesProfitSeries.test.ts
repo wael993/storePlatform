@@ -18,6 +18,7 @@ describe('sales and profit chart series', () => {
 		const points = dailySalesProfitPoints(
 			[bucket('2026-11-16', 10), bucket('2026-11-22', 40, false)],
 			new Date(2026, 10, 22),
+			7,
 		)
 
 		expect(points.map(point => point.sales)).toEqual([10, 0, 0, 0, 0, 0, 40])
@@ -30,6 +31,18 @@ describe('sales and profit chart series', () => {
 			true,
 			false,
 		])
+	})
+
+	it('shows ninety days ending at the range end when ninety are picked', () => {
+		const points = dailySalesProfitPoints(
+			[bucket('2026-08-25', 3), bucket('2026-11-22', 9)],
+			new Date(2026, 10, 22),
+			90,
+		)
+
+		expect(points).toHaveLength(90)
+		expect(points[0].sales).toBe(3)
+		expect(points[89].sales).toBe(9)
 	})
 
 	it('shows twelve months ending at the range end month', () => {

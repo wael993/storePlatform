@@ -55,9 +55,9 @@ snapshot sale cost; missing cost → bucket `profitReliable: false`).
 | --- | --- | --- |
 | Sales by category | picked range | `categories` (net revenue per product category; none / deleted → one "Uncategorized" slice; top 5 + "Other") |
 | Sales by month | 12 months up to range end | `months` (`YYYY-MM`) |
-| Sales & profit — last 7 days | 7 business days up to range end | `days` (`YYYY-MM-DD`); orange hint when any day's profit is partial |
+| Sales & profit — last 7 / 30 / 90 days | 7, 30 or 90 business days up to range end (buttons on the card, default 7) | `days` (`YYYY-MM-DD`); orange hint when any day's profit is partial |
 
-Month and 7-day charts share one request. Days / months without sales show 0.
+Month and daily charts share one request (12 months), so switching 7 / 30 / 90 days does not refetch. Days / months without sales show 0.
 Sales by category shares the period-sales request (same query args). With `summaryOnly` the API reads
 only the picked business days from SQL (`issuedAtRangeToLoad`); "Invoices today" reads only today.
 

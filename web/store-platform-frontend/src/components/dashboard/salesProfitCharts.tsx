@@ -1,7 +1,7 @@
-import { Box, Flex, Text } from '@chakra-ui/react'
+import { Box, Button, ButtonGroup, Flex, Text } from '@chakra-ui/react'
 import { format } from 'date-fns'
 import type { EChartsOption } from 'echarts'
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useGetSellingInvoicesQuery } from '../../api/apiStore'
 import type { SalesProfitChartId } from '../../shared/dashboardShell'
@@ -11,6 +11,8 @@ import { formatNumber } from '../../shared/utils'
 import EChartsHost from './EChartsHost'
 import { KpiHint } from './kpiComponents'
 import {
+	CHART_DAY_OPTIONS,
+	type ChartDayCount,
 	categorySalesSlices,
 	dailySalesProfitPoints,
 	monthlySalesPoints,
@@ -29,6 +31,9 @@ const CATEGORY_COLORS = [
 	'#C47F7A',
 	'#A0AEC0',
 ] as const
+
+// Up to this many days a point gets a dot and a weekday label; longer spans would crowd both.
+const SHORT_DAY_SPAN = 7
 
 const CHART_HEIGHT = { base: '20rem', md: '24rem' }
 
@@ -53,6 +58,9 @@ const chartCardStyles = {
 		lineHeight: '1.2',
 		mb: 3,
 		pe: 8,
+	},
+	dayCountButtons: {
+		mb: 3,
 	},
 	placeholder: {
 		h: CHART_HEIGHT,
@@ -159,7 +167,7 @@ const buildSalesByMonthOption = ({
 	],
 })
 
-const buildSalesProfit7DaysOption = ({
+const buildDailySalesProfitOption = ({
 	labels,
 	points,
 	salesLabel,
@@ -188,6 +196,7 @@ const buildSalesProfit7DaysOption = ({
 			type: 'line',
 			symbol: 'circle',
 			symbolSize: 7,
+			showSymbol: points.length <= SHORT_DAY_SPAN,
 			lineStyle: { width: 3 },
 			data: points.map(point => point.sales),
 		},
@@ -196,6 +205,7 @@ const buildSalesProfit7DaysOption = ({
 			type: 'line',
 			symbol: 'circle',
 			symbolSize: 7,
+			showSymbol: points.length <= SHORT_DAY_SPAN,
 			lineStyle: { width: 3 },
 			data: points.map(point => point.profit),
 		},
@@ -239,6 +249,8 @@ export const SalesProfitChartCard = ({
 	dateTo,
 }: SalesProfitChartCardProps) => {
 	const { t, i18n } = useTranslation()
+	const [dayCount, setDayCount] = useState<ChartDayCount>(CHART_DAY_OPTIONS[0])
+	const isDailyChart = chartId === 'salesProfit7Days'
 	const { status, charts } = useSalesProfitCharts(
 		salesProfitChartRange({ chartId, dateFrom, dateTo }),
 	)
@@ -277,23 +289,25 @@ export const SalesProfitChartCard = ({
 			}
 		}
 
-		const points = dailySalesProfitPoints(charts.days, dateTo)
-		const dayLabel = new Intl.DateTimeFormat(i18n.language, {
-			weekday: 'short',
-			day: 'numeric',
-		})
+		const points = dailySalesProfitPoints(charts.days, dateTo, dayCount)
+		const dayLabel = new Intl.DateTimeFormat(
+			i18n.language,
+			dayCount <= SHORT_DAY_SPAN
+				? { weekday: 'short', day: 'numeric' }
+				: { day: 'numeric', month: 'short' },
+		)
 
 		return {
 			hasSales: points.some(point => point.sales !== 0),
 			isProfitPartial: points.some(point => !point.profitReliable),
-			option: buildSalesProfit7DaysOption({
+			option: buildDailySalesProfitOption({
 				labels: points.map(point => dayLabel.format(point.date)),
 				points,
 				salesLabel: t('dashboard.charts.series.sales'),
 				profitLabel: t('dashboard.charts.series.profit'),
 			}),
 		}
-	}, [charts, chartId, dateTo, i18n.language, t])
+	}, [charts, chartId, dateTo, dayCount, i18n.language, t])
 
 	const readPlaceholder = () => {
 		if (status !== 'ready') return t(STATUS_KEYS[status])
@@ -305,10 +319,31 @@ export const SalesProfitChartCard = ({
 	return (
 		<Box sx={{ ...chartCardStyles.card }}>
 			<KpiHint
-				label={t(`dashboard.kpi.hints.${chartId}`)}
+				label={t(`dashboard.kpi.hints.${chartId}`, { count: dayCount })}
 				uncertain={Boolean(chart?.isProfitPartial)}
 			/>
-			<Text sx={chartCardStyles.title}>{t(`dashboard.charts.${chartId}`)}</Text>
+			<Text sx={chartCardStyles.title}>
+				{t(`dashboard.charts.${chartId}`, { count: dayCount })}
+			</Text>
+			{isDailyChart && (
+				<ButtonGroup
+					size="xs"
+					isAttached
+					variant="outline"
+					sx={chartCardStyles.dayCountButtons}
+				>
+					{CHART_DAY_OPTIONS.map(option => (
+						<Button
+							key={option}
+							onClick={() => setDayCount(option)}
+							isActive={option === dayCount}
+							aria-pressed={option === dayCount}
+						>
+							{t('dashboard.charts.dayCountOption', { count: option })}
+						</Button>
+					))}
+				</ButtonGroup>
+			)}
 			{placeholder !== null || !chart ? (
 				<Flex sx={chartCardStyles.placeholder}>{placeholder}</Flex>
 			) : (

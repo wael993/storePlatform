@@ -5,11 +5,13 @@ import type {
 } from '../../api/apiStore'
 import type { SalesProfitChartId } from '../../shared/dashboardShell'
 
-export const CHART_DAYS = 7
+/** Day spans the daily chart can show; all fit inside the 12-month request. */
+export const CHART_DAY_OPTIONS = [7, 30, 90] as const
+export type ChartDayCount = (typeof CHART_DAY_OPTIONS)[number]
 export const CHART_MONTHS = 12
 export const CHART_CATEGORY_SLICES = 5
 
-/** Category follows the picked range; month + 7-day charts share one request: 12 months up to the range end. */
+/** Category follows the picked range; month + daily charts share one request: 12 months up to the range end. */
 export const salesProfitChartRange = ({
 	chartId,
 	dateFrom,
@@ -63,10 +65,11 @@ const pointsUpTo = (
 export const dailySalesProfitPoints = (
 	days: SalesProfitChartBucket[],
 	end: Date,
+	dayCount: ChartDayCount,
 ) =>
 	pointsUpTo(days, {
 		end,
-		count: CHART_DAYS,
+		count: dayCount,
 		step: subDays,
 		keyFormat: 'yyyy-MM-dd',
 	})

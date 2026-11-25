@@ -273,7 +273,7 @@ const InvoiceTableSection = ({
 	const [typeFilters, setTypeFilters] = useState<string[]>([])
 	const [statusFilters, setStatusFilters] = useState<string[]>([])
 	const [currentPage, setCurrentPage] = useState(1)
-	const [sortKey, setSortKey] = useState<SellingInvoiceSortKey>('invoiceNumber')
+	const [sortKey, setSortKey] = useState<SellingInvoiceSortKey>('time')
 	const [sortDirection, setSortDirection] = useState<SortDirection>('desc')
 	const [period, setPeriod] = useState<ActionsPeriod>('today')
 	const [dateRange, setDateRange] = useState(() =>

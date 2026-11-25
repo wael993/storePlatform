@@ -122,7 +122,7 @@
 				"inventoryWarnings": "Counts from the latest daily product digest. Low stock follows your warehouse access. Marking a bell notification as read does not clear these counts.",
 				"salesByCategory": "Net sales per product category in the selected date range. Products without a category are grouped together.",
 				"salesByMonth": "Sales per month for the 12 months up to the end date of the selected range.",
-				"salesProfit7Days": "Daily sales and profit for the 7 days up to the end date of the selected range. A highlighted note means some sold items have no cost, so profit is not complete."
+				"salesProfit7Days": "Daily sales and profit for the {{count}} days up to the end date of the selected range. A highlighted note means some sold items have no cost, so profit is not complete."
 			}
 		},
 		"kpis": {
@@ -191,7 +191,8 @@
 		"charts": {
 			"salesByCategory": "Sales by category",
 			"salesByMonth": "Sales by month",
-			"salesProfit7Days": "Sales & profit — last 7 days",
+			"salesProfit7Days": "Sales & profit — last {{count}} days",
+			"dayCountOption": "{{count}} days",
 			"series": {
 				"sales": "Sales",
 				"profit": "Profit"
