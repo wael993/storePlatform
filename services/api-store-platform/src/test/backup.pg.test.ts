@@ -332,8 +332,12 @@ describe.skipIf(!enabled)('tenant backup and restore (Postgres)', () => {
 		const oldPlain = join(dir, 'old')
 		const settingsWhere = sql`tenant_id = ${a}`
 
-		await getDb().execute(sql`delete from store.invoice_settings where ${settingsWhere}`)
-		await getDb().execute(sql`insert into store.invoice_settings (id, tenant_id, print_format)
+		await getDb().execute(
+			sql`delete from store.invoice_settings where ${settingsWhere}`,
+		)
+
+		await getDb()
+			.execute(sql`insert into store.invoice_settings (id, tenant_id, print_format)
 			values (${`${a}-invoice-settings`}, ${a}, 'RECEIPT_80MM')`)
 
 		await writeTenantArchive(a, 'Tenant A', enc)

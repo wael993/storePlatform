@@ -78,7 +78,10 @@ describe('backups from before 0008_invoice_print_format', () => {
 	})
 
 	it('restores invoice settings without a print format as A4', () => {
-		const old = { table: 'invoice_settings', json: '{"id":"s1","tenant_id":"t"}' }
+		const old = {
+			table: 'invoice_settings',
+			json: '{"id":"s1","tenant_id":"t"}',
+		}
 
 		expect(JSON.parse(upgradeBackupRow(old).json)).toEqual({
 			id: 's1',

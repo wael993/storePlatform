@@ -922,12 +922,12 @@ export default class NewsroomController {
 	): Promise<INewsroomAdvertisement> {
 		const advertisement: INewsroomAdvertisement | null =
 			await pgFindOneAndUpdate(
-			NewsroomAdvertisement,
-			ALL_TENANTS,
-			{ advertisementId },
-			{ $set: changes },
-			{ new: true },
-		)
+				NewsroomAdvertisement,
+				ALL_TENANTS,
+				{ advertisementId },
+				{ $set: changes },
+				{ new: true },
+			)
 
 		if (!advertisement) {
 			throw new BusinessLogicError(

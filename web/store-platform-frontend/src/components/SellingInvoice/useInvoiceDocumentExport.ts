@@ -288,9 +288,7 @@ export const useInvoiceDocumentExport = () => {
 	) => {
 		setIsExporting(true)
 		try {
-			await downloadInvoiceDocumentPdf(
-				await loadDocumentModel(invoiceId, kind),
-			)
+			await downloadInvoiceDocumentPdf(await loadDocumentModel(invoiceId, kind))
 		} finally {
 			setIsExporting(false)
 		}

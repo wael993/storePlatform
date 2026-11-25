@@ -89,7 +89,9 @@ describe.skipIf(!enabled)('newsroom advertisements (Postgres)', () => {
 		await db.delete(newsroomAdvertisements)
 
 		if (createdTenantIds.length > 0) {
-			await db.delete(tenants).where(inArray(tenants.tenantId, createdTenantIds))
+			await db
+				.delete(tenants)
+				.where(inArray(tenants.tenantId, createdTenantIds))
 		}
 
 		await closeDb()

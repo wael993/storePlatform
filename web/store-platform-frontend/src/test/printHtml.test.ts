@@ -58,7 +58,9 @@ describe('printHtmlInHiddenFrame', () => {
 	it('gives up on a frame that never loads and still runs the next print', async () => {
 		vi.useFakeTimers()
 		const stuck = printHtmlInHiddenFrame('<p>never loads</p>')
-		const stuckResult = expect(stuck).rejects.toThrow('Print frame did not load')
+		const stuckResult = expect(stuck).rejects.toThrow(
+			'Print frame did not load',
+		)
 		const next = printHtmlInHiddenFrame('<p>next</p>')
 		await vi.advanceTimersByTimeAsync(0)
 

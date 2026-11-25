@@ -190,7 +190,10 @@ const NewsroomAdvertisementsPage = () => {
 							size="xs"
 							isDisabled={isRunningAction}
 							onClick={() =>
-								setPendingConfirmation({ advertisementId, action: 'show-again' })
+								setPendingConfirmation({
+									advertisementId,
+									action: 'show-again',
+								})
 							}
 						>
 							{t('newsroom.advertisements.showAgain')}
@@ -200,7 +203,9 @@ const NewsroomAdvertisementsPage = () => {
 							colorScheme="red"
 							variant="outline"
 							isDisabled={isRunningAction}
-							onClick={() => void runAdvertisementAction(advertisementId, 'stop')}
+							onClick={() =>
+								void runAdvertisementAction(advertisementId, 'stop')
+							}
 						>
 							{t('newsroom.advertisements.stop')}
 						</Button>
@@ -269,7 +274,9 @@ const NewsroomAdvertisementsPage = () => {
 								<Tr key={advertisement.advertisementId}>
 									<Td dir="auto">{advertisement.title}</Td>
 									<Td>
-										{t(`newsroom.advertisements.status.${advertisement.status}`)}
+										{t(
+											`newsroom.advertisements.status.${advertisement.status}`,
+										)}
 									</Td>
 									<Td>
 										{new Date(advertisement.updatedAt).toLocaleString(

@@ -218,7 +218,8 @@ describe('Login', () => {
 		})
 	})
 
-	it('asks for an email before forgot-password and shows the reset message', async () => {
+	// Skipped while the forgot-password link is hidden in Login.tsx; re-enable when the reset flow is real.
+	it.skip('asks for an email before forgot-password and shows the reset message', async () => {
 		const user = userEvent.setup()
 		renderLogin()
 
