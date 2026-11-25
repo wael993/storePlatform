@@ -3,6 +3,8 @@ import {
 	Flex,
 	Heading,
 	Badge,
+	HStack,
+	Link,
 	SimpleGrid,
 	Stack,
 	Text,
@@ -36,6 +38,12 @@ const infoItems = [
 		titleKey: 'welcome.cards.control.title',
 		descriptionKey: 'welcome.cards.control.description',
 	},
+]
+
+// Static public pages served from /public, outside the React router.
+const publicPageLinks = [
+	{ href: '/home.html', labelKey: 'components.topBar.home' },
+	{ href: '/privacy.html', labelKey: 'components.topBar.privacyPolicy' },
 ]
 
 const cardItem = {
@@ -281,6 +289,22 @@ const WelcomePage = () => {
 								</Stack>
 							))}
 						</SimpleGrid>
+						<HStack
+							as="nav"
+							justify="center"
+							gap={2}
+							color="gray.500"
+							fontSize="sm"
+						>
+							{publicPageLinks.map((link, index) => (
+								<HStack key={link.href} gap={2}>
+									{index > 0 && <Text aria-hidden>·</Text>}
+									<Link href={link.href} color="blue.600" fontWeight={600}>
+										{t(link.labelKey)}
+									</Link>
+								</HStack>
+							))}
+						</HStack>
 					</Stack>
 				</Box>
 			</Stack>

@@ -28,14 +28,12 @@ import {
 	FiCircle,
 	FiFileText,
 	FiGrid,
-	FiHome,
 	FiLayers,
 	FiLink,
 	FiPieChart,
 	FiPlusSquare,
 	FiRefreshCw,
 	FiSettings,
-	FiShield,
 	FiSliders,
 	FiTag,
 	FiTruck,
@@ -151,16 +149,6 @@ export const navigationIconByPath: Record<string, IconType> = {
 	[RoutePaths.NEWSROOM_RELEASE_NOTES]: FiBell,
 	[RoutePaths.NEWSROOM_SETTINGS]: FiSliders,
 }
-
-// Static public pages served from /public, outside the React router.
-const publicPageLinks = [
-	{ href: '/home.html', labelKey: 'components.topBar.home', icon: FiHome },
-	{
-		href: '/privacy.html',
-		labelKey: 'components.topBar.privacyPolicy',
-		icon: FiShield,
-	},
-]
 
 const ServiceMenu = ({
 	navItems,
@@ -358,20 +346,6 @@ const ServiceMenu = ({
 								</Flex>
 							</Box>
 						) : null}
-						{publicPageLinks.map(link => (
-							<Box
-								key={link.href}
-								as="a"
-								href={link.href}
-								display="block"
-								sx={styles.menuItem}
-							>
-								<Flex align="center" w="full" gap={4}>
-									<Icon as={link.icon} sx={styles.menuIcon} />
-									<Text>{t(link.labelKey)}</Text>
-								</Flex>
-							</Box>
-						))}
 
 						<Divider my={5} />
 						<Box
