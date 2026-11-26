@@ -1,6 +1,8 @@
-import { describe, expect, it } from 'vitest'
+import type express from 'express'
+import { describe, expect, it, vi } from 'vitest'
 
 import { buildDocument, ValidationError } from '../db/modelSchema'
+import { handleError } from '../middleware/errorHandler'
 import { BuyingInvoice } from '../models/BuyingInvoices'
 import { Invoice } from '../models/Invoice'
 import { StockMoving } from '../models/StockMovings'
@@ -89,5 +91,30 @@ describe('invoice line quantity', () => {
 		expect(() => buying(0)).toThrow(ValidationError)
 		expect(() => movement(0)).toThrow(ValidationError)
 		expect(() => selling(-1)).toThrow(ValidationError)
+	})
+})
+
+describe('a refused invoice line', () => {
+	it('answers 400 with a validation code, not the route default 409 GLOBAL_UNKNOWN_ERROR', () => {
+		const status = vi.fn().mockReturnThis()
+		const json = vi.fn()
+		const response = { status, json } as unknown as express.Response
+
+		const consoleError = vi
+			.spyOn(console, 'error')
+			.mockImplementation(() => undefined)
+
+		try {
+			selling(0)
+		} catch (error) {
+			handleError(error as ValidationError, 409, response)
+		} finally {
+			consoleError.mockRestore()
+		}
+
+		expect(status).toHaveBeenCalledWith(400)
+		expect(json).toHaveBeenCalledWith(
+			expect.objectContaining({ errorCode: 'FIELD_IN_NOT_VALID_FORMAT' }),
+		)
 	})
 })

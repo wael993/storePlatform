@@ -947,9 +947,13 @@ export default class ProductController {
 		})) as IRefreshToken | null
 
 		if (!storedToken) {
-			logger.warn('Refresh token reuse detected — revoking all sessions', {
-				ip,
-			})
+			// unknown token: already used (rotated), logged out or cleaned up; nothing is revoked here
+			logger.warn(
+				'Refresh token not found (already used or revoked) — refresh refused',
+				{
+					ip,
+				},
+			)
 
 			throw new AuthenticationError(
 				ERROR_CODES.AUTHORIZATION.INVALID_REFRESH_TOKEN,

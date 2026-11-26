@@ -15,6 +15,10 @@ info:
 
     **Errors:** Business conflicts commonly return HTTP 409 with
     `{ message, errorCode?, hint?, fields? }`. Auth failures return 401/403.
+    A write the data model rejects returns 400 `FIELD_IN_NOT_VALID_FORMAT`.
+    A database integrity violation (unique / foreign key / check) returns 409
+    `DATA_CONFLICT`; other database failures and server bugs return 500
+    `INTERNAL_SERVER_ERROR`. Neither ever contains SQL or its parameters.
   contact:
     name: Store Platform
 servers:

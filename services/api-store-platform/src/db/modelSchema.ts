@@ -1,6 +1,8 @@
 import { randomBytes } from 'crypto'
 import { validate as isUuid } from 'uuid'
 
+import { ERROR_CODES } from '../shared/errorCodes'
+
 /**
  * Write rules for documents (trim, defaults, enums, min/max, required, unknown fields dropped).
  * Same definition syntax and behavior as the Mongoose subset the models used before PG-MIG-6,
@@ -665,6 +667,10 @@ const validateValue = (
 
 export class ValidationError extends Error {
 	readonly name = 'ValidationError'
+	// a write the model rejects is bad input (like InvalidParameterError), not a conflict;
+	// without these every route answered its default status (409) with GLOBAL_UNKNOWN_ERROR
+	readonly httpStatus = 400
+	readonly errorCode = ERROR_CODES.VALIDATION.FIELD_IN_NOT_VALID_FORMAT
 
 	constructor(
 		modelName: string,

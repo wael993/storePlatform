@@ -1826,5 +1826,10 @@
 			"STOCK_COUNT_UNSCANNED_CHANGED": "Ein anderer Benutzer oder ein Verkauf hat die Liste der Produkte geändert, die auf 0 gesetzt werden. Prüfen Sie die neue Liste und wenden Sie erneut an.",
 			"STOCK_COUNT_EXPECTED_CHANGED": "Der Bestand dieses Produkts hat sich geändert, während das Formular offen war (Verkauf oder Einkauf). Erwartet zeigt jetzt die neue Zahl. Prüfen Sie die Menge und speichern Sie erneut."
 		}
+	},
+	"apiErrors": {
+		"FIELD_IN_NOT_VALID_FORMAT": "Einige eingegebene Daten sind ungültig, zum Beispiel eine Menge oder ein Preis. Bitte prüfen und erneut versuchen.",
+		"INTERNAL_SERVER_ERROR": "Auf dem Server ist ein Fehler aufgetreten. Bitte prüfen, ob gespeichert wurde, bevor Sie es erneut versuchen.",
+		"DATA_CONFLICT": "Das steht im Konflikt mit vorhandenen oder gerade geänderten Daten. Bitte neu laden und erneut versuchen."
 	}
 }

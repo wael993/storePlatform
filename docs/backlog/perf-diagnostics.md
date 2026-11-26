@@ -89,6 +89,25 @@ Absolute times are not production times (local DB, remote Redis). Shapes and cou
    of the ~25 % hit rate. **Do not just raise it:** the Redis plan is **30 MB**. Every write starts a new
    cache generation (`:g11` → `:g12`) and old copies stay until their TTL ends; oneDollar's product list
    is ~1 MB (estimate: 4 kb for 11 products), so a long TTL can fill 30 MB → evictions or write errors.
+
+   **Update 2026-11-26 — new Redis Cloud database in Frankfurt** (connected locally; goes to Render with the deploy):
+
+   | | old Redis | new Redis (Frankfurt) |
+   |---|---|---|
+   | round trip from the developer laptop | ~180 ms per call | ~83 ms median (79–92, 20 PINGs) |
+   | plan | 30 MB | 30 MB (`maxmemory` is hidden by Redis Cloud) |
+   | used memory | ? | 2.1 MB (empty, 1 key) |
+   | eviction policy | ? | `volatile-lru` |
+   | evicted keys | ? | 0 |
+
+   - The laptop number includes the home connection; from Render (Frankfurt) expect a few ms. `cache=` in
+     the production log gives the real value.
+   - `volatile-lru` evicts the least-used keys **that have a TTL** (all cache lists do) instead of refusing
+     writes. A full cache therefore means extra misses, not errors, so a longer TTL is safe to try.
+     Generation keys (`incr`, no TTL) are never evicted; they are a few bytes per tenant.
+   - **TTL plan:** deploy with `REDIS_CACHE_TTL_SECONDS=60` (only the region changes), then after ~1 day
+     raise it to `600` (10 min, longer than the 5-min catalog sync) as its own Deploy-log row. Compare the
+     per-list hits/misses in `[PERF] minute` before and after, and watch evicted keys in the Redis Cloud console.
 3. **Duplicate requests, seen in both runs:**
    - invoices page: `selling-invoices` with `issuedDateFrom,issuedDateTo` (4 kb) **and without any filter**
      (65 kb = whole history); `buying-invoices` the same (2 kb + 5 kb).
@@ -106,7 +125,7 @@ Absolute times are not production times (local DB, remote Redis). Shapes and cou
 Log each deploy in *Deploy log* so the analysis can compare before / after.
 
 - [x] **Refresh race logs users out** (highest). _Fixed in code 2026-11-26 (`web/…/src/api/refreshSession.ts`,
-      one shared call + Web Lock across tabs) — add the deploy to the Deploy log; expect `reuse detected` bursts to stop._ `web/store-platform-frontend/src/api/storePlatformApi.ts`
+      one shared call + Web Lock across tabs) — add the deploy to the Deploy log; expect `Refresh token not found` (old: `reuse detected`) bursts to stop._ `web/store-platform-frontend/src/api/storePlatformApi.ts`
       (`baseQueryWithReauth`), `shared/hooks/useSilentRefresh.ts`, `offline/syncService.ts` each call
       `/refresh` on their own; parallel 401s → one wins, the rest get 401 → `logout()`.
       Fix: one shared in-flight refresh promise.
@@ -116,14 +135,29 @@ Log each deploy in *Deploy log* so the analysis can compare before / after.
       (`SellingInvoicesPage`, `PartyActivityTable`). Not duplicates, left as is: dashboard KPI card vs
       sales/profit chart (different date ranges); `products/catalog` vs `?all` (scoped vs all products —
       see fix ticket 4). Expect: no `GET /selling-invoices` / `/buying-invoices` line without `qs=`._
-- [ ] **`/projects` called when the page is off** — 403 on ~95 % of calls in the Render log.
-- [ ] **Log message lies:** "Refresh token reuse detected — revoking all sessions" (`apis/api.controller.ts`) revokes nothing.
-- [ ] **Logger drops metadata:** `shared/logger/logger.ts` `printf` prints only `message`, so fields passed as the
-      2nd argument (`userId`, `previousIp`, `newIp`, …) never reach the log.
-- [ ] Stale label `[MONGO_DB]` in an error log line.
-- [ ] Every route error → 409 in `selling-invoice/api.routes.ts` (`handleRouteError(error, 409, …)`), validation included.
+- [x] **`/projects` called when the page is off** — 403 on ~95 % of calls in the Render log. _Fixed in code
+      2026-11-26: `NewSellingInvoicePanel` and `QuickEntryModal` skip the query unless the tenant has the
+      `PROJECTS` page (`getTenantActions(…).isTenantProjectsEnabled`, the middleware's check, kept fresh on every
+      token refresh) **and** the role has `SEE.projects` (the controller's check). Expect: `GET /projects 403` lines to stop._
+- [x] **Log message lies:** "Refresh token reuse detected — revoking all sessions" (`apis/api.controller.ts`) revoked
+      nothing. _Fixed 2026-11-26: now "Refresh token not found (already used or revoked) — refresh refused"._
+- [x] **Logger drops metadata:** `shared/logger/logger.ts` printed only `message`. _Fixed 2026-11-26: an allowlist
+      of metadata is appended as `key=value` — ids (`…Id`), ips (`ip`, `…Ip`), `quantity`, `sessionsRevoked`,
+      `status`. Names, emails, user agents, objects and error details (stack, pg `detail`) stay out (personal data)._
+- [x] Stale label `[MONGO_DB]` in an error log line. _Already gone in code (commit `aa1f0008`); the Render log predates that deploy._
+- [x] Every route error → 409 in `selling-invoice/api.routes.ts` (`handleRouteError(error, 409, …)`), validation included.
+      _Fixed 2026-11-26 at the root: `ValidationError` (`db/modelSchema.ts`) carries `httpStatus 400` +
+      `FIELD_IN_NOT_VALID_FORMAT`, so every route answers 400 for a refused write. Bugs (`TypeError`…) and DB failures now answer 500
+      `INTERNAL_SERVER_ERROR`, integrity violations (SQLSTATE 23) 409 `DATA_CONFLICT`, both without SQL/params
+      (`middleware/errorHandler.ts`, 2026-11-26). Still open: ~80 plain `Error`s carrying input rules
+      (cash, employee, label template, opening balance) keep the route default; converting them to
+      `InvalidParameterError` + codes is a separate change. The selling and buying invoice forms now show
+      the `apiErrors.<errorCode>` translation (en/ar/de) via `getTranslatedApiErrorMessage` (2026-11-26)._
 - [ ] Check on Render (no code): `REDIS_CACHE_TTL_SECONDS`; Redis Cloud region (should be Frankfurt /
       `eu-central-1` like Render), used memory vs 30 MB, evicted keys, eviction policy.
+      _2026-11-26: new Redis in Frankfurt created (30 MB, `volatile-lru`, see finding 2). Still to do at deploy:
+      set `REDIS_HOST` / `REDIS_PORT` / `REDIS_USERNAME` / `REDIS_PASSWORD` / `REDIS_ENABLED=true` /
+      `REDIS_CACHE_TTL_SECONDS=60` on Render, and note the TTL Render had before in the Deploy log._
 
 ## Steps
 
@@ -140,7 +174,8 @@ Log each deploy in *Deploy log* so the analysis can compare before / after.
       `buying-invoice/api.controller.ts` `getBuyingInvoices` loads every row (`pgFind` with the warehouse filter
       only) and filters dates / search in Node, so the duplicate-fetch fix shrank its response, not its DB time.
    2. customers / suppliers balances (one SQL aggregate or a party picker instead of the full ledger)
-   3. Redis: same region as Render, plan size, TTL — only after checking memory (finding 2)
+   3. Redis: region done (Frankfurt, 2026-11-26); TTL 60 → 600 and whether 30 MB is enough — decided by the
+      hit rate and evicted keys after the TTL change (finding 2)
    4. catalog: smaller payload, "changed since" sync, less polling
    5. pool size / page fan-out — only if `poolWaiting` is really high
 5. **Remove the diagnostics** (checklist at the end), delete `PERF_DIAGNOSTICS` on Render. Lasting numbers
@@ -153,6 +188,8 @@ Out of scope for this track: PERM-1 and the optimistic-UI work.
 | Date / time (UTC) | What was deployed | Expected effect on the numbers |
 |---|---|---|
 | 2026-11-26 | `PERF_DIAGNOSTICS=true` | baseline starts |
+| _(deploy day)_ | Redis moved to the new Frankfurt database, TTL still 60 s (previous Render TTL: ___) | `cache=` per request drops; hit rate unchanged |
+| _(deploy + ~1 day)_ | `REDIS_CACHE_TTL_SECONDS` 60 → 600 | catalog / list hit rate up; watch evicted keys |
 | | | |
 
 ## History counts (run once on prod, read-only)
@@ -203,7 +240,7 @@ grep -h '\[PERF\] minute' "${L[@]}" | grep -o 'cache: .*' | tr ' ' '\n' | grep '
 grep -h ' 200 ' "${L[@]}" | grep ' GET ' | sed -E 's/^([^ ]{19})[^ ]* .* GET ([^ ]+) .*user=([^ ]+).*/\1 \2 \3/' | sort | uniq -c | awk '$1>1{print $3}' | sort | uniq -c | sort -rn
 
 # auth: refresh race (many 401 refresh in the same second) and logouts
-grep -h 'reuse detected' "${L[@]}" | cut -c1-19 | uniq -c | sort -rn | head
+grep -hE 'reuse detected|Refresh token not found' "${L[@]}" | cut -c1-19 | uniq -c | sort -rn | head
 grep -hc 'User logged out' "${L[@]}"
 
 # every 5xx / aborted request / ERROR line

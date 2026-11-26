@@ -74,6 +74,7 @@ import {
 	formatDateInputValue,
 	parseDateInputValue,
 } from '../../shared/dateUtils'
+import { getTranslatedApiErrorMessage } from '../../offline/getApiErrorMessage'
 import { getWorkMode } from '../../offline/workMode'
 import { useOfflineSync } from '../../shared/hooks/useOfflineSync'
 import { useUser } from '../../shared/hooks/useUser'
@@ -1051,13 +1052,12 @@ const NewBuyingInvoicePanel = ({
 			})
 			onSaved?.()
 		} catch (error) {
-			const apiError = error as {
-				data?: { message?: string }
-			}
-
 			setSaveError(
-				apiError.data?.message ??
+				getTranslatedApiErrorMessage(
+					error,
+					t,
 					t('components.buyingInvoices.drawer.saveFailed'),
+				),
 			)
 		}
 	}

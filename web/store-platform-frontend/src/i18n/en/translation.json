@@ -1826,5 +1826,10 @@
 			"STOCK_COUNT_UNSCANNED_CHANGED": "Another user or a sale changed the list of products that will be set to 0. Check the new list, then apply again.",
 			"STOCK_COUNT_EXPECTED_CHANGED": "Stock for this product changed while the form was open (a sale or purchase). Expected now shows the new number. Check the count and save again."
 		}
+	},
+	"apiErrors": {
+		"FIELD_IN_NOT_VALID_FORMAT": "Some of the entered data is not valid, for example a quantity or a price. Please check it and try again.",
+		"INTERNAL_SERVER_ERROR": "Something went wrong on the server. Please check whether it was saved before trying again.",
+		"DATA_CONFLICT": "This conflicts with data that already exists or was just changed. Reload and try again."
 	}
 }

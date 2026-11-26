@@ -52,7 +52,7 @@ export type Executor = Db | DbTx
 const RETRYABLE = new Set(['40P01', '40001'])
 const MAX_ATTEMPTS = 3
 
-const pgErrorCode = (error: unknown): string | undefined => {
+export const pgErrorCode = (error: unknown): string | undefined => {
 	const { code, cause } = (error ?? {}) as { code?: string; cause?: unknown }
 
 	return code ?? (cause as { code?: string } | undefined)?.code

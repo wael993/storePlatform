@@ -27,6 +27,7 @@ import {
 	useUpdateSellingInvoiceMutation,
 } from '../../api/apiStore'
 import { useUser } from '../../shared/hooks/useUser'
+import { getTenantActions } from '../../shared/utils'
 import { useWarehouseScope } from '../../shared/hooks/useWarehouseScope'
 import { useSee } from '../../shared/hooks/useSee'
 import { SEE } from '../../shared/seeFlags'
@@ -37,6 +38,7 @@ import {
 } from '../../shared/globalEnums'
 import { findOversellLines, type CashTenderInput } from 'store-domain'
 import { requestInsufficientStockConfirmation } from '../../offline/insufficientStockConfirmation'
+import { getTranslatedApiErrorMessage } from '../../offline/getApiErrorMessage'
 import useCustomToast from '../common/CustomToast'
 import { defaultInvoiceCashAccountType, PAGE_COLORS } from './constants'
 import { calculateInvoiceTotals } from './invoiceCalculations'
@@ -274,7 +276,12 @@ const NewSellingInvoicePanel = ({
 		})
 	const { data: projects = [], isLoading: isProjectsLoading } =
 		useGetProjectsQuery(undefined, {
-			skip: !isActive || isView,
+			// the server answers 403 without the tenant's Projects page or the role's projects SEE
+			skip:
+				!isActive ||
+				isView ||
+				!getTenantActions(user?.accessiblePages).isTenantProjectsEnabled ||
+				!canSee(SEE.projects),
 			refetchOnMountOrArgChange: false,
 		})
 	const { data: invoiceSettings } = useGetInvoiceSettingsQuery(undefined, {
@@ -718,7 +725,13 @@ const NewSellingInvoicePanel = ({
 				return
 			}
 
-			setSaveError(message || t('components.sellingInvoices.drawer.saveFailed'))
+			setSaveError(
+				getTranslatedApiErrorMessage(
+					error,
+					t,
+					t('components.sellingInvoices.drawer.saveFailed'),
+				),
+			)
 		}
 	}
 
