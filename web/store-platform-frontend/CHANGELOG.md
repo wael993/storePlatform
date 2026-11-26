@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-11-25
+
 ### Added
 
 - Stock movements table on the product card (online only), with kind, quantity, stock after, and stock value
@@ -25,7 +27,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - Quantities can be fractions, such as 0.5, typed with a dot
 - A draft, held, or cancelled invoice prints with a large Draft or Cancelled mark, on A4 and on the receipt
 - Dashboard and cash history open on the business day (Amman time)
-- Friendlier subscription renewal messages, with payment by PayPal QR code
+- Friendlier subscription renewal messages, with payment by shamCash QR code
 
 ### Fixed
 
