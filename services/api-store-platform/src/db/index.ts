@@ -1,5 +1,7 @@
 import { sql, SQLWrapper } from 'drizzle-orm'
 
+import { getRequestStore } from '../middleware/middleware'
+import { instrumentPool, startPerfStatsLog } from '../shared/perfDiagnostics'
 import { createDb, Db } from './client'
 
 /**
@@ -14,7 +16,12 @@ let txInstance: ReturnType<typeof createDb> | undefined
 
 /** Process-wide Postgres client, created on first use (fails closed without DATABASE_URL). */
 export const getDb = (): Db => {
-	instance ??= createDb()
+	if (!instance) {
+		instance = createDb()
+		// TEMPORARY, no-op unless PERF_DIAGNOSTICS=true (docs/backlog/perf-diagnostics.md)
+		instrumentPool(instance.pool, getRequestStore)
+		startPerfStatsLog(instance.pool)
+	}
 
 	return instance.db
 }

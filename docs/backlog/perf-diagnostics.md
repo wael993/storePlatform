@@ -1,0 +1,222 @@
+# PERF-DIAG-1 — Collect request-speed data from production logs (temporary)
+
+**Type:** Investigation · **Priority:** High · **Labels:** api, performance, logging
+**Status:** code ready (2026-11-25), checked locally twice → deploy → collect (max 3–4 days) → analyse → fix tickets → **remove**
+
+Run it as: **deploy diagnostics → ship the known fixes in parallel → analyse as soon as patterns repeat →
+write fix tickets → remove diagnostics.** Measuring does not block fixes that need no measurement.
+
+## Why
+
+The Render log of 2026-11-23 14:23 → 11-24 09:49 (`renderlogs.md`, 2,000 lines) shows that the
+**oneDollar** tenant (~2,500 products) is slow and everyone else is fast:
+
+| Endpoint (oneDollar) | median | p90 | other tenants median |
+|---|---|---|---|
+| GET selling-invoices | 7.0 s | 10 s | 0.3 s |
+| GET customers | 7.2 s | 9.8 s | 0.8 s |
+| GET suppliers | 7.8 s | 10 s | – |
+| GET products/catalog | 1.9 s | 7.2 s | 0.36 s |
+
+The product count explains the catalog only. Customers, suppliers and selling-invoices grow with
+**history** (invoices, daily actions), so record those counts too (see *History counts*).
+
+Today's log line has method, path, status, total ms, tenant. It can **not** tell us:
+
+1. Is the time spent in Postgres, waiting for a pool connection, in Redis, or in Node (JSON, JS filtering)?
+2. How big are the responses?
+3. Which query-string filters were sent (does selling-invoices load the whole history)?
+4. Does the 10-connection pool queue up during page-load bursts (e.g. `currency-settings` took 9 s at 15:28:34)?
+5. Which cache lists miss (hit rate ~25 %, deletes stayed at 8 the whole day, so invalidation is not the cause)?
+6. Does one heavy tenant block the event loop for all tenants?
+
+## Success criteria (the analysis is done when we can write these down)
+
+For **oneDollar**, per endpoint `selling-invoices`, `customers`, `suppliers`, `products/catalog`:
+
+- [ ] median and p90 total ms, split into **DB ms / Redis ms / Node ms** (Node = total − DB − Redis, roughly)
+- [ ] queries per request and response size (kb)
+- [ ] which filters are sent (`qs=`), and how many calls load the full history (no date filter)
+- [ ] how many calls are duplicates (same user, same path, same second)
+
+Platform-wide:
+
+- [ ] does `poolWaiting` > 0 line up with the slow minutes? (yes/no + how often)
+- [ ] worst `loopLagMax` and whether other tenants were slow in the same minute
+- [ ] cache hit rate per list, and the TTL in use on Render
+- [ ] oneDollar history counts (below)
+
+## What the diagnostics add
+
+All in `services/api-store-platform/src/shared/perfDiagnostics.ts`, **off unless `PERF_DIAGNOSTICS=true`**.
+Only shapes are logged (query-string *keys*, SQL with `$n` placeholders, cache key prefixes), never values.
+
+| Where | Output | Answers |
+|---|---|---|
+| Every request line | `db=12q/840ms poolWaiting=4 cache=35ms kb=1450 qs=issuedDateFrom,issuedDateTo req=ab12cd34` | 1, 2, 3, 4 |
+| Query ≥ 500 ms | `WARN [PERF] slow query 1234ms poolWaiting=3 req=… GET /api/data/customers sql="select …"` | which SQL is slow |
+| Once a minute | `INFO [PERF] minute requests=… maxInFlight=… loopLagP99=…ms loopLagMax=…ms heapMb=… rssMb=… pool=10total/2idle maxPoolWaiting=… slowQueries=… cache: products:list=3h/10m …` | 4, 5, 6, memory |
+
+`db=` counts queries on the main pool only (reads). Queries inside `inTransaction()` use the second
+pool and are not counted; writes were not slow in the log. `cache=` times the Redis generation read,
+get and set; the invalidate after writes is not timed.
+
+**Cost:** one timer per query / Redis call and a slightly longer log line; no extra queries. If
+`loopLag` or request times jump compared with the Render log above, shorten the window.
+
+How to read one request line:
+
+- `db=…ms` is the **sum** of all query times (pool wait included). Parallel queries overlap, so it can be
+  larger than the request's total ms. Read it as "DB work", not "share of the request".
+- `cache=…ms` is the sum of Redis calls, also overlapping. Missing = no Redis call.
+- `total ms ≫ db ms + cache ms` → time is in Node (JS filtering, JSON) → fix the code path, not the DB.
+- `cache ms` high → Redis round trips are slow (network to Redis), not the DB.
+- `db ms` high, `poolWaiting > 0` → pool queue → fewer parallel requests per page / bigger pool.
+- `db ms` high, `poolWaiting = 0` → slow SQL → look at the matching `[PERF] slow query` line (same `req=`).
+- `db=300q` → N+1 query loop.
+- `kb` in the thousands → response too large → paging / delta sync.
+- `OPTIONS … db=0q/0ms` lines appear only locally (CORS preflight, web and API on different ports).
+
+## Local findings (2026-11-25, two local runs, local Postgres + Redis Cloud)
+
+Absolute times are not production times (local DB, remote Redis). Shapes and counts are.
+
+1. **Redis is slower than Postgres for small lists.** ~180 ms per Redis call; a cache hit = 2 calls ≈ 360 ms.
+   `GET /units` HIT: total 380 ms, db 21 ms, cache 352 ms. The same list from Postgres: 6–60 ms.
+   `GET /products`: `cache=3027ms` (5 lists in parallel). Cause: distance to Redis Cloud.
+2. **Cache TTL is 60 s** in the local `.env` (`REDIS_CACHE_TTL_SECONDS='60'`, every `Cache SET … ttl=60`).
+   The catalog is polled every 5 min, so it always misses. If Render uses 60 s too, this explains most
+   of the ~25 % hit rate. **Do not just raise it:** the Redis plan is **30 MB**. Every write starts a new
+   cache generation (`:g11` → `:g12`) and old copies stay until their TTL ends; oneDollar's product list
+   is ~1 MB (estimate: 4 kb for 11 products), so a long TTL can fill 30 MB → evictions or write errors.
+3. **Duplicate requests, seen in both runs:**
+   - invoices page: `selling-invoices` with `issuedDateFrom,issuedDateTo` (4 kb) **and without any filter**
+     (65 kb = whole history); `buying-invoices` the same (2 kb + 5 kb).
+   - dashboard: `selling-invoices?dateFrom,dateTo,includeCharts,summaryOnly` twice.
+   - `products/catalog` and `products/catalog?all` at the same moment.
+4. **Many queries per request:** `GET /products` 33–39, `filter-values` 23, `customers` / `suppliers` 21,
+   `currency-settings` 15. Each holds 3–4 connections at once (`poolWaiting=3–4` even locally).
+5. **Backup worker queries are slow even locally:** 660 ms (claim `… for update skip locked`) and 1,344 ms
+   (stale-backup update) on `platform.tenant_backups`. Background only; check for an index on
+   `(status, created_at)` / `(status, updated_at)`.
+6. `heapMb` > `rssMb` locally is a macOS measuring quirk; trust the Render numbers.
+
+## Ship now (needs no PERF data) — in parallel with the collection
+
+Log each deploy in *Deploy log* so the analysis can compare before / after.
+
+- [ ] **Refresh race logs users out** (highest). `web/store-platform-frontend/src/api/storePlatformApi.ts`
+      (`baseQueryWithReauth`), `shared/hooks/useSilentRefresh.ts`, `offline/syncService.ts` each call
+      `/refresh` on their own; parallel 401s → one wins, the rest get 401 → `logout()`.
+      Fix: one shared in-flight refresh promise.
+- [ ] **Duplicate fetches** (finding 3): one request per page for the same data.
+- [ ] **`/projects` called when the page is off** — 403 on ~95 % of calls in the Render log.
+- [ ] **Log message lies:** "Refresh token reuse detected — revoking all sessions" (`apis/api.controller.ts`) revokes nothing.
+- [ ] **Logger drops metadata:** `shared/logger/logger.ts` `printf` prints only `message`, so fields passed as the
+      2nd argument (`userId`, `previousIp`, `newIp`, …) never reach the log.
+- [ ] Stale label `[MONGO_DB]` in an error log line.
+- [ ] Every route error → 409 in `selling-invoice/api.routes.ts` (`handleRouteError(error, 409, …)`), validation included.
+- [ ] Check on Render (no code): `REDIS_CACHE_TTL_SECONDS`; Redis Cloud region (should be Frankfurt /
+      `eu-central-1` like Render), used memory vs 30 MB, evicted keys, eviction policy.
+
+## Steps
+
+1. **Deploy (2026-11-26).** Render → API service → Environment → add `PERF_DIAGNOSTICS=true` → deploy.
+   Check the first minute: one `[PERF] minute` line appears, request lines end with `db=… req=…`.
+   Run the *History counts* query once on prod.
+2. **Collect — max 3–4 days** (until ~2026-11-30). Export the Render log once a day (retention may be short)
+   into `perf-logs/YYYY-MM-DD.log` in the repo root (not committed). **Stop early** once the success
+   criteria can be filled and day 2 shows the same shapes as day 1.
+3. **Analyse** with the recipes below. Fill in *Results*.
+4. **Open fix tickets** in this order unless the data says otherwise; link them from *Results*
+   (and `INV-PAGE-1` in `later-tickets.md` where it fits) so this ticket does not become the home for all perf work:
+   1. bound / slim selling-invoices (date range or paging in SQL, no unfiltered full-history call)
+   2. customers / suppliers balances (one SQL aggregate or a party picker instead of the full ledger)
+   3. Redis: same region as Render, plan size, TTL — only after checking memory (finding 2)
+   4. catalog: smaller payload, "changed since" sync, less polling
+   5. pool size / page fan-out — only if `poolWaiting` is really high
+5. **Remove the diagnostics** (checklist at the end), delete `PERF_DIAGNOSTICS` on Render. Lasting numbers
+   go into the fix tickets or `docs/reference/*`.
+
+Out of scope for this track: PERM-1 and the optimistic-UI work.
+
+## Deploy log
+
+| Date / time (UTC) | What was deployed | Expected effect on the numbers |
+|---|---|---|
+| 2026-11-26 | `PERF_DIAGNOSTICS=true` | baseline starts |
+| | | |
+
+## History counts (run once on prod, read-only)
+
+```sql
+select t.name,
+  (select count(*) from store.invoices i where i.tenant_id = t.tenant_id)          as selling_invoices,
+  (select count(*) from store.buying_invoices b where b.tenant_id = t.tenant_id)   as buying_invoices,
+  (select count(*) from store.daily_actions d where d.tenant_id = t.tenant_id)     as daily_actions,
+  (select count(*) from store.customers c where c.tenant_id = t.tenant_id)         as customers,
+  (select count(*) from store.suppliers s where s.tenant_id = t.tenant_id)         as suppliers,
+  (select count(*) from store.products p where p.tenant_id = t.tenant_id)          as products
+from platform.tenants t
+order by selling_invoices desc;
+```
+
+## Analysis recipes
+
+```bash
+L=(perf-logs/*.log)   # array: works in zsh and bash
+
+# per endpoint: count, avg total / db / cache ms, queries, kb (oneDollar only; drop the first grep for all)
+grep -h 'tenant="oneDollar"' "${L[@]}" | grep ' db=' | awk '{
+  p=$6; gsub(/\/[0-9a-f-]{20,}/,"/:id",p); k=$5" "p; t=0; dm=0; q=0; cm=0; kb=0
+  for(i=1;i<=NF;i++){
+    if($i~/^[0-9]+ms$/&&!t){t=$i+0}
+    if($i~/^db=/){split(substr($i,4),d,"q/"); q=d[1]; dm=d[2]+0}
+    if($i~/^cache=/){cm=substr($i,7)+0}
+    if($i~/^kb=/){kb=substr($i,4)}
+  }
+  n[k]++; T[k]+=t; D[k]+=dm; C[k]+=cm; Q[k]+=q; K[k]+=kb
+} END{for(k in n) printf "%5d tot=%6d db=%6d cache=%5d q=%4d kb=%6d %s\n",n[k],T[k]/n[k],D[k]/n[k],C[k]/n[k],Q[k]/n[k],K[k]/n[k],k}' | sort -t= -k2 -rn | head -30
+
+# which filters does selling-invoices get? (no qs = whole history loaded)
+grep -h 'GET /api/data/selling-invoices ' "${L[@]}" | grep -o 'tenant="[^"]*"\|qs=[^ ]*' | paste -s -d' ' - | sed 's/ tenant=/\ntenant=/g' | sort | uniq -c | sort -rn
+
+# slowest SQL shapes
+grep -h '\[PERF\] slow query' "${L[@]}" | sed -E 's/.*slow query ([0-9]+)ms.*sql="(.{0,140}).*/\1 \2/' | sort -rn | head -30
+
+# pool queue and event-loop blocking per minute (worst first)
+grep -h '\[PERF\] minute' "${L[@]}" | grep -o 'maxPoolWaiting=[0-9]*' | sort -t= -k2 -rn | uniq -c | head
+grep -h '\[PERF\] minute' "${L[@]}" | awk '{for(i=1;i<=NF;i++) if($i~/loopLagMax=/){v=$i; gsub(/[^0-9]/,"",v); if(v>500) print $1, $i}}' | head
+
+# cache hit/miss per list (sum over the window)
+grep -h '\[PERF\] minute' "${L[@]}" | grep -o 'cache: .*' | tr ' ' '\n' | grep '=' | awk -F'[=hm/]' '{h[$1]+=$2; m[$1]+=$4} END{for(k in h) print k, h[k]"h", m[k]"m"}'
+
+# duplicate requests: same user, same path, same second
+grep -h ' 200 ' "${L[@]}" | grep ' GET ' | sed -E 's/^([^ ]{19})[^ ]* .* GET ([^ ]+) .*user=([^ ]+).*/\1 \2 \3/' | sort | uniq -c | awk '$1>1{print $3}' | sort | uniq -c | sort -rn
+
+# auth: refresh race (many 401 refresh in the same second) and logouts
+grep -h 'reuse detected' "${L[@]}" | cut -c1-19 | uniq -c | sort -rn | head
+grep -hc 'User logged out' "${L[@]}"
+
+# every 5xx / aborted request / ERROR line
+grep -hE ' 5[0-9]{2} | aborted |ERROR' "${L[@]}"
+
+# memory trend (leak check): rssMb per hour
+grep -h '\[PERF\] minute' "${L[@]}" | awk '{for(i=1;i<=NF;i++) if($i~/^rssMb=/) print substr($1,1,13), substr($i,7)}' | sort -u -k1,1
+```
+
+## Results
+
+_(fill in after the analysis: the success criteria, history counts, links to the fix tickets)_
+
+## Removal checklist (after the analysis)
+
+- [ ] Delete `services/api-store-platform/src/shared/perfDiagnostics.ts` and `src/test/perfDiagnostics.test.ts`.
+- [ ] `src/middleware/middleware.ts`: remove the `perfDiagnostics` import, `db` and `cacheMs` on `RequestStore`,
+      `getRequestStore` (if unused), `trackRequestStart/End`, `requestDiagnosticFields`, and restore
+      `response.statusCode >= 400 && \`req=…\``.
+- [ ] `src/db/index.ts`: back to `instance ??= createDb()`; remove the two imports.
+- [ ] `src/shared/cache/redisCache.ts`: remove `timeCacheCall(…)` wrappers (3) and `trackCacheLookup`, and the import.
+- [ ] `src/test/setup.ts`: remove the `PERF_DIAGNOSTICS = ''` line.
+- [ ] Render and local `.env`: delete `PERF_DIAGNOSTICS`.
+- [ ] Delete `perf-logs/` and this ticket (lasting findings into fix tickets / `docs/reference/*`).
