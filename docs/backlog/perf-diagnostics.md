@@ -105,7 +105,8 @@ Absolute times are not production times (local DB, remote Redis). Shapes and cou
 
 Log each deploy in *Deploy log* so the analysis can compare before / after.
 
-- [ ] **Refresh race logs users out** (highest). `web/store-platform-frontend/src/api/storePlatformApi.ts`
+- [x] **Refresh race logs users out** (highest). _Fixed in code 2026-11-26 (`web/…/src/api/refreshSession.ts`,
+      one shared call + Web Lock across tabs) — add the deploy to the Deploy log; expect `reuse detected` bursts to stop._ `web/store-platform-frontend/src/api/storePlatformApi.ts`
       (`baseQueryWithReauth`), `shared/hooks/useSilentRefresh.ts`, `offline/syncService.ts` each call
       `/refresh` on their own; parallel 401s → one wins, the rest get 401 → `logout()`.
       Fix: one shared in-flight refresh promise.

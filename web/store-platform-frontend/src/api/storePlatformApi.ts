@@ -6,6 +6,7 @@ import {
 	FetchBaseQueryError,
 } from '@reduxjs/toolkit/query/react'
 import { config } from '../config'
+import { refreshSession } from './refreshSession'
 import { RootState } from '../store/store'
 import { setAccessToken, logout } from '../store/user/reducer'
 import {
@@ -215,15 +216,10 @@ const baseQueryWithReauth: BaseQueryFn<
 			if (localResult) return localResult
 		}
 
-		const refreshResult = await baseQuery(
-			{ url: 'refresh', method: 'POST', credentials: 'include' },
-			api,
-			extraOptions,
-		)
+		const session = await refreshSession().catch(() => null)
 
-		if (refreshResult.data) {
-			const { accessToken } = refreshResult.data as { accessToken: string }
-			api.dispatch(setAccessToken(accessToken))
+		if (session) {
+			api.dispatch(setAccessToken(session.accessToken))
 
 			result = await baseQuery(args, api, extraOptions)
 		} else if (canServeOffline) {
