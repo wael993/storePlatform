@@ -1,10 +1,16 @@
+import dayjs from 'dayjs'
+import { businessDayKey } from 'store-domain'
 import { describe, expect, it } from 'vitest'
+
+import { config } from '../config'
+import { parseDateInputValue } from '../shared/dateUtils'
 
 import type { InvoiceTableRow } from '../components/SellingInvoice/entryTableMappers'
 import {
 	filterTableRows,
 	getPeriodRange,
 	sortTableRows,
+	todayInvoiceListParams,
 } from '../components/SellingInvoice/utils'
 
 const invoice = (
@@ -153,5 +159,20 @@ describe('sortTableRows by time', () => {
 		expect(
 			idsOf(sortTableRows([yesterdayEvening, todayMorning], 'time', 'desc')),
 		).toEqual(['2', '1'])
+	})
+})
+
+describe('todayInvoiceListParams', () => {
+	it('matches the invoice table default view, so the next-number call shares its request', () => {
+		// what InvoiceTableSection sends on first load: period "today", no search
+		const today = parseDateInputValue(
+			businessDayKey(new Date(), config.businessTimeZone),
+		)
+		const { dateFrom, dateTo } = getPeriodRange('today', today)
+
+		expect(todayInvoiceListParams()).toEqual({
+			issuedDateFrom: dayjs(dateFrom).format('YYYY-MM-DD'),
+			issuedDateTo: dayjs(dateTo).format('YYYY-MM-DD'),
+		})
 	})
 })

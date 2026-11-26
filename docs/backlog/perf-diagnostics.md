@@ -110,7 +110,12 @@ Log each deploy in *Deploy log* so the analysis can compare before / after.
       (`baseQueryWithReauth`), `shared/hooks/useSilentRefresh.ts`, `offline/syncService.ts` each call
       `/refresh` on their own; parallel 401s → one wins, the rest get 401 → `logout()`.
       Fix: one shared in-flight refresh promise.
-- [ ] **Duplicate fetches** (finding 3): one request per page for the same data.
+- [x] **Duplicate fetches** (finding 3). _Fixed in code 2026-11-26: the unfiltered selling/buying-invoices
+      calls only read `nextInvoiceNumber` (tenant-wide); they now send the table's default "today" filter
+      (`todayInvoiceListParams` in `SellingInvoice/utils.ts`), so they share the table's request
+      (`SellingInvoicesPage`, `PartyActivityTable`). Not duplicates, left as is: dashboard KPI card vs
+      sales/profit chart (different date ranges); `products/catalog` vs `?all` (scoped vs all products —
+      see fix ticket 4). Expect: no `GET /selling-invoices` / `/buying-invoices` line without `qs=`._
 - [ ] **`/projects` called when the page is off** — 403 on ~95 % of calls in the Render log.
 - [ ] **Log message lies:** "Refresh token reuse detected — revoking all sessions" (`apis/api.controller.ts`) revokes nothing.
 - [ ] **Logger drops metadata:** `shared/logger/logger.ts` `printf` prints only `message`, so fields passed as the
@@ -131,7 +136,9 @@ Log each deploy in *Deploy log* so the analysis can compare before / after.
 3. **Analyse** with the recipes below. Fill in *Results*.
 4. **Open fix tickets** in this order unless the data says otherwise; link them from *Results*
    (and `INV-PAGE-1` in `later-tickets.md` where it fits) so this ticket does not become the home for all perf work:
-   1. bound / slim selling-invoices (date range or paging in SQL, no unfiltered full-history call)
+   1. bound / slim selling-invoices **and buying-invoices** (date range or paging in SQL). Buying is worse today:
+      `buying-invoice/api.controller.ts` `getBuyingInvoices` loads every row (`pgFind` with the warehouse filter
+      only) and filters dates / search in Node, so the duplicate-fetch fix shrank its response, not its DB time.
    2. customers / suppliers balances (one SQL aggregate or a party picker instead of the full ledger)
    3. Redis: same region as Render, plan size, TTL — only after checking memory (finding 2)
    4. catalog: smaller payload, "changed since" sync, less polling

@@ -1,5 +1,7 @@
 import dayjs from 'dayjs'
+import { businessDayKey } from 'store-domain'
 
+import { config } from '../../config'
 import type { ActionsPeriod } from './constants'
 import type { InvoiceTableRow } from './entryTableMappers'
 import type {
@@ -88,6 +90,17 @@ export const getPeriodRange = (
 	}
 
 	return { dateFrom: today, dateTo: today }
+}
+
+/**
+ * List args for today's invoices, the same as the invoice table's default view, so a
+ * call that only needs `nextInvoiceNumber` (tenant-wide, any filter returns it) shares
+ * the table's request instead of downloading the whole history.
+ */
+export const todayInvoiceListParams = () => {
+	const todayKey = businessDayKey(new Date(), config.businessTimeZone)
+
+	return { issuedDateFrom: todayKey, issuedDateTo: todayKey }
 }
 
 const getRowSortNumber = (row: InvoiceTableRow) =>
