@@ -208,7 +208,7 @@
 			"noSales": "لا توجد مبيعات في هذه الفترة"
 		},
 		"inventory": {
-			"soldCount": "{{count}} مبيع",
+			"soldCount": "{{quantity}} مبيع",
 			"supplier": "المورد",
 			"cards": {
 				"inventoryWarnings": "تحذيرات المخزون",

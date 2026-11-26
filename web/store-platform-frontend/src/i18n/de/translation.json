@@ -202,7 +202,7 @@
 			"noSales": "Keine Verkäufe in diesem Zeitraum"
 		},
 		"inventory": {
-			"soldCount": "{{count}} verkauft",
+			"soldCount": "{{quantity}} verkauft",
 			"supplier": "Lieferant",
 			"cards": {
 				"inventoryWarnings": "Lagerwarnungen",

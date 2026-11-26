@@ -150,7 +150,7 @@ const LiveProductCard = ({
 			? (kpis?.bestSellers ?? []).map(product => ({
 					name: product.productName,
 					value: t('dashboard.inventory.soldCount', {
-						count: product.quantity,
+						quantity: formatNumber(product.quantity),
 					}),
 				}))
 			: (kpis?.topProfitProducts ?? []).map(product => ({
