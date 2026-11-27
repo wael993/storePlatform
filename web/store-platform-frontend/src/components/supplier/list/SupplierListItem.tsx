@@ -8,11 +8,15 @@ import {
 } from '@chakra-ui/react'
 import { useTranslation } from 'react-i18next'
 import ConfirmationDialog from '../../ConfirmationDialog'
-import { useDeleteSupplierMutation } from '../../../api/apiStore'
+import {
+	useDeleteSupplierMutation,
+	useRenameSupplierMutation,
+} from '../../../api/apiStore'
 import useCustomToast from '../../common/CustomToast'
 import { SUPPLIER_LIST_WIDTHS_MAP_IN_REM } from '../../list/shared/constants'
 import { hoverFocusActiveButtonStyles } from '../../../theme/styles'
 import { listStyles } from '../../../shared/styles'
+import EditableNameCell from '../../list/EditableNameCell'
 import OptionsPopover from '../../modals/OptionsPopover'
 import NotificationCircle from '../../NotificationCircle'
 import StateCircle from '../../StateCircle'
@@ -112,7 +116,6 @@ const SupplierListItem = ({
 	const { canSee } = useSee()
 	const canDelete = canSee(SEE.suppliersDelete)
 	const showCheckbox = canDelete
-	const isReadyForExecution = false
 	const totalPayable = supplier.totalPayable ?? 0
 	const showToast = useCustomToast()
 	const { deleteDisabled, deleteTooltip } = useMasterDelete(supplier)
@@ -123,6 +126,8 @@ const SupplierListItem = ({
 	} = useDisclosure()
 	const [deleteSupplier, { isLoading: isDeleting }] =
 		useDeleteSupplierMutation()
+	const [renameSupplier, { isLoading: isRenaming }] =
+		useRenameSupplierMutation()
 
 	return (
 		<>
@@ -162,17 +167,19 @@ const SupplierListItem = ({
 			)}
 			<Td sx={styles.tableRow}>
 				<Flex sx={styles.cellContentWrapper}>
-					<Skeleton isLoaded={!isLoading}>
-						<Text
-							sx={{
-								...styles.text,
-								fontWeight: 500,
-								color:
-									isReadyForExecution && !isHovered ? '#B2B2B2' : '#1E1E1E',
-							}}
-						>
-							{supplier.name}
-						</Text>
+					<Skeleton isLoaded={!isLoading} width="100%">
+						<EditableNameCell
+							name={supplier.name}
+							ariaLabel={t('supplier.list.name')}
+							canEdit={canSee(SEE.suppliersAdd)}
+							isSaving={isRenaming}
+							onRename={name =>
+								renameSupplier({
+									supplierId: supplier.supplierId,
+									name,
+								}).unwrap()
+							}
+						/>
 					</Skeleton>
 				</Flex>
 			</Td>

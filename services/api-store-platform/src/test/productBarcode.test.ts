@@ -6,7 +6,7 @@ import {
 } from '../middleware/errorHandler'
 import Tenant from '../models/Tenant'
 import TenantRolePermission from '../models/TenantRolePermission'
-import { pgFindOne } from '../db/mongoQuery'
+import { pgFindOne } from '../db/filterQuery'
 import { normalizeProductPatchRequest } from '../apis/productHelper/productPatchNormalize'
 import {
 	allBarcodes,
@@ -28,8 +28,8 @@ import {
 import { getTenantContext } from '../shared/tenant'
 
 // tenant (group 4) and role permissions (group 3) are read from Postgres
-vi.mock('../db/mongoQuery', async original => ({
-	...(await original<typeof import('../db/mongoQuery')>()),
+vi.mock('../db/filterQuery', async original => ({
+	...(await original<typeof import('../db/filterQuery')>()),
 	pgFindOne: vi.fn(),
 }))
 

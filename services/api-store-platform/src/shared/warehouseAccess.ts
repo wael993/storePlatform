@@ -1,6 +1,6 @@
 import { Inventory } from '../models/Inventory'
 import { Warehouse } from '../models/Warehaus'
-import { pgFind } from '../db/mongoQuery'
+import { pgFind } from '../db/filterQuery'
 import {
 	AuthorizationError,
 	BusinessLogicError,
@@ -124,18 +124,19 @@ const warehouseIdInFilter = (
 	ids === null ? null : { warehouseId: { $in: ids } }
 
 /**
- * Mongo predicate for warehouse-scoped collections.
+ * Warehouse filter for warehouse-scoped tables
+ * (Mongo-style, turned into SQL by `db/filterQuery.ts`).
  * `null` = owner/unrestricted → omit the clause.
  * `[]` = no access → `{ warehouseId: { $in: [] } }` (match nothing).
  * `[id…]` = those warehouses only.
  */
-export const warehouseMongoFilter = (
+export const warehouseFilter = (
 	requestContext: RequestContext,
 ): Record<string, unknown> | null =>
 	warehouseIdInFilter(getEffectiveWarehouseIds(requestContext))
 
-/** Same as warehouseMongoFilter but ACL only (party lists, transfer destinations). */
-export const warehouseAclMongoFilter = (
+/** Same as warehouseFilter but ACL only (party lists, transfer destinations). */
+export const warehouseAclFilter = (
 	requestContext: RequestContext,
 ): Record<string, unknown> | null =>
 	warehouseIdInFilter(getAllowedWarehouseIds(requestContext))
@@ -260,7 +261,7 @@ export const loadAccessibleProductIds = async (
 	requestContext: RequestContext,
 	tenantId: string,
 ): Promise<string[] | null> => {
-	const warehouse = warehouseMongoFilter(requestContext)
+	const warehouse = warehouseFilter(requestContext)
 
 	if (warehouse === null) {
 		return null

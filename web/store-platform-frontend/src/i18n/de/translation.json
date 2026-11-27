@@ -119,7 +119,10 @@
 				"totalPayable": "Was wir Kunden und Lieferanten schulden, aus ihren Rechnungen und Buchungen. Partner sind nicht enthalten.",
 				"bestSellerProducts": "Die fünf Produkte mit der höchsten verkauften Menge im gewählten Zeitraum.",
 				"bestProfitProducts": "Die fünf Produkte mit dem höchsten Gewinn im gewählten Zeitraum. Es zählt nur bekannte Kosten. Eine hervorgehobene Gewinnkarte bedeutet, dass diese Reihenfolge unvollständig ist.",
-				"inventoryWarnings": "Zahlen aus dem letzten täglichen Produkt-Digest. Niedriger Bestand folgt Ihrem Lagerzugriff. Als gelesen markierte Glockenbenachrichtigungen löschen diese Zahlen nicht."
+				"inventoryWarnings": "Zahlen aus dem letzten täglichen Produkt-Digest. Niedriger Bestand folgt Ihrem Lagerzugriff. Als gelesen markierte Glockenbenachrichtigungen löschen diese Zahlen nicht.",
+				"salesByCategory": "Nettoumsatz je Produktkategorie im gewählten Zeitraum. Produkte ohne Kategorie werden zusammengefasst.",
+				"salesByMonth": "Umsatz je Monat für die 12 Monate bis zum Enddatum des gewählten Zeitraums.",
+				"salesProfit7Days": "Täglicher Umsatz und Gewinn für die {{count}} Tage bis zum Enddatum des gewählten Zeitraums. Ein hervorgehobener Hinweis bedeutet, dass einigen verkauften Artikeln die Kosten fehlen; der Gewinn ist daher unvollständig."
 			}
 		},
 		"kpis": {
@@ -188,41 +191,18 @@
 		"charts": {
 			"salesByCategory": "Umsatz nach Kategorie",
 			"salesByMonth": "Umsatz nach Monat",
-			"salesProfit7Days": "Umsatz & Gewinn — letzte 7 Tage",
+			"salesProfit7Days": "Umsatz & Gewinn — letzte {{count}} Tage",
+			"dayCountOption": "{{count}} Tage",
 			"series": {
 				"sales": "Umsatz",
 				"profit": "Gewinn"
 			},
-			"mockCategories": {
-				"electronics": "Elektronik",
-				"food": "Lebensmittel",
-				"clothing": "Kleidung",
-				"toys": "Spielzeug",
-				"other": "Sonstiges"
-			},
-			"mockMonths": {
-				"jan": "Jan",
-				"feb": "Feb",
-				"mar": "Mär",
-				"apr": "Apr",
-				"may": "Mai",
-				"jun": "Jun",
-				"jul": "Jul",
-				"aug": "Aug",
-				"sep": "Sep"
-			},
-			"mockDays": {
-				"mon": "Mo",
-				"tue": "Di",
-				"wed": "Mi",
-				"thu": "Do",
-				"fri": "Fr",
-				"sat": "Sa",
-				"sun": "So"
-			}
+			"uncategorized": "Ohne Kategorie",
+			"other": "Sonstiges",
+			"noSales": "Keine Verkäufe in diesem Zeitraum"
 		},
 		"inventory": {
-			"soldCount": "{{count}} verkauft",
+			"soldCount": "{{quantity}} verkauft",
 			"supplier": "Lieferant",
 			"cards": {
 				"inventoryWarnings": "Lagerwarnungen",
@@ -408,10 +388,12 @@
 			"invoiceAiDescription": "Lieferantenrechnungen lesen und Produkte per KI zuordnen.",
 			"backup": "Cloud-Backup",
 			"backupDescription": "Verschlüsselte Mandanten-Backups in Google Drive, Dropbox oder OneDrive mit manueller Wiederherstellung.",
-			"employeesDescription": "Mitarbeiterprofile, Arbeitszeiten und Gehalt."
+			"employeesDescription": "Mitarbeiterprofile, Arbeitszeiten und Gehalt.",
+			"stockCountDescription": "Lager per Scan zählen; „Inventur fertig“ kann den Bestand genau auf die gezählte Menge setzen."
 		},
 		"backupRetentionCount": "Anzahl Backups:",
-		"backupRetentionInvalid": "Die Anzahl Backups muss eine ganze Zahl zwischen 1 und {{max}} sein."
+		"backupRetentionInvalid": "Die Anzahl Backups muss eine ganze Zahl zwischen 1 und {{max}} sein.",
+		"sectionTitle": "Mandanten"
 	},
 	"login": {
 		"welcomeBack": "Willkommen zurück",
@@ -1009,6 +991,8 @@
 				"editItem": "Verkaufspreis bearbeiten",
 				"saveFailed": "Rechnung konnte nicht gespeichert werden. Bitte erneut versuchen.",
 				"saveSuccess": "Rechnung erfolgreich gespeichert.",
+				"printAfterSave": "Nach dem Speichern drucken",
+				"printAfterSaveFailed": "Rechnung gespeichert, aber der Druck ist fehlgeschlagen. Pop-ups für diese Seite erlauben oder aus der Rechnungsliste drucken.",
 				"newDraftTab": "Weitere Rechnung starten",
 				"draftTab": "Entwurf {{index}}",
 				"closeDraftTab": "Entwurf schließen",
@@ -1021,6 +1005,17 @@
 					"price": "Einzelpreis",
 					"discount": "Rabatt",
 					"total": "Gesamt"
+				}
+			},
+			"filters": {
+				"period": "Zeitraum",
+				"type": "Typ",
+				"status": "Status",
+				"periods": {
+					"today": "Heute",
+					"currentMonth": "Aktueller Monat",
+					"lastMonth": "Letzter Monat",
+					"custom": "Benutzerdefiniert"
 				}
 			}
 		},
@@ -1165,7 +1160,11 @@
 			"logoUrlHint": "Bild hochladen. Es wird mit der Rechnung gespeichert und auf dem PDF gedruckt.",
 			"qrUrl": "Kontakt-QR-Code",
 			"qrUrlHint": "Bild des QR-Codes hochladen. Es erscheint rechts neben den Rechnungssummen.",
-			"footerNote": "Fußzeilennotiz"
+			"footerNote": "Fußzeilennotiz",
+			"printFormatTitle": "Standard-Druckformat",
+			"printFormatDescription": "Gilt für Drucken und für \"Nach dem Speichern drucken\" bei neuen Rechnungen. PDF-Download ist immer A4.",
+			"printFormatA4": "A4-Rechnung (PDF)",
+			"printFormatReceipt80mm": "Kassenbon (80-mm-Thermodrucker)"
 		},
 		"productsSettings": {
 			"productsPerPage": "Produkte pro Seite",
@@ -1291,6 +1290,35 @@
 				"deleteSuccess": "Umlagerung gelöscht.",
 				"deleteError": "Umlagerung konnte nicht gelöscht werden.",
 				"movementOffline": "Umlagerung ist im Offline-Modus nicht verfügbar."
+			},
+			"movements": {
+				"title": "Lagerbewegungen",
+				"onlineOnly": "Lagerbewegungen sind nur online verfügbar.",
+				"loadFailed": "Lagerbewegungen konnten nicht geladen werden.",
+				"empty": "Noch keine Lagerbewegungen.",
+				"kinds": {
+					"selling": "Verkauf",
+					"buying": "Einkauf",
+					"reversal": "Storno",
+					"transfer": "Umlagerung",
+					"adjustment": "Inventurkorrektur",
+					"opening": "Anfangsbestand"
+				},
+				"columns": {
+					"date": "Datum",
+					"movementType": "Bewegungsart",
+					"invoiceNumber": "Rechnungsnr.",
+					"party": "Kunde / Lieferant",
+					"quantity": "Menge",
+					"unitPrice": "Stückpreis",
+					"stockAfter": "Bestand danach",
+					"stockValueAfter": "Bestandswert danach",
+					"paymentType": "Zahlungsart",
+					"warehouse": "Lager",
+					"createdBy": "Benutzer",
+					"lastUpdate": "Zuletzt geändert"
+				},
+				"showing": "{{start}} bis {{end}} von {{total}} Bewegungen"
 			}
 		},
 		"columnConfig": {
@@ -1357,6 +1385,8 @@
 			"sync": "Daten synchronisieren",
 			"releaseNotes": "Versionshinweise",
 			"settings": "Einstellungen",
+			"home": "Startseite",
+			"privacyPolicy": "Datenschutzerklärung",
 			"menu": "Menü",
 			"greeting": "Hallo, {{userName}}",
 			"logout": "Abmelden",
@@ -1448,7 +1478,7 @@
 				"RESTORE_ERROR": "Die Wiederherstellung der Daten ist fehlgeschlagen.",
 				"RESTORE_IN_PROGRESS": "Übersprungen, weil eine Wiederherstellung lief.",
 				"WORKER_TIMEOUT": "Das Backup hat zu lange gedauert und wurde abgebrochen.",
-				"MONGODB_ERROR": "Lesen der Geschäftsdaten fehlgeschlagen.",
+				"DATABASE_ERROR": "Lesen der Geschäftsdaten fehlgeschlagen.",
 				"BACKUP_SERIALIZATION_ERROR": "Erstellen der Backup-Datei fehlgeschlagen.",
 				"ENCRYPTION_ERROR": "Verschlüsseln des Backups fehlgeschlagen."
 			}
@@ -1465,7 +1495,7 @@
 		"requestRenewal": "Abo-Verlängerung beantragen",
 		"submitRequest": "Verlängerung beantragen",
 		"dismiss": "Schließen",
-		"contactIntro": "Willkommen zurück! 👋 Schön, dass Sie Rivo weiter nutzen. Um Ihr Abonnement zu verlängern, bezahlen Sie einfach per PayPal, indem Sie den QR-Code unten scannen.",
+		"contactIntro": "Willkommen zurück! 👋 Schön, dass Sie Rivo weiter nutzen. Um Ihr Abonnement zu verlängern, bezahlen Sie einfach per ShamCash, indem Sie den QR-Code unten scannen.",
 		"superadminContact": "Superadmin-Kontakt",
 		"name": "Name",
 		"email": "E-Mail",
@@ -1572,6 +1602,34 @@
 			"feature": "Etwas Neues, das der Nutzer tun kann.",
 			"change": "Bestehendes Verhalten, das anders funktioniert.",
 			"bug_fix": "Ein Fehler, der behoben wurde."
+		},
+		"advertisements": {
+			"title": "Werbeanzeigen",
+			"create": "Neue Anzeige",
+			"editTitle": "Anzeige bearbeiten",
+			"body": "Text",
+			"image": "Bild (optional)",
+			"imageHint": "PNG oder JPEG, bis 1,2 MB.",
+			"oneLiveHint": "Es kann nur eine Anzeige live sein. Stoppe die aktive Anzeige, bevor du eine neue sendest. Nutzer sehen sie als Popup, bis sie auf \"Gesehen\" klicken.",
+			"empty": "Noch keine Anzeigen.",
+			"updatedAt": "Letzte Änderung",
+			"save": "Speichern",
+			"send": "Senden",
+			"stop": "Stoppen",
+			"showAgain": "Erneut anzeigen",
+			"showAgainConfirm": "Diese Anzeige allen erneut zeigen, auch denen, die sie schon bestätigt haben?",
+			"deleteTitle": "Anzeige löschen",
+			"deleteConfirm": "Diese Anzeige löschen? Ist sie live, verschwindet das Popup für alle. Das kann nicht rückgängig gemacht werden.",
+			"iHaveSeen": "Gesehen",
+			"status": {
+				"draft": "Entwurf",
+				"live": "Live",
+				"stopped": "Gestoppt"
+			},
+			"errors": {
+				"ADVERTISEMENT_ALREADY_LIVE": "Eine andere Anzeige ist live. Stoppe sie, bevor du diese sendest.",
+				"ADVERTISEMENT_NOT_LIVE": "Diese Anzeige ist nicht mehr live. Lade die Seite neu."
+			}
 		}
 	},
 	"imageUpload": {
@@ -1582,6 +1640,8 @@
 		"notDirect": "Dieser Link ist kein direktes Bild. Laden Sie die Bilddatei hoch."
 	},
 	"common": {
+		"renameFailed": "Der Name konnte nicht gespeichert werden.",
+		"renameRefused": "Der Name konnte nicht gespeichert werden. Er ist leer oder wird bereits verwendet.",
 		"onlineOnly": "Nur online",
 		"note": "Notiz",
 		"beta": "Beta",
@@ -1688,11 +1748,88 @@
 		"pushPartialFailedDescription": "{{synced}} synchronisiert, {{failed}} fehlgeschlagen. Bitte prüfen und erneut versuchen.",
 		"retryPush": "Erneut versuchen",
 		"pendingChanges": "{{count}} Änderung(en) ausstehend",
+		"reviewChanges": "Prüfen",
+		"pendingTitle": "Wartende Änderungen",
+		"pendingEmpty": "Keine Änderungen warten auf die Synchronisation.",
+		"pendingLoadFailed": "Die wartenden Änderungen konnten nicht geladen werden.",
+		"operation": {
+			"create": "Anlegen",
+			"update": "Ändern",
+			"delete": "Löschen"
+		},
+		"outboxStatus": {
+			"pending": "Wartend",
+			"failed": "Fehlgeschlagen"
+		},
+		"entity": {
+			"invoice": "Verkaufsrechnung",
+			"buyingInvoice": "Einkaufsrechnung",
+			"product": "Produkt",
+			"inventory": "Bestand",
+			"customer": "Kunde",
+			"supplier": "Lieferant",
+			"partner": "Partner",
+			"category": "Kategorie",
+			"brand": "Marke",
+			"shelf": "Regal",
+			"warehouse": "Lager",
+			"expense": "Ausgabe",
+			"dailyAction": "Beleg",
+			"cashTransfer": "Kassenumbuchung",
+			"cashExchange": "Geldwechsel",
+			"currency": "Währung",
+			"unit": "Einheit",
+			"userSettings": "Benutzereinstellungen",
+			"currencySettings": "Währungseinstellungen",
+			"invoiceSettings": "Rechnungseinstellungen"
+		},
 		"conflictTitle": "Synchronisationskonflikte",
 		"conflictMessage": "Einige Änderungen konnten nicht synchronisiert werden. Bitte prüfen.",
 		"insufficientStockTitle": "Unzureichender Bestand",
 		"insufficientStockMessage": "Dieser Vorgang würde zu einem Überverkauf führen und kann nicht abgeschlossen werden.",
 		"insufficientStockItem": "{{name}}: angefordert {{requested}}, verfügbar {{available}}",
-		"unsyncedLogoutWarning": "Es gibt nicht synchronisierte Änderungen. Wirklich abmelden?"
+		"unsyncedLogoutWarning": "Es gibt nicht synchronisierte Änderungen. Wirklich abmelden?",
+		"noInternet": "Keine Internetverbindung. Prüfen Sie Ihr WLAN oder Netzwerk."
+	},
+	"stockCount": {
+		"title": "Inventur",
+		"needsOneWarehouse": "Eine Inventur braucht genau ein Lager. Wählen Sie oben ein einzelnes Lager. In der kombinierten Ansicht kann „Inventur fertig“ den Bestand nicht ändern.",
+		"needsConnection": "Die Inventur braucht eine Internetverbindung. Verbinden Sie sich erneut, um weiterzuzählen.",
+		"startHint": "Zählen Sie ein Lager: Scannen oder suchen Sie jedes Produkt und geben Sie die gezählte Menge ein. Sie können jederzeit pausieren und später weitermachen.",
+		"start": "Inventur starten",
+		"exportLast": "Letzte Inventur exportieren",
+		"exportExcel": "Excel exportieren",
+		"inventoryDone": "Inventur fertig",
+		"expected": "Erwartet",
+		"stockNow": "Bestand jetzt",
+		"count": "Gezählt",
+		"savedCount": "Gespeicherte Menge",
+		"correct": "Stimmt",
+		"save": "Speichern",
+		"invalidCount": "Geben Sie eine Zahl von 0 bis 999.999 ein. Nachkommastellen mit Punkt (10.5).",
+		"alreadyScanned": "Dieses Produkt ist schon auf der Zählliste. Sie können die Menge korrigieren.",
+		"noLines": "Noch keine Produkte gezählt",
+		"scannedProducts": "Gezählte Produkte",
+		"scannedCost": "Einkaufswert gezählt",
+		"scannedSell": "Verkaufswert gezählt",
+		"withoutCost": "{{missing}} ohne Einkaufspreis",
+		"withoutSellPrice": "{{missing}} ohne Verkaufspreis",
+		"closeExplainApply": "„Auf Bestand anwenden“ gleicht dieses Lager an die Zählung an: Jedes gezählte Produkt erhält die beim Scannen gefundene Differenz.",
+		"closeExplainUnscanned": "{{missing}} nicht gezählte Produkte haben in diesem Lager noch Bestand. „Auf Bestand anwenden“ setzt sie auf 0.",
+		"applyToStock": "Auf Bestand anwenden",
+		"closeWithoutApply": "Schließen ohne Bestandsänderung",
+		"appliedSuccess": "Inventur auf den Bestand angewendet.",
+		"closedSuccess": "Inventur geschlossen. Der Bestand wurde nicht geändert.",
+		"errors": {
+			"generic": "Die Inventur konnte nicht geladen oder gespeichert werden. Bitte versuchen Sie es erneut.",
+			"STOCK_COUNT_NOT_OPEN": "Diese Inventur wurde bereits geschlossen. Laden Sie die Seite neu, um den aktuellen Stand zu sehen.",
+			"STOCK_COUNT_UNSCANNED_CHANGED": "Ein anderer Benutzer oder ein Verkauf hat die Liste der Produkte geändert, die auf 0 gesetzt werden. Prüfen Sie die neue Liste und wenden Sie erneut an.",
+			"STOCK_COUNT_EXPECTED_CHANGED": "Der Bestand dieses Produkts hat sich geändert, während das Formular offen war (Verkauf oder Einkauf). Erwartet zeigt jetzt die neue Zahl. Prüfen Sie die Menge und speichern Sie erneut."
+		}
+	},
+	"apiErrors": {
+		"FIELD_IN_NOT_VALID_FORMAT": "Einige eingegebene Daten sind ungültig, zum Beispiel eine Menge oder ein Preis. Bitte prüfen und erneut versuchen.",
+		"INTERNAL_SERVER_ERROR": "Auf dem Server ist ein Fehler aufgetreten. Bitte prüfen, ob gespeichert wurde, bevor Sie es erneut versuchen.",
+		"DATA_CONFLICT": "Das steht im Konflikt mit vorhandenen oder gerade geänderten Daten. Bitte neu laden und erneut versuchen."
 	}
 }

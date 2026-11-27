@@ -8,7 +8,10 @@ import {
 } from '@chakra-ui/react'
 import { useTranslation } from 'react-i18next'
 import ConfirmationDialog from '../../ConfirmationDialog'
-import { useDeleteCategoryMutation } from '../../../api/apiStore'
+import {
+	useDeleteCategoryMutation,
+	useRenameCategoryMutation,
+} from '../../../api/apiStore'
 import useCustomToast from '../../common/CustomToast'
 import { useSee } from '../../../shared/hooks/useSee'
 import { SEE } from '../../../shared/seeFlags'
@@ -20,6 +23,7 @@ import { CATEGORY_LIST_WIDTHS_MAP_IN_REM } from '../../list/shared/constants'
 import { hoverFocusActiveButtonStyles } from '../../../theme/styles'
 import { listStyles } from '../../../shared/styles'
 import { formatDate } from '../../../shared/dateUtils'
+import EditableNameCell from '../../list/EditableNameCell'
 import OptionsPopover from '../../modals/OptionsPopover'
 import NotificationCircle from '../../NotificationCircle'
 import StateCircle from '../../StateCircle'
@@ -110,7 +114,6 @@ const CategoryListItem = ({
 	const { canSee } = useSee()
 	const canDelete = canSee(SEE.categoriesDelete)
 	const showCheckbox = canDelete
-	const isReadyForExecution = false
 	const showToast = useCustomToast()
 	const { deleteDisabled, deleteTooltip } = useMasterDelete(category)
 	const {
@@ -120,6 +123,8 @@ const CategoryListItem = ({
 	} = useDisclosure()
 	const [deleteCategory, { isLoading: isDeleting }] =
 		useDeleteCategoryMutation()
+	const [renameCategory, { isLoading: isRenaming }] =
+		useRenameCategoryMutation()
 
 	return (
 		<>
@@ -159,17 +164,19 @@ const CategoryListItem = ({
 			)}
 			<Td sx={styles.tableRow}>
 				<Flex sx={styles.cellContentWrapper}>
-					<Skeleton isLoaded={!isLoading}>
-						<Text
-							sx={{
-								...styles.text,
-								fontWeight: 500,
-								color:
-									isReadyForExecution && !isHovered ? '#B2B2B2' : '#1E1E1E',
-							}}
-						>
-							{category.name}
-						</Text>
+					<Skeleton isLoaded={!isLoading} width="100%">
+						<EditableNameCell
+							name={category.name}
+							ariaLabel={t('category.list.name')}
+							canEdit={canSee(SEE.categoriesAdd)}
+							isSaving={isRenaming}
+							onRename={name =>
+								renameCategory({
+									categoryId: category.categoryId,
+									name,
+								}).unwrap()
+							}
+						/>
 					</Skeleton>
 				</Flex>
 			</Td>

@@ -1,7 +1,7 @@
-import mongoose, { Schema, Document } from 'mongoose'
-import { tenantScopedSchema } from '../shared/mongodb/tenantScopedModel'
+import { defineModel, Schema } from '../db/modelSchema'
+import { tenantScopedSchema } from '../shared/documents/tenantScopedModel'
 
-export interface IStockMoving extends Document {
+export interface IStockMoving {
 	tenantId: string
 	stockMovingId: string
 	productId: string
@@ -13,7 +13,8 @@ export interface IStockMoving extends Document {
 		| 'return_out'
 		| 'transfer_in'
 		| 'transfer_out'
-		| 'adjustment'
+		| 'adjustment_in'
+		| 'adjustment_out'
 	quantity: number
 	unitCost?: number
 	referenceType: string //buying_invoice//selling_invoice
@@ -33,7 +34,7 @@ export interface IStockMoving extends Document {
 	}
 }
 
-const StockMovingSchema: Schema<IStockMoving> = new mongoose.Schema({
+const StockMovingSchema = new Schema({
 	stockMovingId: {
 		type: String,
 		required: [true, 'stockMovingId is required'],
@@ -59,14 +60,18 @@ const StockMovingSchema: Schema<IStockMoving> = new mongoose.Schema({
 			'return_out',
 			'transfer_in',
 			'transfer_out',
-			'adjustment',
+			'adjustment_in',
+			'adjustment_out',
 		],
 		required: [true, 'type is required'],
 	},
 	quantity: {
 		type: Number,
 		required: [true, 'quantity is required'],
-		min: 1,
+		validate: {
+			validator: (value: number) => value > 0,
+			message: 'quantity must be greater than 0',
+		},
 	},
 	unitCost: {
 		type: Number,
@@ -88,12 +93,5 @@ const StockMovingSchema: Schema<IStockMoving> = new mongoose.Schema({
 })
 
 tenantScopedSchema(StockMovingSchema)
-StockMovingSchema.index({ tenantId: 1, stockMovingId: 1 }, { unique: true })
-StockMovingSchema.index({ tenantId: 1, productId: 1 })
-StockMovingSchema.index({ tenantId: 1, warehouseId: 1 })
-StockMovingSchema.index({ tenantId: 1, referenceType: 1, referenceId: 1 })
 
-export const StockMoving = mongoose.model<IStockMoving>(
-	'StockMovings',
-	StockMovingSchema,
-)
+export const StockMoving = defineModel('StockMovings', StockMovingSchema)

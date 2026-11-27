@@ -1,5 +1,5 @@
-import mongoose, { Document, Schema } from 'mongoose'
-import { tenantScopedSchema } from '../shared/mongodb/tenantScopedModel'
+import { defineModel, Schema } from '../db/modelSchema'
+import { tenantScopedSchema } from '../shared/documents/tenantScopedModel'
 import {
 	InvoicePaymentStatus,
 	InvoicePaymentType,
@@ -41,7 +41,7 @@ export interface IBuyingInvoiceCurrencyAmount {
 	discount: number
 }
 
-export interface IBuyingInvoice extends Document {
+export interface IBuyingInvoice {
 	tenantId: string
 	buyingInvoiceId: string
 	invoiceNumber: string
@@ -76,12 +76,19 @@ export interface IBuyingInvoice extends Document {
 	}
 }
 
-const BuyingInvoiceItemSchema = new Schema<IBuyingInvoiceItem>(
+const BuyingInvoiceItemSchema = new Schema(
 	{
 		productId: { type: String, required: true, trim: true },
 		name: { type: String, required: true, trim: true },
 		barcode: { type: String, trim: true },
-		quantity: { type: Number, required: true, min: 1 },
+		quantity: {
+			type: Number,
+			required: true,
+			validate: {
+				validator: (value: number) => value > 0,
+				message: 'quantity must be greater than 0',
+			},
+		},
 		unit: { type: String, trim: true },
 		unitPrice: { type: Number, required: true, min: 0 },
 		discount: { type: Number, min: 0, default: 0 },
@@ -93,7 +100,7 @@ const BuyingInvoiceItemSchema = new Schema<IBuyingInvoiceItem>(
 	{ _id: false },
 )
 
-const BuyingInvoiceCashTenderSchema = new Schema<IBuyingInvoiceCashTender>(
+const BuyingInvoiceCashTenderSchema = new Schema(
 	{
 		currencyId: { type: String, required: true, trim: true },
 		tenderedAmount: { type: Number, required: true, min: 0 },
@@ -103,25 +110,24 @@ const BuyingInvoiceCashTenderSchema = new Schema<IBuyingInvoiceCashTender>(
 	{ _id: false },
 )
 
-const BuyingInvoiceCurrencyAmountSchema =
-	new Schema<IBuyingInvoiceCurrencyAmount>(
-		{
-			currencyId: { type: String, required: true, trim: true },
-			name: { type: String, required: true, trim: true },
-			internalCode: { type: String, trim: true, uppercase: true },
-			exchangeRate: { type: Number, required: true, min: 0 },
-			isPrimary: { type: Boolean, default: false },
-			amount: { type: Number, required: true, min: 0 },
-			paidAmount: { type: Number, required: true, min: 0 },
-			remainingAmount: { type: Number, required: true, min: 0 },
-			subtotal: { type: Number, required: true, min: 0 },
-			tax: { type: Number, required: true, min: 0 },
-			discount: { type: Number, required: true, min: 0 },
-		},
-		{ _id: false },
-	)
+const BuyingInvoiceCurrencyAmountSchema = new Schema(
+	{
+		currencyId: { type: String, required: true, trim: true },
+		name: { type: String, required: true, trim: true },
+		internalCode: { type: String, trim: true, uppercase: true },
+		exchangeRate: { type: Number, required: true, min: 0 },
+		isPrimary: { type: Boolean, default: false },
+		amount: { type: Number, required: true, min: 0 },
+		paidAmount: { type: Number, required: true, min: 0 },
+		remainingAmount: { type: Number, required: true, min: 0 },
+		subtotal: { type: Number, required: true, min: 0 },
+		tax: { type: Number, required: true, min: 0 },
+		discount: { type: Number, required: true, min: 0 },
+	},
+	{ _id: false },
+)
 
-const BuyingInvoiceSchema: Schema<IBuyingInvoice> = new mongoose.Schema(
+const BuyingInvoiceSchema = new Schema(
 	{
 		buyingInvoiceId: {
 			type: String,
@@ -215,10 +221,5 @@ const BuyingInvoiceSchema: Schema<IBuyingInvoice> = new mongoose.Schema(
 )
 
 tenantScopedSchema(BuyingInvoiceSchema)
-BuyingInvoiceSchema.index({ tenantId: 1, invoiceNumber: 1 })
-BuyingInvoiceSchema.index({ tenantId: 1, warehouseId: 1 })
 
-export const BuyingInvoice = mongoose.model<IBuyingInvoice>(
-	'BuyingInvoice',
-	BuyingInvoiceSchema,
-)
+export const BuyingInvoice = defineModel('BuyingInvoice', BuyingInvoiceSchema)

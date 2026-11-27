@@ -1,0 +1,263 @@
+import type { Model } from '../../db/modelSchema'
+import { RequestContext } from '../types'
+import { TenantResource, ensureTenantAccess, getTenantContext } from '../tenant'
+import { BusinessLogicError } from '../../middleware/errorHandler'
+import { ERROR_CODES } from '../errorCodes'
+import logger, { EntityType } from '../logger/logger'
+import { COLLECTION_NAMES } from '../general'
+import { deleteDocs, insertDoc, updateDoc } from '../../db/docs'
+import {
+	whereOf,
+	pgDeleteMany,
+	pgFind,
+	pgFindOne,
+	Sort,
+} from '../../db/filterQuery'
+import type { DbTx } from '../../db'
+import { specForModel } from '../../db/docs'
+
+export type EntityModel = Model
+
+const STRING_AUDIT_RESOURCES = new Set<TenantResource>([
+	COLLECTION_NAMES.REPORTS,
+])
+
+const RESOURCE_ID_FIELD: Record<TenantResource, string> = {
+	[COLLECTION_NAMES.PRODUCTS]: 'productId',
+	[COLLECTION_NAMES.CATEGORIES]: 'categoryId',
+	[COLLECTION_NAMES.PROJECTS]: 'projectId',
+	[COLLECTION_NAMES.INVOICES]: 'invoiceId',
+	[COLLECTION_NAMES.BUYING_INVOICES]: 'buyingInvoiceId',
+	[COLLECTION_NAMES.INVENTORY]: 'inventoryId',
+	[COLLECTION_NAMES.REPORTS]: 'reportId',
+	[COLLECTION_NAMES.DAILY_ACTIONS]: 'actionId',
+	[COLLECTION_NAMES.SUPPLIERS]: 'supplierId',
+	[COLLECTION_NAMES.CUSTOMERS]: 'customerId',
+	[COLLECTION_NAMES.EXPENSES]: 'expenseId',
+	[COLLECTION_NAMES.CURRENCIES]: 'currencyId',
+	[COLLECTION_NAMES.UNITS]: 'unitId',
+	[COLLECTION_NAMES.PARTNERS]: 'partnerId',
+	[COLLECTION_NAMES.BRANDS]: 'brandId',
+	[COLLECTION_NAMES.SHELVES]: 'shelfId',
+	[COLLECTION_NAMES.WAREHOUSES]: 'warehouseId',
+	[COLLECTION_NAMES.STOCK_MOVINGS]: 'stockMovingId',
+	[COLLECTION_NAMES.SYNC_MUTATIONS]: 'clientMutationId',
+	[COLLECTION_NAMES.USERS]: '_id',
+	[COLLECTION_NAMES.TENANTS]: '_id',
+	[COLLECTION_NAMES.EMPLOYEES]: 'employeeId',
+	[COLLECTION_NAMES.LABEL_TEMPLATES]: 'templateId',
+}
+
+export const omitIdentityFields = (payload: Record<string, unknown>) => {
+	const next = { ...payload }
+
+	delete next.tenantId
+	delete next.createdBy
+	delete next.updatedBy
+
+	return next
+}
+
+const getUserDisplayName = (requestContext: RequestContext) =>
+	`${requestContext.user?.firstName ?? ''} ${requestContext.user?.lastName ?? ''}`.trim()
+
+const buildCreatedBy = (
+	requestContext: RequestContext,
+	resource: TenantResource,
+) => {
+	const userId = requestContext.userId ?? ''
+
+	if (STRING_AUDIT_RESOURCES.has(resource)) {
+		return userId
+	}
+
+	return {
+		_id: userId,
+		displayName: getUserDisplayName(requestContext),
+		role: requestContext.user?.role ?? requestContext.role,
+		createdAt: new Date(),
+	}
+}
+
+const buildUpdatedBy = (
+	requestContext: RequestContext,
+	resource: TenantResource,
+) => {
+	const userId = requestContext.userId ?? ''
+
+	if (STRING_AUDIT_RESOURCES.has(resource)) {
+		return userId
+	}
+
+	return {
+		_id: userId,
+		displayName: getUserDisplayName(requestContext),
+		role: requestContext.user?.role ?? requestContext.role,
+		updatedAt: new Date(),
+	}
+}
+
+export const getDocuments = async <T>(
+	requestContext: RequestContext,
+	collectionName: TenantResource,
+	model: EntityModel,
+	sort: Sort,
+): Promise<T[]> => {
+	await ensureTenantAccess(requestContext, collectionName)
+	const tenantContext = getTenantContext(requestContext)
+
+	return (await pgFind(model, tenantContext.tenantId, {}, { sort })) as T[]
+}
+
+export const getDocumentByField = async <T>(
+	requestContext: RequestContext,
+	resource: TenantResource,
+	model: EntityModel,
+	{ fieldName, fieldValue }: Record<string, string>,
+	session?: DbTx,
+): Promise<T | null> => {
+	await ensureTenantAccess(requestContext, resource)
+	const tenantContext = getTenantContext(requestContext)
+
+	return (await pgFindOne(
+		model,
+		tenantContext.tenantId,
+		{ [fieldName]: fieldValue },
+		{ db: session },
+	)) as T | null
+}
+
+export const createDocument = async (
+	requestContext: RequestContext,
+	resource: TenantResource,
+	model: EntityModel,
+	payload: Record<string, unknown>,
+	session?: DbTx,
+): Promise<{ _id: string }> => {
+	logger.debug(`Starting createDocument for resource: ${resource}`, {
+		entity: EntityType.DATABASE,
+		userId: requestContext.userId,
+		payload,
+	})
+
+	await ensureTenantAccess(requestContext, resource)
+
+	const tenantContext = getTenantContext(requestContext)
+
+	logger.debug('Tenant context resolved for createDocument', {
+		entity: EntityType.DATABASE,
+		tenantId: tenantContext.tenantId,
+		userId: requestContext.userId,
+	})
+
+	const documentToCreate = {
+		...payload,
+		tenantId: tenantContext.tenantId,
+		createdBy: buildCreatedBy(requestContext, resource),
+	}
+
+	logger.debug(`Creating document: ${JSON.stringify(documentToCreate)}`, {
+		entity: EntityType.DATABASE,
+	})
+
+	const created = await insertDoc(model, documentToCreate, session)
+
+	return { _id: String(created._id) }
+}
+
+export const updateDocument = async (
+	requestContext: RequestContext,
+	resource: TenantResource,
+	model: EntityModel,
+	id: string,
+	payload: Record<string, unknown>,
+	session?: DbTx,
+) => {
+	await ensureTenantAccess(requestContext, resource)
+	const tenantContext = getTenantContext(requestContext)
+
+	const idField = RESOURCE_ID_FIELD[resource]
+	const updatePayload = omitIdentityFields(payload)
+
+	const updated = await updateDoc(
+		model,
+		tenantContext.tenantId,
+		whereOf(specForModel(model).table, { [idField]: id }),
+		{
+			...updatePayload,
+			tenantId: tenantContext.tenantId,
+			updatedBy: buildUpdatedBy(requestContext, resource),
+		},
+		session,
+	)
+
+	if (!updated) {
+		throw new BusinessLogicError(
+			ERROR_CODES.DOCUMENTS.DOCUMENT_UPDATE_ERROR,
+			`${resource} not found.`,
+		)
+	}
+
+	return updated
+}
+
+export const deleteDocument = async (
+	requestContext: RequestContext,
+	resource: TenantResource,
+	model: EntityModel,
+	id: string,
+	session?: DbTx,
+) => {
+	await ensureTenantAccess(requestContext, resource)
+	const { tenantId } = getTenantContext(requestContext)
+
+	const idField = RESOURCE_ID_FIELD[resource]
+
+	// Locks then deletes: of two parallel deletes, the second finds nothing (like findOneAndDelete).
+	const table = specForModel(model).table
+	const [deleted] = await deleteDocs(
+		table,
+		tenantId,
+		whereOf(table, { [idField]: id }),
+		session,
+	)
+
+	if (!deleted) {
+		throw new BusinessLogicError(
+			ERROR_CODES.DOCUMENTS.DOCUMENT_DELETE_ERROR,
+			`${resource} not found.`,
+		)
+	}
+
+	return deleted
+}
+
+export const deleteDocuments = async (
+	requestContext: RequestContext,
+	resource: TenantResource,
+	model: EntityModel,
+	{
+		fieldName,
+		fieldValues,
+	}: {
+		fieldName: string
+		fieldValues: string[]
+	},
+) => {
+	await ensureTenantAccess(requestContext, resource)
+	const { tenantId } = getTenantContext(requestContext)
+
+	const valuesToDelete = Array.from(new Set(fieldValues))
+	const deleted = await pgDeleteMany(model, tenantId, {
+		[fieldName]: { $in: valuesToDelete },
+	})
+
+	if (deleted.deletedCount === 0) {
+		throw new BusinessLogicError(
+			ERROR_CODES.DOCUMENTS.DOCUMENT_DELETE_ERROR,
+			`${resource} not found.`,
+		)
+	}
+
+	return deleted
+}

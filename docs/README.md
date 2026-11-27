@@ -16,20 +16,24 @@ Before each implementation, read the matching files under [`architecture/`](arch
 
 ## Backlog (still open)
 
+Important now: the [invoice-number lock scan](backlog/postgres-audit.md) (`latestInvoiceSequence`),
+and [password reset](backlog/reset-pass.md) (in clarification — do not build the design in that file).
+
 | Area | File | Open work (short) |
 | --- | --- | --- |
-| Roadmap | [roadmap.md](backlog/roadmap.md) | Close the Postgres switch → remove Mongo (after 2026-12-04) → structure → clean code |
-| Postgres | [postgres-audit.md](backlog/postgres-audit.md) | Smoke findings S-1/5/7/8 + S-4 retest (row 2.5); Part B checks (indexes, security, backup 9.3/9.8, monitoring); proofs P1, P3–P10 |
-| QA | [smoke-test-plan.md](backlog/smoke-test-plan.md) | Smoke test from zero (★ = critical path) |
+| Roadmap | [roadmap.md](backlog/roadmap.md) | PG-MIG-4-AFTER is later → smoke → Mongo ops leftovers → structure → clean code |
+| Postgres | [postgres-audit.md](backlog/postgres-audit.md) | S-4 logout-all failed again; S-1/5/7/8; Part B checks; proofs P1, P3–P5, P8–P10. Backup 9.3 / 9.8 / P7 done |
+| QA | [smoke-test-plan.md](backlog/smoke-test-plan.md) | Smoke test from zero (★ = critical path). Row 2.5 failed (S-4) |
 | eLearning | [elearning-onboarding.md](backlog/elearning-onboarding.md) | EL-1 Welcome-page card linking to the PDF folder |
 | Warehouse | [warehouse-tickets.md](backlog/warehouse-tickets.md) | Polish only: WH-ARCH-1/3/7/9/10 |
-| Product / nav | [product.md](backlog/product.md) | Daily rename, unit exchange, optimistic UI, return/replace, import + profit follow-ups |
-| FE / offline | [later-tickets.md](backlog/later-tickets.md) | FE-NUM-1, FE-MONEY-1, FE-OFF-1, INV-SET-1, PROD-BARCODE-1 |
+| Product / nav | [product.md](backlog/product.md) | Daily rename, optimistic UI, return/replace, import + profit follow-ups |
+| FE / offline | [later-tickets.md](backlog/later-tickets.md) | FE-NUM-1 (grouped paste still wrong), FE-MONEY-1 |
 | Dashboard | [dashboard.md](backlog/dashboard.md) | RIVO nav rename, charts, activity, trends, DASH-030, Owner dashboard, SEC-001…003 |
-| RIVO | [reference/report-ai.md](reference/report-ai.md) | RA-BUG-1…7 + build-next list (kept in the reference) |
+| RIVO | [reference/report-ai.md](reference/report-ai.md) | RA-BUG-1, 3, 4 (still UTC), 5 (still mismatches), 6, 7 + build-next list. RA-BUG-2 is intended |
 | Permissions | [permissions-refactor.md](backlog/permissions-refactor.md) | PERM-1 session capabilities |
+| Performance | [perf-diagnostics.md](backlog/perf-diagnostics.md) | PERF-DIAG-1 temporary request-speed logging: deploy, collect 3–4 days, analyse, remove |
 | Auth | [rate-limit.md](backlog/rate-limit.md) | AUTH-RATE-1 login rate limit (Redis, real client IP) |
-| Auth | [reset-pass.md](backlog/reset-pass.md) | Password reset via Superadmin |
+| Auth | [reset-pass.md](backlog/reset-pass.md) | Password reset via Superadmin — in clarification, architecture not accepted |
 | Demo | [demo-tenant.md](backlog/demo-tenant.md) | Self-service demo tenants (not started; spec predates Postgres) |
 
 ## Reference (shipped — read before changing)
@@ -38,16 +42,20 @@ Before each implementation, read the matching files under [`architecture/`](arch
 | --- | --- |
 | [databases.md](reference/databases.md) | Local / test / staging databases, migrations, stress |
 | [warehouse.md](reference/warehouse.md) | ACL, working scope, combined inventory, catalog Redis, transfers, smoke |
+| [stock-count.md](reference/stock-count.md) | Warehouse stock count: scan, expected count, cards, Excel, Inventory done |
 | [total-profit.md](reference/total-profit.md) | Total Profit / COGS / `profitReliable` / WAC |
 | [cash-accounts.md](reference/cash-accounts.md) | Cash ledger, tenders, offline balances, transfers, exchange |
 | [party-activity.md](reference/party-activity.md) | Party modal, FX summaries, opening balance, activity |
 | [dashboard.md](reference/dashboard.md) | Tenant Dashboard shell + live KPIs |
 | [product-import.md](reference/product-import.md) | Excel product import |
 | [report-ai.md](reference/report-ai.md) | RIVO: what it can / will add / bugs + how to fix |
+| [product-movements.md](reference/product-movements.md) | Product modal stock movement history: running balance, colors, SEE gating |
 | [master-data-delete.md](reference/master-data-delete.md) | Hard delete + block reasons (online) |
+| [master-data-rename.md](reference/master-data-rename.md) | Inline name edit for parties, categories, projects (online) |
 | [backup.md](reference/backup.md) | Tenant backup: dataVersion, queue/worker, archive v2, drivers, restore |
 | [web-app-update.md](reference/web-app-update.md) | Stale client after deploy (nginx + shell reload) |
 | [business-day.md](reference/business-day.md) | Business time zone (`BUSINESS_TIME_ZONE`, default Asia/Amman): what a day filter / "today" means |
+| [advertisements.md](reference/advertisements.md) | Superadmin advertisement popup: one live, "I have seen" per user, show again, stop |
 
 ## Architecture
 

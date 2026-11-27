@@ -84,6 +84,7 @@ import QuickEntryModal, {
 	type QuickEntryModalMode,
 } from '../SellingInvoice/QuickEntryModal'
 import type { SellingInvoiceStatus } from '../SellingInvoice/types'
+import { todayInvoiceListParams } from '../SellingInvoice/utils'
 import { useInvoiceDisplayCurrency } from '../SellingInvoice/useInvoiceDisplayCurrency'
 import { useInvoiceDocumentExport } from '../SellingInvoice/useInvoiceDocumentExport'
 import { getApiErrorMessage } from '../../offline/getApiErrorMessage'
@@ -253,14 +254,16 @@ const PartyActivityTable = ({
 		{ supplierId: buyingSupplierId, status: invoiceStatus },
 		{ skip: skipBuying },
 	)
+	// frozen at first render so the cache key stays the same past midnight
+	const [todayListParams] = useState(todayInvoiceListParams)
 	const { data: sellingCreateMeta, isError: isSellingCreateError } =
-		useGetSellingInvoicesQuery(undefined, {
+		useGetSellingInvoicesQuery(todayListParams, {
 			skip:
 				createInvoice !== 'selling' ||
 				sellingResponse?.nextInvoiceNumber != null,
 		})
 	const { data: buyingCreateMeta, isError: isBuyingCreateError } =
-		useGetBuyingInvoicesQuery(undefined, {
+		useGetBuyingInvoicesQuery(todayListParams, {
 			skip:
 				createInvoice !== 'buying' || buyingResponse?.nextInvoiceNumber != null,
 		})

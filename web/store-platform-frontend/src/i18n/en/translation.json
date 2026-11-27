@@ -119,7 +119,10 @@
 				"totalPayable": "What we owe customers and suppliers, from their invoices and entries. Partners are not included.",
 				"bestSellerProducts": "The five products with the highest quantity sold in the selected date range.",
 				"bestProfitProducts": "The five products with the highest profit in the selected date range. Profit uses known cost only, so a highlighted profit card means this ranking is incomplete.",
-				"inventoryWarnings": "Counts from the latest daily product digest. Low stock follows your warehouse access. Marking a bell notification as read does not clear these counts."
+				"inventoryWarnings": "Counts from the latest daily product digest. Low stock follows your warehouse access. Marking a bell notification as read does not clear these counts.",
+				"salesByCategory": "Net sales per product category in the selected date range. Products without a category are grouped together.",
+				"salesByMonth": "Sales per month for the 12 months up to the end date of the selected range.",
+				"salesProfit7Days": "Daily sales and profit for the {{count}} days up to the end date of the selected range. A highlighted note means some sold items have no cost, so profit is not complete."
 			}
 		},
 		"kpis": {
@@ -188,41 +191,18 @@
 		"charts": {
 			"salesByCategory": "Sales by category",
 			"salesByMonth": "Sales by month",
-			"salesProfit7Days": "Sales & profit — last 7 days",
+			"salesProfit7Days": "Sales & profit — last {{count}} days",
+			"dayCountOption": "{{count}} days",
 			"series": {
 				"sales": "Sales",
 				"profit": "Profit"
 			},
-			"mockCategories": {
-				"electronics": "Electronics",
-				"food": "Food",
-				"clothing": "Clothing",
-				"toys": "Toys",
-				"other": "Other"
-			},
-			"mockMonths": {
-				"jan": "Jan",
-				"feb": "Feb",
-				"mar": "Mar",
-				"apr": "Apr",
-				"may": "May",
-				"jun": "Jun",
-				"jul": "Jul",
-				"aug": "Aug",
-				"sep": "Sep"
-			},
-			"mockDays": {
-				"mon": "Mon",
-				"tue": "Tue",
-				"wed": "Wed",
-				"thu": "Thu",
-				"fri": "Fri",
-				"sat": "Sat",
-				"sun": "Sun"
-			}
+			"uncategorized": "Uncategorized",
+			"other": "Other",
+			"noSales": "No sales in this period"
 		},
 		"inventory": {
-			"soldCount": "{{count}} selling",
+			"soldCount": "{{quantity}} selling",
 			"supplier": "Supplier",
 			"cards": {
 				"inventoryWarnings": "Inventory warnings",
@@ -408,10 +388,12 @@
 			"invoiceAiDescription": "Read supplier invoices and match products with AI.",
 			"backup": "Cloud backup",
 			"backupDescription": "Encrypted tenant backups to Google Drive, Dropbox or OneDrive with manual restore.",
-			"employeesDescription": "Employee profiles, schedules, and salary."
+			"employeesDescription": "Employee profiles, schedules, and salary.",
+			"stockCountDescription": "Count a warehouse by scanning; Inventory done can set stock to exactly what was counted."
 		},
 		"backupRetentionCount": "Backups to keep:",
-		"backupRetentionInvalid": "Backups to keep must be a whole number between 1 and {{max}}."
+		"backupRetentionInvalid": "Backups to keep must be a whole number between 1 and {{max}}.",
+		"sectionTitle": "Tenants"
 	},
 	"login": {
 		"welcomeBack": "Welcome Back",
@@ -1009,6 +991,8 @@
 				"editItem": "Edit selling price",
 				"saveFailed": "Failed to save invoice. Please try again.",
 				"saveSuccess": "Invoice saved successfully.",
+				"printAfterSave": "Print after save",
+				"printAfterSaveFailed": "Invoice saved, but printing failed. Allow pop-ups for this site or print it from the invoice list.",
 				"newDraftTab": "Start another invoice",
 				"draftTab": "Draft {{index}}",
 				"closeDraftTab": "Close draft",
@@ -1021,6 +1005,17 @@
 					"price": "Unit Price",
 					"discount": "Discount",
 					"total": "Total"
+				}
+			},
+			"filters": {
+				"period": "Period",
+				"type": "Type",
+				"status": "Status",
+				"periods": {
+					"today": "Today",
+					"currentMonth": "Current month",
+					"lastMonth": "Last month",
+					"custom": "Custom"
 				}
 			}
 		},
@@ -1165,7 +1160,11 @@
 			"logoUrlHint": "Upload an image. It is stored with the invoice and printed on the PDF.",
 			"qrUrl": "Contact QR code",
 			"qrUrlHint": "Upload an image of the QR code. It appears to the right of the invoice totals.",
-			"footerNote": "Footer note"
+			"footerNote": "Footer note",
+			"printFormatTitle": "Default print format",
+			"printFormatDescription": "Used by Print and by \"Print after save\" on new invoices. Download PDF is always A4.",
+			"printFormatA4": "A4 invoice (PDF)",
+			"printFormatReceipt80mm": "Receipt roll (80 mm thermal printer)"
 		},
 		"productsSettings": {
 			"productsPerPage": "Products Per Page",
@@ -1291,6 +1290,35 @@
 				"deleteSuccess": "Warehouse movement deleted.",
 				"deleteError": "Could not delete this warehouse movement.",
 				"movementOffline": "Warehouse movement is not available in offline mode."
+			},
+			"movements": {
+				"title": "Stock movements",
+				"onlineOnly": "Stock movements are available online only.",
+				"loadFailed": "Could not load stock movements.",
+				"empty": "No stock movements yet.",
+				"kinds": {
+					"selling": "Selling",
+					"buying": "Buying",
+					"reversal": "Reversal",
+					"transfer": "Transfer",
+					"adjustment": "Adjustment",
+					"opening": "Opening stock"
+				},
+				"columns": {
+					"date": "Date",
+					"movementType": "Movement type",
+					"invoiceNumber": "Invoice no.",
+					"party": "Customer / Supplier",
+					"quantity": "Quantity",
+					"unitPrice": "Unit price",
+					"stockAfter": "Stock after",
+					"stockValueAfter": "Stock value after",
+					"paymentType": "Payment type",
+					"warehouse": "Warehouse",
+					"createdBy": "User",
+					"lastUpdate": "Last update"
+				},
+				"showing": "Showing {{start}} to {{end}} of {{total}} movements"
 			}
 		},
 		"columnConfig": {
@@ -1355,6 +1383,8 @@
 			"lowStockDigestEmpty": "No products from this snapshot remain.",
 			"releaseNotes": "Release Notes",
 			"settings": "Settings",
+			"home": "Home",
+			"privacyPolicy": "Privacy Policy",
 			"menu": "Menu",
 			"greeting": "Hello, {{userName}}",
 			"logout": "Logout",
@@ -1448,7 +1478,7 @@
 				"RESTORE_ERROR": "Restoring the data failed.",
 				"RESTORE_IN_PROGRESS": "Skipped because a restore was running.",
 				"WORKER_TIMEOUT": "The backup took too long and was stopped.",
-				"MONGODB_ERROR": "Reading the store data failed.",
+				"DATABASE_ERROR": "Reading the store data failed.",
 				"BACKUP_SERIALIZATION_ERROR": "Creating the backup file failed.",
 				"ENCRYPTION_ERROR": "Encrypting the backup failed."
 			}
@@ -1465,7 +1495,7 @@
 		"requestRenewal": "Request Subscription Renewal",
 		"submitRequest": "Request Renewal",
 		"dismiss": "Dismiss",
-		"contactIntro": "Welcome back! 👋 We are glad you are staying with Rivo. To renew your subscription, simply pay via PayPal by scanning the QR code below.",
+		"contactIntro": "Welcome back! 👋 We are glad you are staying with Rivo. To renew your subscription, simply pay via ShamCash by scanning the QR code below.",
 		"superadminContact": "Superadmin Contact",
 		"name": "Name",
 		"email": "Email",
@@ -1572,6 +1602,34 @@
 			"feature": "Something new the user can do.",
 			"change": "Existing behavior that works differently.",
 			"bug_fix": "A defect that was corrected."
+		},
+		"advertisements": {
+			"title": "Advertisements",
+			"create": "New advertisement",
+			"editTitle": "Edit advertisement",
+			"body": "Text",
+			"image": "Image (optional)",
+			"imageHint": "PNG or JPEG, up to 1.2 MB.",
+			"oneLiveHint": "Only one advertisement can be live. Stop the live one before you send another. Users see it as a popup until they click \"I have seen\".",
+			"empty": "No advertisements yet.",
+			"updatedAt": "Last change",
+			"save": "Save",
+			"send": "Send",
+			"stop": "Stop",
+			"showAgain": "Show again",
+			"showAgainConfirm": "Show this advertisement again to everyone, including people who already confirmed it?",
+			"deleteTitle": "Delete advertisement",
+			"deleteConfirm": "Delete this advertisement? If it is live, the popup disappears for everyone. This cannot be undone.",
+			"iHaveSeen": "I have seen",
+			"status": {
+				"draft": "Draft",
+				"live": "Live",
+				"stopped": "Stopped"
+			},
+			"errors": {
+				"ADVERTISEMENT_ALREADY_LIVE": "Another advertisement is live. Stop it before you send this one.",
+				"ADVERTISEMENT_NOT_LIVE": "This advertisement is not live anymore. Reload the page."
+			}
 		}
 	},
 	"imageUpload": {
@@ -1582,6 +1640,8 @@
 		"notDirect": "This link is not a direct image. Upload the image file instead."
 	},
 	"common": {
+		"renameFailed": "Could not save the name.",
+		"renameRefused": "Could not save the name. It is empty or already in use.",
 		"onlineOnly": "Online only",
 		"note": "Note",
 		"beta": "Beta",
@@ -1688,11 +1748,88 @@
 		"pushPartialFailedDescription": "{{synced}} synced, {{failed}} failed. Please review and retry.",
 		"retryPush": "Retry",
 		"pendingChanges": "{{count}} change(s) pending sync",
+		"reviewChanges": "Review",
+		"pendingTitle": "Waiting changes",
+		"pendingEmpty": "Nothing is waiting to sync.",
+		"pendingLoadFailed": "Could not load the waiting changes.",
+		"operation": {
+			"create": "Create",
+			"update": "Update",
+			"delete": "Delete"
+		},
+		"outboxStatus": {
+			"pending": "Waiting",
+			"failed": "Failed"
+		},
+		"entity": {
+			"invoice": "Selling invoice",
+			"buyingInvoice": "Buying invoice",
+			"product": "Product",
+			"inventory": "Stock",
+			"customer": "Customer",
+			"supplier": "Supplier",
+			"partner": "Partner",
+			"category": "Category",
+			"brand": "Brand",
+			"shelf": "Shelf",
+			"warehouse": "Warehouse",
+			"expense": "Expense",
+			"dailyAction": "Daily entry",
+			"cashTransfer": "Cash transfer",
+			"cashExchange": "Cash exchange",
+			"currency": "Currency",
+			"unit": "Unit",
+			"userSettings": "User settings",
+			"currencySettings": "Currency settings",
+			"invoiceSettings": "Invoice settings"
+		},
 		"conflictTitle": "Sync conflicts",
 		"conflictMessage": "Some changes could not be synced. Please review.",
 		"insufficientStockTitle": "Insufficient stock",
 		"insufficientStockMessage": "This transaction would result in an oversell and cannot be completed.",
 		"insufficientStockItem": "{{name}}: requested {{requested}}, available {{available}}",
-		"unsyncedLogoutWarning": "You have unsynced changes. Are you sure you want to log out?"
+		"unsyncedLogoutWarning": "You have unsynced changes. Are you sure you want to log out?",
+		"noInternet": "No internet connection. Check your Wi‑Fi or network."
+	},
+	"stockCount": {
+		"title": "Stock count",
+		"needsOneWarehouse": "A stock count needs exactly one warehouse. Select a single warehouse at the top. In combined view, Inventory done cannot change stock.",
+		"needsConnection": "Counting needs an internet connection. Reconnect to continue the count.",
+		"startHint": "Count one warehouse: scan or search each product and type the number you count. You can stop and continue later.",
+		"start": "Start count",
+		"exportLast": "Export last count",
+		"exportExcel": "Export Excel",
+		"inventoryDone": "Inventory done",
+		"expected": "Expected",
+		"stockNow": "Stock now",
+		"count": "Count",
+		"savedCount": "Saved count",
+		"correct": "Correct",
+		"save": "Save",
+		"invalidCount": "Enter a number from 0 to 999,999. Use a dot for fractions (10.5).",
+		"alreadyScanned": "This product is already on the count sheet. You can correct the count.",
+		"noLines": "No products counted yet",
+		"scannedProducts": "Scanned products",
+		"scannedCost": "Scanned cost",
+		"scannedSell": "Scanned sell value",
+		"withoutCost": "{{missing}} without cost",
+		"withoutSellPrice": "{{missing}} without sell price",
+		"closeExplainApply": "Apply to stock makes this warehouse match the count: each scanned product gets the difference found at scan time.",
+		"closeExplainUnscanned": "{{missing}} products that were not scanned still have stock in this warehouse. Apply to stock sets them to 0.",
+		"applyToStock": "Apply to stock",
+		"closeWithoutApply": "Close without changing stock",
+		"appliedSuccess": "Count applied to stock.",
+		"closedSuccess": "Count closed. Stock was not changed.",
+		"errors": {
+			"generic": "The stock count could not be loaded or saved. Please try again.",
+			"STOCK_COUNT_NOT_OPEN": "This count was already closed. Reload the page to see the current state.",
+			"STOCK_COUNT_UNSCANNED_CHANGED": "Another user or a sale changed the list of products that will be set to 0. Check the new list, then apply again.",
+			"STOCK_COUNT_EXPECTED_CHANGED": "Stock for this product changed while the form was open (a sale or purchase). Expected now shows the new number. Check the count and save again."
+		}
+	},
+	"apiErrors": {
+		"FIELD_IN_NOT_VALID_FORMAT": "Some of the entered data is not valid, for example a quantity or a price. Please check it and try again.",
+		"INTERNAL_SERVER_ERROR": "Something went wrong on the server. Please check whether it was saved before trying again.",
+		"DATA_CONFLICT": "This conflicts with data that already exists or was just changed. Reload and try again."
 	}
 }

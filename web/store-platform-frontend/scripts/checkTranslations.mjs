@@ -204,6 +204,12 @@ for (const { locale, path } of localeFiles) {
 	}
 }
 
+// i18next plural forms (e.g. Arabic `_few` / `_many`) are only needed by some languages.
+const PLURAL_SUFFIX_PATTERN = /_(zero|one|two|few|many|other)$/
+const isPluralFormOf = (key, referenceKeys) =>
+	PLURAL_SUFFIX_PATTERN.test(key) &&
+	referenceKeys.get(key.replace(PLURAL_SUFFIX_PATTERN, '')) === 'leaf'
+
 const referenceLocale = 'en'
 const referenceKeys = localeKeys.get(referenceLocale)
 if (!referenceKeys) {
@@ -220,7 +226,7 @@ if (!referenceKeys) {
 			}
 		}
 		for (const key of keys.keys()) {
-			if (!referenceKeys.has(key)) {
+			if (!referenceKeys.has(key) && !isPluralFormOf(key, referenceKeys)) {
 				errors.push(
 					`${path}: extra translation key not in ${referenceLocale}: "${key}"`,
 				)

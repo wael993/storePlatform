@@ -1,7 +1,7 @@
-import mongoose, { Document, Schema } from 'mongoose'
-import { tenantScopedSchema } from '../shared/mongodb/tenantScopedModel'
+import { defineModel, Schema } from '../db/modelSchema'
+import { tenantScopedSchema } from '../shared/documents/tenantScopedModel'
 
-export interface ISyncMutation extends Document {
+export interface ISyncMutation {
 	tenantId: string
 	clientMutationId: string
 	entity: string
@@ -11,7 +11,7 @@ export interface ISyncMutation extends Document {
 	processedAt: Date
 }
 
-const SyncMutationSchema: Schema<ISyncMutation> = new mongoose.Schema(
+const SyncMutationSchema = new Schema(
 	{
 		clientMutationId: {
 			type: String,
@@ -28,11 +28,7 @@ const SyncMutationSchema: Schema<ISyncMutation> = new mongoose.Schema(
 )
 
 tenantScopedSchema(SyncMutationSchema)
-SyncMutationSchema.index({ tenantId: 1, clientMutationId: 1 }, { unique: true })
 
-export const SyncMutation = mongoose.model<ISyncMutation>(
-	'SyncMutation',
-	SyncMutationSchema,
-)
+export const SyncMutation = defineModel('SyncMutation', SyncMutationSchema)
 
 export default SyncMutation

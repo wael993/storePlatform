@@ -1,13 +1,9 @@
 import {
 	ArrowForwardIcon,
 	CheckIcon,
-	ChevronDownIcon,
 	CloseIcon,
 	HamburgerIcon,
 	LockIcon,
-	SettingsIcon,
-	StarIcon,
-	ViewIcon,
 } from '@chakra-ui/icons'
 import {
 	Avatar,
@@ -15,12 +11,37 @@ import {
 	Box,
 	Divider,
 	Flex,
+	Icon,
 	IconButton,
 	Portal,
 	Text,
 	useDisclosure,
 } from '@chakra-ui/react'
-import { ReactElement, useEffect } from 'react'
+import { useEffect } from 'react'
+import type { IconType } from 'react-icons'
+import {
+	FiBarChart2,
+	FiBell,
+	FiBox,
+	FiBriefcase,
+	FiCheckSquare,
+	FiCircle,
+	FiFileText,
+	FiGrid,
+	FiLayers,
+	FiLink,
+	FiPieChart,
+	FiPlusSquare,
+	FiRefreshCw,
+	FiSettings,
+	FiSliders,
+	FiTag,
+	FiTruck,
+	FiUpload,
+	FiUser,
+	FiUserCheck,
+	FiUsers,
+} from 'react-icons/fi'
 import { useTranslation } from 'react-i18next'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { getRouteLabel, RoutePaths } from '../shared/routes'
@@ -78,11 +99,7 @@ const styles = {
 	menuPanel: {
 		position: 'fixed',
 		top: 'var(--layout-topbar-height, 4rem)',
-		left: 0,
-		right: 0,
-		insetInlineStart: 0,
-		insetInlineEnd: 0,
-		width: '100%',
+		width: { base: '100%', md: '22rem' },
 		maxW: '100vw',
 		height: 'calc(100dvh - var(--layout-topbar-height, 4rem))',
 		bg: 'white',
@@ -90,6 +107,15 @@ const styles = {
 		zIndex: 1500,
 		p: 5,
 		boxShadow: '0 12px 28px rgba(15, 23, 42, 0.12)',
+	},
+	backdrop: {
+		position: 'fixed',
+		top: 'var(--layout-topbar-height, 4rem)',
+		left: 0,
+		right: 0,
+		bottom: 0,
+		bg: 'blackAlpha.300',
+		zIndex: 1499,
 	},
 	menuGroupTitle: {
 		px: 0,
@@ -101,22 +127,27 @@ const styles = {
 	},
 } satisfies StylesObject
 
-const getNavigationIcon = (path: string, isActive: boolean): ReactElement => {
-	const iconProps = {
-		sx: {
-			...styles.menuIcon,
-			...(isActive ? styles.activeMenuIcon : {}),
-		},
-	}
-
-	switch (path) {
-		case RoutePaths.PRODUCTS:
-			return <ViewIcon {...iconProps} />
-		case RoutePaths.SETTINGS:
-			return <SettingsIcon {...iconProps} />
-		default:
-			return <StarIcon {...iconProps} />
-	}
+// One icon per page; the top bar quick nav uses the same icons.
+export const navigationIconByPath: Record<string, IconType> = {
+	[RoutePaths.ROOT]: FiGrid,
+	[RoutePaths.DASHBOARD]: FiBarChart2,
+	[RoutePaths.PRODUCTS]: FiBox,
+	[RoutePaths.STOCK_COUNT]: FiCheckSquare,
+	[RoutePaths.PROJECTS]: FiBriefcase,
+	[RoutePaths.CUSTOMERS]: FiUsers,
+	[RoutePaths.SUPPLIERS]: FiTruck,
+	[RoutePaths.SELLING_INVOICES]: FiFileText,
+	[RoutePaths.REPORTS]: FiPieChart,
+	[RoutePaths.CATEGORIES]: FiTag,
+	[RoutePaths.PARTNERS]: FiLink,
+	[RoutePaths.EMPLOYEES]: FiUserCheck,
+	[RoutePaths.USERS]: FiUser,
+	[RoutePaths.SETTINGS]: FiSettings,
+	[RoutePaths.ADD_NEW_TENANT]: FiPlusSquare,
+	[RoutePaths.TENANTS_LIST]: FiLayers,
+	[RoutePaths.RENEWAL_REQUESTS]: FiRefreshCw,
+	[RoutePaths.NEWSROOM_RELEASE_NOTES]: FiBell,
+	[RoutePaths.NEWSROOM_SETTINGS]: FiSliders,
 }
 
 const ServiceMenu = ({
@@ -149,11 +180,16 @@ const ServiceMenu = ({
 
 		const previousOverflow = document.body.style.overflow
 		document.body.style.overflow = 'hidden'
+		const closeOnEscape = (event: KeyboardEvent) => {
+			if (event.key === 'Escape') onClose()
+		}
+		document.addEventListener('keydown', closeOnEscape)
 
 		return () => {
 			document.body.style.overflow = previousOverflow
+			document.removeEventListener('keydown', closeOnEscape)
 		}
-	}, [isOpen])
+	}, [isOpen, onClose])
 
 	const handleNavigate = (path: string) => {
 		onClose()
@@ -186,8 +222,11 @@ const ServiceMenu = ({
 
 			{isOpen && (
 				<Portal>
+					<Box sx={styles.backdrop} onClick={onClose} aria-hidden />
 					<Box
 						sx={styles.menuPanel}
+						left={{ base: 0, md: isArabic ? 0 : 'auto' }}
+						right={{ base: 0, md: isArabic ? 'auto' : 0 }}
 						dir={isArabic ? 'rtl' : 'ltr'}
 						role="dialog"
 						aria-modal="true"
@@ -222,7 +261,13 @@ const ServiceMenu = ({
 											gap={4}
 										>
 											<Flex align="center" gap={4} minW={0}>
-												{getNavigationIcon(item.path, isActive)}
+												<Icon
+													as={navigationIconByPath[item.path] ?? FiCircle}
+													sx={{
+														...styles.menuIcon,
+														...(isActive ? styles.activeMenuIcon : {}),
+													}}
+												/>
 												<Flex align="center" gap={2} minW={0}>
 													<Text noOfLines={1}>
 														{getRouteLabel(item.path, item.label)}
@@ -282,7 +327,10 @@ const ServiceMenu = ({
 								}}
 								sx={styles.menuItem}
 							>
-								<Text>{t('productImport.topBarButton')}</Text>
+								<Flex align="center" w="full" gap={4}>
+									<Icon as={FiUpload} sx={styles.menuIcon} />
+									<Text>{t('productImport.topBarButton')}</Text>
+								</Flex>
 							</Box>
 						) : null}
 						{isSettingsVisible ? (
@@ -292,12 +340,9 @@ const ServiceMenu = ({
 								onClick={() => handleNavigate(RoutePaths.SETTINGS)}
 								sx={styles.menuItem}
 							>
-								<Flex align="center" justify="space-between" w="full" gap={4}>
-									<Flex align="center" gap={4}>
-										<SettingsIcon sx={styles.menuIcon} />
-										<Text>{t('components.topBar.settings')}</Text>
-									</Flex>
-									<ChevronDownIcon sx={styles.menuIcon} />
+								<Flex align="center" w="full" gap={4}>
+									<Icon as={FiSettings} sx={styles.menuIcon} />
+									<Text>{t('components.topBar.settings')}</Text>
 								</Flex>
 							</Box>
 						) : null}

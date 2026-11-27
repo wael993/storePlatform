@@ -2,6 +2,7 @@ import { createClient, RedisClientType } from 'redis'
 
 import { config } from '../../config/config'
 import logger from '../logger/logger'
+import { timeCacheCall, trackCacheLookup } from '../perfDiagnostics'
 
 class RedisCache {
 	private client: RedisClientType | null = null
@@ -94,7 +95,9 @@ class RedisCache {
 		}
 
 		try {
-			const value = await this.client.get(key)
+			const value = await timeCacheCall(this.client.get(key))
+
+			trackCacheLookup(key, Boolean(value))
 
 			if (!value) {
 				this.stats.misses += 1
@@ -125,7 +128,10 @@ class RedisCache {
 		}
 
 		try {
-			await this.client.set(key, JSON.stringify(value), { EX: ttlSeconds })
+			await timeCacheCall(
+				this.client.set(key, JSON.stringify(value), { EX: ttlSeconds }),
+			)
+
 			this.stats.sets += 1
 			logger.debug(`Cache SET key=${key} ttl=${ttlSeconds}`)
 		} catch (error: any) {
@@ -154,7 +160,9 @@ class RedisCache {
 		let generation: string
 
 		try {
-			generation = (await this.client.get(this.generationKey(tenantId))) ?? '0'
+			generation =
+				(await timeCacheCall(this.client.get(this.generationKey(tenantId)))) ??
+				'0'
 		} catch (error: any) {
 			this.stats.errors += 1
 			logger.warn(`Redis generation read failed: ${error.message}`)

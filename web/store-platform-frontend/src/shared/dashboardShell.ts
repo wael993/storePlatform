@@ -27,7 +27,7 @@ export const OVERVIEW_KPI_IDS = [
 
 export type OverviewKpiId = (typeof OVERVIEW_KPI_IDS)[number]
 
-/** DASH-005 Sales & Profit charts — Coming Soon mocks via ECharts. */
+/** DASH-005 Sales & Profit charts (live, ECharts). */
 export const SALES_PROFIT_CHART_IDS = [
 	'salesByCategory',
 	'salesByMonth',

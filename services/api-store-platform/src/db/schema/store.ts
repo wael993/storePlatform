@@ -350,6 +350,38 @@ export const stockMovings = store.table(
 	],
 )
 
+/** Warehouse stock count (docs/reference/stock-count.md). status: open | applied | closed. */
+export const stockCounts = store.table(
+	'stock_counts',
+	{
+		...base,
+		countId: text().notNull(),
+		warehouseId: text().notNull(),
+		status: text().notNull(),
+		closedAt: tz(),
+	},
+	t => [
+		uniqueIndex().on(t.tenantId, t.countId),
+		// one open count per warehouse; a racing second start hits 23505
+		uniqueIndex('stock_counts_one_open_per_warehouse')
+			.on(t.tenantId, t.warehouseId)
+			.where(sql`${t.status} = 'open'`),
+	],
+)
+
+/** One scanned product per count. expectedQuantity is the stock at the first scan. */
+export const stockCountLines = store.table(
+	'stock_count_lines',
+	{
+		...base,
+		countId: text().notNull(),
+		productId: text().notNull(),
+		expectedQuantity: numeric().notNull(),
+		countedQuantity: numeric().notNull(),
+	},
+	t => [uniqueIndex().on(t.tenantId, t.countId, t.productId)],
+)
+
 // ---------- cash ----------
 
 export const cashAccounts = store.table(
@@ -649,6 +681,7 @@ export const invoiceSettings = store.table('invoice_settings', {
 	logoUrl: text(),
 	qrUrl: text(),
 	footerNote: text(),
+	printFormat: text().notNull().default('A4'),
 	...timestamps,
 })
 

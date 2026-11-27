@@ -95,6 +95,13 @@ export default class SupplierRoutes {
 			)
 
 		app
+			.route(`${baseRoute}/suppliers/:id/name`)
+			.patch(
+				this.authorizationValidator.bind(this),
+				this.patchSupplierName.bind(this),
+			)
+
+		app
 			.route(`${baseRoute}/suppliers/:id`)
 			.get(this.authorizationValidator.bind(this), this.getSupplier.bind(this))
 			.patch(
@@ -173,6 +180,25 @@ export default class SupplierRoutes {
 			)
 
 			response.status(200).json(resp)
+		} catch (error: unknown) {
+			this.handleRouteError(error, 409, response)
+		}
+	}
+
+	private async patchSupplierName(
+		request: SupplierHttpRequest,
+		response: express.Response,
+	): Promise<void> {
+		const requestContext = this.getRequestContext(request)
+
+		try {
+			await this.supplierController.renameSupplier(
+				request.params.id,
+				request.body?.name,
+				requestContext,
+			)
+
+			response.status(204).send()
 		} catch (error: unknown) {
 			this.handleRouteError(error, 409, response)
 		}

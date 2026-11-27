@@ -1,5 +1,5 @@
 import { BusinessLogicError } from '../../middleware/errorHandler'
-import { pgFind, pgFindOne, pgFindOneAndUpdate } from '../../db/mongoQuery'
+import { pgFind, pgFindOne, pgFindOneAndUpdate } from '../../db/filterQuery'
 import { BuyingInvoice } from '../../models/BuyingInvoices'
 import { DailyAction } from '../../models/DailyAction'
 import { Invoice } from '../../models/Invoice'
@@ -7,11 +7,8 @@ import { Product } from '../../models/Products'
 import { Supplier, type ISupplier } from '../../models/Supplier'
 import { ERROR_CODES } from '../../shared/errorCodes'
 import logger, { EntityType } from '../../shared/logger/logger'
-import MongodbController from '../../shared/mongodb/mongodbController'
-import {
-	filterByWarehouseAcl,
-	warehouseAclMongoFilter,
-} from '../../shared/warehouseAccess'
+import DocumentController from '../../shared/documents/documentController'
+import { filterByWarehouseAcl } from '../../shared/warehouseAccess'
 import { loadCashCurrencyRates } from '../../shared/cashAccounts/posting'
 import CurrencySettings from '../../models/CurrencySettings'
 import {
@@ -23,11 +20,12 @@ import {
 import { COLLECTION_NAMES } from '../../shared/general'
 import { SEE } from '../../shared/seeCatalog'
 import { ensureSeeIds } from '../../shared/seePermissions'
+import { renameRecord } from '../../shared/renameRecord'
 import {
 	DeleteBlockReason,
 	stampDeleteAvailability,
 } from '../../shared/deleteBlock'
-import { ensureTenantAccess, getTenantContext } from '../../shared/tenant'
+import { getTenantContext } from '../../shared/tenant'
 import { resolveSyncClientId } from '../../shared/uuid'
 import {
 	CreateSupplierResponse,
@@ -37,11 +35,8 @@ import {
 	RequestContext,
 } from '../../shared/types'
 import { DailyActionResponse, SuppliersResponse } from '../../shared/types/api'
-import {
-	filterSupplierRelatedActions,
-	groupInvoicesByPartyId,
-	mapSuppliers,
-} from '../mappings/mapper'
+import { mapSuppliers } from '../mappings/mapper'
+import { loadPartyLedger, supplierPayable } from '../mappings/partyLedger'
 
 export type SupplierInvoiceCollaborator = {
 	getDailyActions(
@@ -80,7 +75,7 @@ export const omitPayableIfHidden = (
 
 export default class SupplierController {
 	constructor(
-		private mongoDbClient: MongodbController,
+		private documentController: DocumentController,
 		private invoiceCollaborator: SupplierInvoiceCollaborator,
 	) {}
 
@@ -98,59 +93,24 @@ export default class SupplierController {
 		// not cached: totals depend on the caller's warehouse scope
 		const tenantId = this.getTenantId(requestContext)
 
-		const suppliers = await this.mongoDbClient.getDocuments({
+		const suppliers = await this.documentController.getDocuments({
 			requestContext,
 			collectionName: COLLECTION_NAMES.SUPPLIERS,
 			model: Supplier,
 			sort: { createdAt: 'desc' },
 		})
 
-		// ACL scope, same as the detail page; other warehouses' invoices stay in Postgres
-		const warehouseAcl = warehouseAclMongoFilter(requestContext) ?? {}
-		const dailyActions = await this.invoiceCollaborator.getDailyActions(
+		const ledger = await loadPartyLedger(
 			requestContext,
-			{},
-			'acl',
+			this.invoiceCollaborator,
 		)
-
-		await ensureTenantAccess(requestContext, COLLECTION_NAMES.BUYING_INVOICES)
-		const buyingInvoices = await (pgFind(
-			BuyingInvoice,
-			tenantId,
-			warehouseAcl,
-			{ sort: { createdAt: 'desc' } },
-		) as unknown as Promise<Array<Record<string, unknown>>>)
-
-		await ensureTenantAccess(requestContext, COLLECTION_NAMES.INVOICES)
-		const sellingInvoices = await (pgFind(Invoice, tenantId, warehouseAcl, {
-			sort: { createdAt: 'desc' },
-		}) as unknown as Promise<Array<Record<string, unknown>>>)
-		const invoicesBySupplierId = groupInvoicesByPartyId(
-			buyingInvoices,
-			'supplierId',
-		)
-		const sellingInvoicesByCustomerId = groupInvoicesByPartyId(
-			sellingInvoices,
-			'customerId',
-		)
-		const rates = await loadCashCurrencyRates(tenantId)
 
 		const data = suppliers.documents.map((supplier: SupplierDocument) => {
-			const actions = filterSupplierRelatedActions(dailyActions.data, supplier)
-			const { totalPayable: buyingPayable } =
-				this.invoiceCollaborator.buildSupplierInvoiceSummary(
-					invoicesBySupplierId.get(supplier.supplierId) ?? [],
-					actions,
-					rates,
-				)
-			const sellingOwed = this.invoiceCollaborator.buildSupplierInvoiceSummary(
-				sellingInvoicesByCustomerId.get(supplier.supplierId) ?? [],
-				[],
+			const { actions, totalPayable } = supplierPayable(
+				supplier,
+				ledger,
+				this.invoiceCollaborator,
 			)
-			const totalPayable =
-				buyingPayable -
-				(sellingOwed.totalInvoiced - sellingOwed.totalPaid) +
-				openingBalancePrimary('supplier', supplier.openingBalances, rates)
 
 			return {
 				supplierId: supplier.supplierId,
@@ -200,7 +160,7 @@ export default class SupplierController {
 		requestContext: RequestContext,
 	): Promise<SuppliersResponse['data'][number] | null> {
 		const supplier =
-			await this.mongoDbClient.getDocumentByField<SupplierDocument>(
+			await this.documentController.getDocumentByField<SupplierDocument>(
 				requestContext,
 				COLLECTION_NAMES.SUPPLIERS,
 				Supplier,
@@ -359,20 +319,20 @@ export default class SupplierController {
 		}
 
 		logger.info('Saving supplier to database.', {
-			entity: EntityType.MONGODB,
+			entity: EntityType.DATABASE,
 			tenantId: tenantContext.tenantId,
 			supplierId,
 			name,
 		})
 
-		await this.mongoDbClient.createDocument(
+		await this.documentController.createDocument(
 			{ collectionName: COLLECTION_NAMES.SUPPLIERS, data: supplierData },
 			Supplier,
 			requestContext,
 		)
 
 		logger.info('Supplier created successfully.', {
-			entity: EntityType.MONGODB,
+			entity: EntityType.DATABASE,
 			tenantId: tenantContext.tenantId,
 			supplierId,
 			name,
@@ -445,6 +405,21 @@ export default class SupplierController {
 			supplierId: updated.supplierId,
 			openingBalances: updated.openingBalances ?? [],
 		}
+	}
+
+	public async renameSupplier(
+		supplierId: string,
+		name: unknown,
+		requestContext: RequestContext,
+	): Promise<void> {
+		await ensureSeeIds(requestContext, [SEE.suppliersAdd])
+		await renameRecord({
+			model: Supplier,
+			idField: 'supplierId',
+			id: supplierId,
+			name,
+			requestContext,
+		})
 	}
 
 	private async findSupplierDeleteBlocks(tenantId: string, ids: string[]) {
@@ -537,7 +512,7 @@ export default class SupplierController {
 			)
 		}
 
-		const deleteResponse = await this.mongoDbClient.deleteDocument(
+		const deleteResponse = await this.documentController.deleteDocument(
 			{ collectionName: COLLECTION_NAMES.SUPPLIERS, id: supplierId },
 			requestContext,
 			Supplier,
@@ -571,7 +546,7 @@ export default class SupplierController {
 			}
 
 			try {
-				await this.mongoDbClient.deleteDocument(
+				await this.documentController.deleteDocument(
 					{ collectionName: COLLECTION_NAMES.SUPPLIERS, id: supplierId },
 					requestContext,
 					Supplier,

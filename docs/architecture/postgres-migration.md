@@ -2,7 +2,9 @@
 
 Status: **Done.** Accepted 2026-11-07; production on Postgres since 2026-11-20 (one window, all tenants).
 Historical record. The Decisions table and the porting notes still explain why the code looks the way it
-does. Remaining cleanup (remove Mongo, PG-MIG-6): [`../backlog/roadmap.md`](../backlog/roadmap.md).
+does. Mongo, Mongoose, the ETL scripts and `api:diff` were removed on 2026-11-21 (PG-MIG-6); the
+commands below are history. Write validation now runs in `src/db/modelSchema.ts` (same rules, same
+definitions). Leftovers: [`../backlog/roadmap.md`](../backlog/roadmap.md).
 
 ## Why
 
@@ -93,13 +95,13 @@ Everything moves; nothing stays on Mongo.
 | OfflineSyncState, SyncMutation | store | ETL **required**: idempotency must survive cutover |
 | Tenant | platform | write lock column lives here |
 | User, RefreshToken | platform | refresh tokens may be dropped at cutover (forces re-login), simpler than migrating |
-| Role (`Role.ts`) | platform | global roles |
+| Role (`Role.ts`) | platform | never read; table dropped in `0006_drop_roles` (PG-MIG-6) |
 | SubscriptionPaymentSettings, SubscriptionRenewalRequest | platform | billing |
 | NewsroomTopic, NewsroomReleaseNote, NewsroomChange, NewsroomUserState (`Newsroom.ts`) | platform | |
 
 ### Code that talks to Mongo
 
-- `src/shared/mongodb/*`: `tenantScopedModel` (`withTenantScope`), `mongodbController`, `documentActions`, `tenantUserActions`. Used by 14 files; the repository layer replaces these.
+- `src/shared/documents/*`: `tenantScopedModel` (`withTenantScope`), `documentController`, `documentActions`, `tenantUserActions`. Used by 14 files; the repository layer replaces these.
 - 66 files import `mongoose`; 55 files outside `models/` import models.
 - Transactions: `apis/api.controller.ts`, `shared/cashAccounts/ledgerService.ts`, `shared/productImport/service.ts`.
 - Aggregations: `apis/api.controller.ts` (selling + buying invoice pipelines, ~L1398 / L1439).
@@ -124,7 +126,7 @@ New models are fine if they are flat and tenant-scoped. Production hotfixes are 
 - `tsconfig.build.json` no longer sets `skipLibCheck: false`: Drizzle ships `.d.ts` for MySQL/Gel that don't compile without those drivers.
 - Child rows of invoices reference the parent's `id` (Mongo `_id`), because `invoiceId` is optional in Mongo.
 - Legacy `SellingInvoiceItem` → `store.legacy_selling_invoices` (items as `jsonb`, `shortcut:` comment in schema).
-- ETL: `npm run pg:etl -- --tenant <id> [--global]` (`src/scripts/pg-etl.ts`, mapping in `src/db/etl/mongoToPg.ts`).
+- ETL: `npm run pg:etl -- --tenant <id> [--global]` (`src/scripts/pg-etl.ts`, mapping in `src/db/docRows.ts`).
   Reads Mongo raw, replaces the tenant's rows in one Postgres transaction (rerun-safe), compares row counts.
   Writes nothing when a doc can't be loaded (missing required value, non-number money) or a field would be dropped.
   Fields outside the Mongoose schema are dropped on purpose via `dropped` per spec, each with a reason.
@@ -150,11 +152,11 @@ actions, sync mutations, offline sync state (`src/db/ownership.ts`). Everything 
 
 How the code reaches Postgres:
 
-- Generic layer (`shared/mongodb/documentActions.ts`) routes by model owner; `insertDoc` / `updateDoc`
+- Generic layer (`shared/documents/documentActions.ts`) routes by model owner; `insertDoc` / `updateDoc`
   keep Mongoose validation, casting and defaults (Mongoose = validation-only library until PG-MIG-6).
-- Direct queries: `pgFind` / `pgFindOne` / `pgDeleteMany` / `pgUpdateMany` (`src/db/mongoQuery.ts`) take
+- Direct queries: `pgFind` / `pgFindOne` / `pgDeleteMany` / `pgUpdateMany` (`src/db/filterQuery.ts`) take
   the same Mongo filter objects; semantics are checked against a real Mongo in
-  `mongoQuery.pg.test.ts` (CI runs a throwaway mongod). Unsupported operators throw.
+  `filterQuery.pg.test.ts` (results recorded from a real Mongo 7 before it was removed). Unsupported operators throw.
 - Atomic writes: `db/repos/inventory.ts`, `db/repos/invoices.ts`, `db/repos/sync.ts`,
   `shared/cashAccounts/ledgerService.pg.ts`.
 - Startup: `docker-entrypoint.sh` requires `DATABASE_URL` and runs `dist/scripts/db-migrate.js`.
@@ -261,7 +263,8 @@ read or written by the API (connection still opened at boot until PG-MIG-6).
   removed, `docker-entrypoint.sh` no longer checks the Mongo URL). `BUSINESS_PLATFORM_MONGO_DB_CONNECTION_STRING`
   must still be set (any value; `config.ts` requires it) until PG-MIG-6, for `pg:etl` and Mongoose models.
 - `Roles` is write-only (only `seed-roles` / `init-collections` write it; nothing reads it): not
-  ported, deleted in PG-MIG-6 together with `drop-stale-indexes` (Mongo-only).
+  ported, deleted in PG-MIG-6 together with `drop-stale-indexes` (Mongo-only); the empty
+  `platform.roles` table was dropped by migration `0006_drop_roles`.
 - `api:diff` group-4-on-Mongo vs Postgres, as shop user and as super admin: all responses equal
   (`zobani-sy` platform row skipped: old-format data). Live check on the Postgres build: login,
   refresh rotation, reused token refused, wrong password, logout-all. Write paths:

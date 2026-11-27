@@ -4,6 +4,7 @@ import { useSelector } from 'react-redux'
 import dayjs from 'dayjs'
 
 import {
+	useGetInvoiceSettingsQuery,
 	useLazyGetBuyingInvoiceQuery,
 	useLazyGetCurrencySettingsQuery,
 	useLazyGetInvoiceSettingsQuery,
@@ -13,7 +14,10 @@ import {
 } from '../../api/apiStore'
 import { formatNumber } from '../../shared/utils'
 import { mapApiInvoiceStatusToUi } from '../../shared/globalConstant'
-import { InvoicePaymentType } from '../../shared/globalEnums'
+import {
+	InvoicePaymentType,
+	InvoicePrintFormat,
+} from '../../shared/globalEnums'
 import type { RootState } from '../../store/store'
 import type { ApiBuyingInvoice } from '../BuyingInvoice/buyingInvoiceApiMappers'
 import {
@@ -21,9 +25,10 @@ import {
 	openInvoicePrintWindow,
 	printInvoiceDocument,
 } from './invoiceDocumentActions'
-import type {
-	InvoiceDocumentLabels,
-	InvoiceDocumentModel,
+import {
+	EMPTY_CELL_LABEL,
+	type InvoiceDocumentLabels,
+	type InvoiceDocumentModel,
 } from './invoiceDocumentModel'
 import {
 	calculateLineItemTotal,
@@ -39,6 +44,8 @@ import {
 } from './currencyDisplay'
 import type { ApiSellingInvoice } from './invoiceApiMappers'
 import { resolveInvoiceBrand } from './invoicePdfBrand'
+import { buildInvoiceReceiptHtml } from './invoiceReceiptHtml'
+import { printHtmlInHiddenFrame } from '../../shared/printHtml'
 
 const buildLabels = (t: (key: string) => string): InvoiceDocumentLabels => ({
 	invoiceTitle: t('components.sellingInvoices.invoiceKind.selling'),
@@ -140,7 +147,7 @@ const toDocumentModel = ({
 			unitPrice: convertAmount(lineItem.unitPrice),
 			discountLabel:
 				discountAmount <= 0
-					? '—'
+					? EMPTY_CELL_LABEL
 					: lineItem.discountIsPercent
 						? `${lineItem.discount}%`
 						: formatAmount(convertAmount(discountAmount)),
@@ -180,6 +187,10 @@ export const useInvoiceDocumentExport = () => {
 	const tenantName = useSelector(
 		(state: RootState) => state.user.user?.tenantName,
 	)
+	// Cached settings decide the format synchronously, inside the click gesture.
+	const { data: cachedInvoiceSettings } = useGetInvoiceSettingsQuery()
+	const printFormat =
+		cachedInvoiceSettings?.printFormat ?? InvoicePrintFormat.A4
 	const [fetchInvoiceSettings] = useLazyGetInvoiceSettingsQuery()
 	const [fetchCurrencySettings] = useLazyGetCurrencySettingsQuery()
 	const [fetchUserSettings] = useLazyGetUserSettingsQuery()
@@ -188,24 +199,10 @@ export const useInvoiceDocumentExport = () => {
 	const [fetchBuyingInvoice] = useLazyGetBuyingInvoiceQuery()
 	const [isExporting, setIsExporting] = useState(false)
 
-	const runExport = useCallback(
-		async (
-			invoiceId: string,
-			kind: 'selling' | 'buying',
-			mode: 'print' | 'download',
-		) => {
-			// Preserve the user gesture so popup blockers allow the print window.
-			const printWindow = mode === 'print' ? openInvoicePrintWindow() : null
-
-			setIsExporting(true)
-			try {
-				const [
-					currencySettings,
-					userSettings,
-					invoiceSettings,
-					units,
-					invoice,
-				] = await Promise.all([
+	const loadDocumentModel = useCallback(
+		async (invoiceId: string, kind: 'selling' | 'buying') => {
+			const [currencySettings, userSettings, invoiceSettings, units, invoice] =
+				await Promise.all([
 					fetchCurrencySettings().unwrap(),
 					fetchUserSettings().unwrap(),
 					fetchInvoiceSettings().unwrap(),
@@ -214,41 +211,29 @@ export const useInvoiceDocumentExport = () => {
 						? fetchSellingInvoice(invoiceId).unwrap()
 						: fetchBuyingInvoice(invoiceId).unwrap(),
 				])
-				const resolveUnitName = (unitIdOrName?: string) => {
-					const value = unitIdOrName?.trim()
-					if (!value) return ''
-					return units.find(unit => unit.unitId === value)?.name ?? value
-				}
-
-				const brand = resolveInvoiceBrand(invoiceSettings, tenantName)
-				const currencyOptions = buildDisplayCurrencyOptions(currencySettings)
-				const pdfCurrencyId = resolveDefaultDisplayCurrencyId(
-					currencyOptions,
-					userSettings?.defaultInvoiceCurrencyId,
-				)
-
-				const model = toDocumentModel({
-					kind,
-					invoice,
-					brand,
-					labels: buildLabels(t),
-					pdfCurrencyId,
-					currencyOptions,
-					resolveUnitName,
-					t,
-				})
-
-				if (mode === 'print' && printWindow) {
-					await printInvoiceDocument(model, printWindow)
-				} else {
-					await downloadInvoiceDocumentPdf(model)
-				}
-			} catch (error) {
-				printWindow?.close()
-				throw error
-			} finally {
-				setIsExporting(false)
+			const resolveUnitName = (unitIdOrName?: string) => {
+				const value = unitIdOrName?.trim()
+				if (!value) return ''
+				return units.find(unit => unit.unitId === value)?.name ?? value
 			}
+
+			const brand = resolveInvoiceBrand(invoiceSettings, tenantName)
+			const currencyOptions = buildDisplayCurrencyOptions(currencySettings)
+			const pdfCurrencyId = resolveDefaultDisplayCurrencyId(
+				currencyOptions,
+				userSettings?.defaultInvoiceCurrencyId,
+			)
+
+			return toDocumentModel({
+				kind,
+				invoice,
+				brand,
+				labels: buildLabels(t),
+				pdfCurrencyId,
+				currencyOptions,
+				resolveUnitName,
+				t,
+			})
 		},
 		[
 			fetchBuyingInvoice,
@@ -257,17 +242,62 @@ export const useInvoiceDocumentExport = () => {
 			fetchSellingInvoice,
 			fetchUnits,
 			fetchUserSettings,
-			i18n.language,
 			t,
 			tenantName,
 		],
 	)
 
+	// Receipts are a till document: buying invoices always print as A4.
+	const isReceiptPrint = (kind: 'selling' | 'buying') =>
+		kind === 'selling' && printFormat === InvoicePrintFormat.RECEIPT_80MM
+
+	/**
+	 * A4 needs a window opened during the click (popup blockers). Callers that
+	 * print after async work pass the window they opened; otherwise it is opened here.
+	 */
+	const printInvoice = async (
+		invoiceId: string,
+		kind: 'selling' | 'buying',
+		openedPrintWindow?: Window | null,
+	) => {
+		const printWindow = isReceiptPrint(kind)
+			? null
+			: (openedPrintWindow ?? openInvoicePrintWindow())
+
+		setIsExporting(true)
+		try {
+			const model = await loadDocumentModel(invoiceId, kind)
+			if (printWindow) {
+				await printInvoiceDocument(model, printWindow)
+			} else {
+				await printHtmlInHiddenFrame(
+					buildInvoiceReceiptHtml(model, i18n.language),
+				)
+			}
+		} catch (error) {
+			printWindow?.close()
+			throw error
+		} finally {
+			setIsExporting(false)
+		}
+	}
+
+	const downloadInvoice = async (
+		invoiceId: string,
+		kind: 'selling' | 'buying',
+	) => {
+		setIsExporting(true)
+		try {
+			await downloadInvoiceDocumentPdf(await loadDocumentModel(invoiceId, kind))
+		} finally {
+			setIsExporting(false)
+		}
+	}
+
 	return {
 		isExporting,
-		printInvoice: (invoiceId: string, kind: 'selling' | 'buying') =>
-			runExport(invoiceId, kind, 'print'),
-		downloadInvoice: (invoiceId: string, kind: 'selling' | 'buying') =>
-			runExport(invoiceId, kind, 'download'),
+		printFormat,
+		printInvoice,
+		downloadInvoice,
 	}
 }

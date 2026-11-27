@@ -3,7 +3,7 @@ import { afterAll, describe, expect, it } from 'vitest'
 
 import { closeDb, isUniqueViolation } from '../db'
 import { insertDoc } from '../db/docs'
-import { pgFind, pgFindOneAndUpdate, pgUpdateMany } from '../db/mongoQuery'
+import { pgFind, pgFindOneAndUpdate, pgUpdateMany } from '../db/filterQuery'
 import { LabelTemplate, SYSTEM_LABEL_LAYOUT } from '../models/LabelTemplate'
 import { NotificationRead } from '../models/NotificationRead'
 import UserSettings from '../models/UserSettings'

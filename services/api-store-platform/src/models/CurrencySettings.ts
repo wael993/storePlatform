@@ -1,4 +1,4 @@
-import mongoose, { Document, Schema } from 'mongoose'
+import { defineModel, Schema } from '../db/modelSchema'
 
 export interface ICurrencySettingItem {
 	currencyId: string
@@ -8,7 +8,7 @@ export interface ICurrencySettingItem {
 	exchangeRateUnitCurrencyId?: string
 }
 
-export interface ICurrencySettings extends Document {
+export interface ICurrencySettings {
 	tenantId: string
 	primaryCurrency: ICurrencySettingItem | null
 	secondaryCurrencies: ICurrencySettingItem[]
@@ -16,7 +16,7 @@ export interface ICurrencySettings extends Document {
 	updatedAt: Date
 }
 
-const CurrencySettingItemSchema = new Schema<ICurrencySettingItem>(
+const CurrencySettingItemSchema = new Schema(
 	{
 		currencyId: { type: String, required: true },
 		name: { type: String, required: true, trim: true },
@@ -27,7 +27,7 @@ const CurrencySettingItemSchema = new Schema<ICurrencySettingItem>(
 	{ _id: false },
 )
 
-const CurrencySettingsSchema = new Schema<ICurrencySettings>(
+const CurrencySettingsSchema = new Schema(
 	{
 		tenantId: {
 			type: String,
@@ -48,8 +48,4 @@ const CurrencySettingsSchema = new Schema<ICurrencySettings>(
 	{ timestamps: true },
 )
 
-export default mongoose.model<ICurrencySettings>(
-	'CurrencySettings',
-	CurrencySettingsSchema,
-	'currencySettings',
-)
+export default defineModel('CurrencySettings', CurrencySettingsSchema)

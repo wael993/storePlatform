@@ -1,5 +1,7 @@
 import { NextFunction, Request, Response } from 'express'
 import express from 'express'
+
+import { pgErrorCode } from '../db'
 import { ERROR_CODES, ErrorCodes } from '../shared/errorCodes'
 import { HttpError, RequestError } from '../shared/types'
 
@@ -69,25 +71,114 @@ export const errorHandler = (
 	})
 }
 
+export const isHandleableError = (error: unknown): error is HttpError =>
+	typeof error === 'object' && error !== null && 'message' in error
+
+const PROGRAMMING_ERRORS = [TypeError, ReferenceError, RangeError, SyntaxError]
+// SQLSTATE class 23 (unique / foreign key / check): the write clashes with existing data
+const INTEGRITY_VIOLATION_CLASS = '23'
+
+const SQLSTATE = /^[0-9A-Z]{5}$/
+
+interface PgErrorFields {
+	constraint?: unknown
+	table?: unknown
+}
+
+// duck-typed, not instanceof: a second copy of pg / drizzle-orm must not let SQL reach the client
+const isDatabaseError = (error: unknown): boolean => {
+	const { query, code, severity } = error as {
+		query?: unknown
+		code?: unknown
+		severity?: unknown
+	}
+
+	// Drizzle wraps every query failure (pg errors, connection refused, pool timeout) with the SQL in `query`
+	if (typeof query === 'string') return true
+
+	return (
+		typeof code === 'string' && SQLSTATE.test(code) && severity !== undefined
+	)
+}
+
+const pgFieldsOf = (error: unknown): PgErrorFields => {
+	const { cause } = error as { cause?: unknown }
+
+	return (cause && typeof cause === 'object' ? cause : error) as PgErrorFields
+}
+
+/**
+ * Bugs and database failures are server faults whatever the route's default status.
+ * Plain `Error`s stay with the route default: many still carry input rules
+ * ("Transfer amount must be greater than zero.") whose message the user should see.
+ */
+const describeServerFault = (
+	error: HttpError,
+): { httpStatus: number; errorCode: ErrorCodes; message: string } | null => {
+	if (error.httpStatus) return null
+
+	if (isDatabaseError(error)) {
+		return pgErrorCode(error)?.startsWith(INTEGRITY_VIOLATION_CLASS)
+			? {
+					httpStatus: 409,
+					errorCode: ERROR_CODES.GLOBAL.DATA_CONFLICT,
+					message: 'The data conflicts with existing records.',
+				}
+			: {
+					httpStatus: 500,
+					errorCode: ERROR_CODES.GLOBAL.INTERNAL_SERVER_ERROR,
+					message: 'Internal server error.',
+				}
+	}
+
+	if (PROGRAMMING_ERRORS.some(errorType => error instanceof errorType)) {
+		return {
+			httpStatus: 500,
+			errorCode: ERROR_CODES.GLOBAL.INTERNAL_SERVER_ERROR,
+			message: 'Internal server error.',
+		}
+	}
+
+	return null
+}
+
+// Drizzle's message holds the SQL + params, and pg texts can quote values ("Key (email)=(…)",
+// invalid input "…"): log only the code and the schema names, which never carry customer data
+const describeForLog = (error: HttpError): string => {
+	if (!isDatabaseError(error)) return `${error}`
+
+	const { constraint, table } = pgFieldsOf(error)
+
+	return [
+		`Database error ${pgErrorCode(error) ?? 'unknown'}`,
+		typeof table === 'string' && `table=${table}`,
+		typeof constraint === 'string' && `constraint=${constraint}`,
+	]
+		.filter(Boolean)
+		.join(' ')
+}
+
 export const handleError = (
 	error: HttpError,
 	defaultHttpStatusCode: number,
 	response: express.Response,
 ) => {
-	const defaultErrorCode = ERROR_CODES.GLOBAL.GLOBAL_UNKNOWN_ERROR
+	const serverFault = describeServerFault(error)
 
-	const errorCode: ErrorCodes = error.errorCode || defaultErrorCode
-	const httpStatusCode = error.httpStatus || defaultHttpStatusCode
-	const message = error.message
-	const hint = error.hint
+	const errorCode: ErrorCodes =
+		serverFault?.errorCode ||
+		error.errorCode ||
+		ERROR_CODES.GLOBAL.GLOBAL_UNKNOWN_ERROR
+	const httpStatusCode =
+		serverFault?.httpStatus || error.httpStatus || defaultHttpStatusCode
 
 	const errorPayload: RequestError = {
 		errorCode: errorCode,
-		message: message,
-		hint: hint,
+		message: serverFault?.message ?? error.message,
+		hint: error.hint,
 		...('fields' in error && error.fields ? { fields: error.fields } : {}),
 	}
 
-	console.error(`${error}`, { errorCode })
+	console.error(describeForLog(error), { errorCode })
 	response.status(httpStatusCode).json(errorPayload)
 }

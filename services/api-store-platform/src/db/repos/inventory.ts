@@ -5,7 +5,7 @@ import { AuditActor, createdByColumns, DbTx, requireTenantId } from '..'
 import { BusinessLogicError } from '../../middleware/errorHandler'
 import { ERROR_CODES } from '../../shared/errorCodes'
 import { toDocs } from '../docs'
-import { Doc } from '../etl/mongoToPg'
+import { Doc } from '../docRows'
 import { inventories as inv, stockMovings } from '../schema'
 
 /**
@@ -20,7 +20,10 @@ const n = (value: number) => sql`${String(value)}::numeric`
 const qty = sql`coalesce(${inv.quantity}, 0)`
 const reserved = sql`coalesce(${inv.reservedQuantity}, 0)`
 
-/** `purchaseAverageCostExpression` (shared/movingAverageCost.ts) in SQL. */
+/**
+ * Moving average cost after a purchase: (priorQty × priorAvg + qty × price) / (priorQty + qty),
+ * with negative stock counted as 0; the purchase price when nothing is left or no average yet.
+ */
 const averageCostAfterPurchase = (quantity: number, unitPrice: number) => {
 	const priorQty = sql`greatest(0, ${qty})`
 

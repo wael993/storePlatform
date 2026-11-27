@@ -6,6 +6,50 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-11-25
+
+### Added
+
+- Stock movements table on the product card (online only), with kind, quantity, stock after, and stock value
+- Stock count page: scan or search, mark a match, export to Excel, then apply to stock or close without changing stock
+- Inline name edit on the customer, supplier, partner, category, and project lists (online)
+- 80 mm receipt printing, a shop default of A4 or receipt, and print after save on a new selling invoice
+- Review list for changes waiting to sync, including the error on a failed change
+- Desktop uses the side menu, with one icon per page
+- Dashboard charts for sales by category, sales by month, and sales and profit for the last 7 days
+- Today's Actions: pick a period (today, current month, last month, or a custom From–To) and filter by several types and statuses
+- Product movements link the invoice or transfer number, which opens it in view mode
+- Advertisements: the super admin sends a popup that every user sees until they click "I have seen"
+- Public Home and Privacy Policy pages, linked from the welcome page
+
+### Changed
+
+- Quantities can be fractions, such as 0.5, typed with a dot
+- A draft, held, or cancelled invoice prints with a large Draft or Cancelled mark, on A4 and on the receipt
+- Dashboard and cash history open on the business day (Amman time)
+- Friendlier subscription renewal messages, with payment by shamCash QR code
+
+### Fixed
+
+- The super admin no longer gets a 403 on every page from warehouse and permission requests
+- The product card no longer pushes its bottom off the screen, so the movement list can scroll
+
+## [1.2.0] - 2026-11-20
+
+### Added
+
+- Backup settings for the owner: connect Google Drive, Dropbox, or OneDrive, back up now, see the history, and restore
+- Currency exchange inside one cash account
+- Upload images for the invoice logo, invoice QR code, subscription payment QR, and release notes, instead of pasting a link
+- Click a Newsroom image to see it full size
+- Filter the dashboard profit and best-seller cards by supplier
+
+### Changed
+
+- Work mode is server or offline only; the automatic mode is gone
+- A write that fails because of a server or login error now shows the error instead of saving it offline
+- Sync results show in the banner instead of toasts
+
 ## [1.1.0] - 2026-10-19
 
 ### Fixed

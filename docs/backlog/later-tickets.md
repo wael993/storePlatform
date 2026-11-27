@@ -26,6 +26,11 @@ Shipped / do not re-open:
 **Labels:** frontend, input, number-format, selling-invoice, daily-action  
 **Implement:** later (hotfix already shipped on Quick Entry)
 
+**Checked 2026-11-21:** typing `40000` with no comma stores `40000` (owner).
+That path has no separator, so the parser leaves it alone. A grouped value is
+still wrong: the last comma is the decimal, so `40,000` becomes `40.00` and
+`4,000` becomes `4.00`. Ticket stays for paste / grouped input.
+
 ### Summary
 
 Live amount fields that display `mapFee` / `formatNumber` (en-US commas) and
@@ -111,65 +116,26 @@ setting; percentage discounts as `Fee`.
 **Related open item:** display all fees in default (invoice) currency — do with
 or after this component, without changing stored amounts.
 
----
 
-## FE-OFF-1 — Review pending offline changes (not just a count)
+## INV-FILTER-2 — Currency exchanges in Today's Actions (Type filter "Exchange")
 
-**Type:** Feature  
-**Priority:** Medium  
-**Labels:** frontend, offline, outbox, ux  
+Today's Actions has a multi-select Type filter (`ACTION_TYPE_FILTER_OPTIONS` in
+`SellingInvoice/constants.tsx`) with selling, buying, receipt, payment, expense, transfer. Currency
+exchanges live only in the cash ledger (`cash-accounts/ledger`, `cash-accounts/exchanges`) and are not
+rows of this table.
 
-### Summary
+Scope: a new `exchange` row kind (mapper next to `mapWarehouseTransfersToTableRows`, badge, eye →
+detail), loaded for the selected period, behind the cash-accounts permission; then add `exchange` to
+the Type options. Decide first: one row per exchange (both legs) and what the amount columns show.
 
-Offline / pending-sync banners only show a count. Dexie outbox already has
-entity, operation, payload, `createdAt`, status. Add a read-only review modal
-from both banners.
+## INV-PAGE-1 — Server-side paging for Today's Actions
 
-### Do
+The table asks for the whole period, then pages 30 rows in the browser (`INVOICES_PER_PAGE`).
+Current month at ~100 sales a day is ~3,000 full invoices with lines, plus entries and transfers.
+`getBuyingInvoices` reads every buying invoice of the warehouse and drops other days in memory, and a
+search drops the dates, so the selling list is then the whole history too.
 
-- `getPendingOutboxEntries()` next to `getPendingOutboxCount` in `offline/db.ts`
-- Title helper from payload (invoice #, product name, …)
-- `PendingChangesModal` from `OfflineSyncBanner` (mirror `SyncConflictModal`)
-- i18n `en` / `ar` / `de`
-
-### Acceptance
-
-- [ ] Review list for offline + online pending banners.
-- [ ] Rows: entity, operation, title, time, status (+ `lastError` if failed).
-- [ ] Count matches `pending` + `failed` only.
-- [ ] No new Dexie table; no discard / per-row retry in this ticket.
-
----
-
-## INV-SET-1 — Store invoice logo/QR via object storage (not Base64)
-
-**Type:** Tech debt / architecture  
-**Priority:** Low  
-
-### Goal
-
-Upload logo/QR to object storage; API/DB store URLs only. Migrate existing
-Base64 values. Keep PDF/header rendering working.
-
----
-
-## PROD-BARCODE-1 — Merge duplicate products from the 2026-09-22 import
-
-**Type:** Data cleanup · **Priority:** Low · **Found:** PG-MIG-3 rehearsal, tenant `oneDollar` (2026-11-17)
-
-### Problem
-
-414 products share 175 barcodes (same names, up to 8 per barcode), all created by the repeated
-import of 2026-09-22 (Mongo era, before the import commit was one transaction). A barcode scan can
-hit any of them; stock and sales are split across the copies.
-
-### Do
-
-1. List per barcode: products, stock per warehouse, invoice / buying / movement references.
-2. Owner picks the product to keep per barcode (default: the one with sales, else the oldest).
-3. One transaction per barcode: move references and stock to the kept product, delete the rest
-   (stock summed per warehouse, average cost qty-weighted via `store-domain`).
-
-### Out of scope
-
-Preventing it again: the import commit is already transactional (smoke 5.4).
+Scope: page on the server and move the Type and Status filters there with it (a bare `limit=30` would
+make the page count and the browser-side filters wrong). Smaller first step, if a month gets slow:
+bound the buying read to the period in SQL like selling (`issuedAtRangeToLoad`). Check first that
+nothing reads the buying `summary` (`totalPayable` is over all loaded invoices) from a dated request.

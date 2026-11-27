@@ -5,7 +5,7 @@ import {
 	pgFindOne,
 	pgFindOneAndUpdate,
 	pgUpdateMany,
-} from '../../db/mongoQuery'
+} from '../../db/filterQuery'
 import express from 'express'
 
 import {
@@ -18,6 +18,7 @@ import CurrencySettings, {
 	ICurrencySettings,
 } from '../../models/CurrencySettings'
 import InvoiceSettings, { IInvoiceSettings } from '../../models/InvoiceSettings'
+import { InvoicePrintFormat } from '../../shared/globalEnums'
 import { normalizeStoredImage } from '../../shared/imageValue'
 import {
 	cloneLabelLayout,
@@ -54,7 +55,7 @@ import {
 import { buildRequestContext } from '../../shared/buildRequestContext'
 import { v4 as uuidv4 } from 'uuid'
 import { COLLECTION_NAMES } from '../../shared/general'
-import MongodbController from '../../shared/mongodb/mongodbController'
+import DocumentController from '../../shared/documents/documentController'
 import {
 	LabelTemplateResponse,
 	LabelTemplatesResponse,
@@ -190,10 +191,27 @@ type SettingsHttpRequest = express.Request & {
 	see?: string[]
 }
 
+export interface InvoiceSettingsUpdateBody {
+	noMergeInvoiceLines?: boolean
+	allowOversell?: boolean
+	displayName?: string
+	address?: string
+	phone?: string
+	email?: string
+	taxNumber?: string
+	logoUrl?: string
+	qrUrl?: string
+	footerNote?: string
+	printFormat?: unknown
+}
+
+const isInvoicePrintFormat = (value: unknown): value is InvoicePrintFormat =>
+	Object.values<unknown>(InvoicePrintFormat).includes(value)
+
 export default class SettingController {
 	constructor(
 		private currencyCatalog: CurrencyCatalogCollaborator,
-		private mongoDbClient: MongodbController,
+		private documentController: DocumentController,
 	) {}
 
 	private getTenantId(requestContext: RequestContext): string {
@@ -599,18 +617,7 @@ export default class SettingController {
 
 	public async applyInvoiceSettingsUpdate(
 		requestContext: RequestContext,
-		body: {
-			noMergeInvoiceLines?: boolean
-			allowOversell?: boolean
-			displayName?: string
-			address?: string
-			phone?: string
-			email?: string
-			taxNumber?: string
-			logoUrl?: string
-			qrUrl?: string
-			footerNote?: string
-		},
+		body: InvoiceSettingsUpdateBody,
 	): Promise<IInvoiceSettings> {
 		await ensureSeeIds(requestContext, [SEE.settingsInvoice])
 
@@ -623,6 +630,17 @@ export default class SettingController {
 
 		if (body.allowOversell !== undefined) {
 			updateData.allowOversell = Boolean(body.allowOversell)
+		}
+
+		if (body.printFormat !== undefined) {
+			if (!isInvoicePrintFormat(body.printFormat)) {
+				throw new BusinessLogicError(
+					ERROR_CODES.VALIDATION.FIELD_IN_NOT_VALID_FORMAT,
+					`Unknown print format: ${String(body.printFormat)}`,
+				)
+			}
+
+			updateData.printFormat = body.printFormat
 		}
 
 		const stringFields = [
@@ -859,7 +877,7 @@ export default class SettingController {
 	}
 
 	private async listCustomTemplates(requestContext: RequestContext) {
-		const templates = await this.mongoDbClient.getDocuments({
+		const templates = await this.documentController.getDocuments({
 			requestContext,
 			collectionName: COLLECTION_NAMES.LABEL_TEMPLATES,
 			model: LabelTemplate,
@@ -874,7 +892,7 @@ export default class SettingController {
 		templateId: string,
 	): Promise<ILabelTemplate> {
 		const template =
-			await this.mongoDbClient.getDocumentByField<ILabelTemplate>(
+			await this.documentController.getDocumentByField<ILabelTemplate>(
 				requestContext,
 				COLLECTION_NAMES.LABEL_TEMPLATES,
 				LabelTemplate,
@@ -896,7 +914,7 @@ export default class SettingController {
 	): Promise<LabelTemplatesResponse> {
 		this.getTenantId(requestContext)
 
-		const templates = await this.mongoDbClient.getDocuments({
+		const templates = await this.documentController.getDocuments({
 			requestContext,
 			collectionName: COLLECTION_NAMES.LABEL_TEMPLATES,
 			model: LabelTemplate,
@@ -937,7 +955,7 @@ export default class SettingController {
 
 		const templateId = uuidv4()
 
-		await this.mongoDbClient.createDocument(
+		await this.documentController.createDocument(
 			{
 				collectionName: COLLECTION_NAMES.LABEL_TEMPLATES,
 				data: {
@@ -994,7 +1012,7 @@ export default class SettingController {
 			)
 		}
 
-		await this.mongoDbClient.updateDocument(
+		await this.documentController.updateDocument(
 			{
 				collectionName: COLLECTION_NAMES.LABEL_TEMPLATES,
 				id: templateId,
@@ -1048,7 +1066,7 @@ export default class SettingController {
 			)
 		}
 
-		await this.mongoDbClient.deleteDocument(
+		await this.documentController.deleteDocument(
 			{
 				collectionName: COLLECTION_NAMES.LABEL_TEMPLATES,
 				id: templateId,
@@ -1081,7 +1099,7 @@ export default class SettingController {
 
 		const copyId = uuidv4()
 
-		await this.mongoDbClient.createDocument(
+		await this.documentController.createDocument(
 			{
 				collectionName: COLLECTION_NAMES.LABEL_TEMPLATES,
 				data: {

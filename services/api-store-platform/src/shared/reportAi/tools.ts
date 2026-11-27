@@ -1,5 +1,5 @@
 import { Invoice } from '../../models/Invoice'
-import { pgFind } from '../../db/mongoQuery'
+import { pgFind } from '../../db/filterQuery'
 import { BuyingInvoice } from '../../models/BuyingInvoices'
 import { Inventory } from '../../models/Inventory'
 import { Product } from '../../models/Products'
@@ -710,7 +710,7 @@ const businessWatch = async (
 	await skipBusinessError(async () => {
 		if (!canUse(auth, [SEE.customers, SEE.sellingInvoices])) return
 
-		// note: still scans open invoices up to MAX_INVOICES. Upgrade: Mongo group-by-customer.
+		// note: still scans open invoices up to MAX_INVOICES. Upgrade: SQL group-by-customer.
 		const outstanding = (await topCustomersByOutstanding(
 			tenantId,
 			{ limit: 1 },

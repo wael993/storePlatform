@@ -15,6 +15,10 @@ info:
 
     **Errors:** Business conflicts commonly return HTTP 409 with
     `{ message, errorCode?, hint?, fields? }`. Auth failures return 401/403.
+    A write the data model rejects returns 400 `FIELD_IN_NOT_VALID_FORMAT`.
+    A database integrity violation (unique / foreign key / check) returns 409
+    `DATA_CONFLICT`; other database failures and server bugs return 500
+    `INTERNAL_SERVER_ERROR`. Neither ever contains SQL or its parameters.
   contact:
     name: Store Platform
 servers:
@@ -29,6 +33,8 @@ tags:
     description: Product catalog and mutations
   - name: Inventory
     description: Stock levels and warehouse transfers
+  - name: Stock count
+    description: Warehouse stock count (one open count per warehouse)
   - name: DailyActions
     description: Ledger / daily movement entries
   - name: Sync
@@ -274,6 +280,20 @@ paths:
           in: query
           required: false
           description: Business day (YYYY-MM-DD) in BUSINESS_TIME_ZONE, default Asia/Amman
+          schema:
+            type: string
+        - name: issuedDateFrom
+          in: query
+          required: false
+          description: >-
+            First business day (YYYY-MM-DD) of the list range, inclusive. Ignored when `issuedDate` is sent.
+            Only one side sent = that one day; a reversed range is swapped.
+          schema:
+            type: string
+        - name: issuedDateTo
+          in: query
+          required: false
+          description: Last business day (YYYY-MM-DD) of the list range, inclusive.
           schema:
             type: string
         - name: supplierId
@@ -838,6 +858,48 @@ paths:
           $ref: '#/components/responses/Conflict'
         '500':
           $ref: '#/components/responses/InternalError'
+  /api/data/categories/{id}/name:
+    patch:
+      tags:
+        - Categories
+      summary: Rename category
+      description: >-
+        Online only. Trims the name and refuses an empty name or one another
+        category of the tenant already uses (case-insensitive).
+        Invoices and entries keep the name they saved at create.
+        Needs the `categories.add` permission.
+      operationId: patchApiDataCategoriesIdName
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Category id
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - name
+              properties:
+                name:
+                  type: string
+      responses:
+        '204':
+          description: Renamed
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /api/data/categories/{id}:
     get:
       tags:
@@ -1039,6 +1101,84 @@ paths:
           $ref: '#/components/responses/Conflict'
         '500':
           $ref: '#/components/responses/InternalError'
+  /api/data/dashboard/party-balances:
+    get:
+      tags:
+        - Customers
+      summary: Dashboard balance totals
+      description: >-
+        Same balance rules as the customer and supplier lists (ACL warehouse scope, primary currency),
+        loaded once and summed. Takes no dates. A total this role may not see is `null`:
+        it needs `customers.totalReceivable` and/or `suppliers.totalPayable`.
+      operationId: getApiDataDashboardPartyBalances
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  owedToUs:
+                    type: number
+                    nullable: true
+                  weOwe:
+                    type: number
+                    nullable: true
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/data/dashboard/customer-counts:
+    get:
+      tags:
+        - Customers
+      summary: Dashboard registered and new customers
+      description: SQL counts. Both are `null` when the role may not see customers.
+      operationId: getApiDataDashboardCustomerCounts
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: dateFrom
+          in: query
+          required: false
+          description: First business day (YYYY-MM-DD) for `newCustomers`; default today
+          schema:
+            type: string
+        - name: dateTo
+          in: query
+          required: false
+          description: Last business day (YYYY-MM-DD) for `newCustomers`; default today
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  registeredCustomers:
+                    type: number
+                    nullable: true
+                  newCustomers:
+                    type: number
+                    nullable: true
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /api/data/customers:
     get:
       tags:
@@ -1135,6 +1275,48 @@ paths:
               schema:
                 type: object
                 additionalProperties: true
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/data/customers/{id}/name:
+    patch:
+      tags:
+        - Customers
+      summary: Rename customer
+      description: >-
+        Online only. Trims the name and refuses an empty name or one another
+        customer of the tenant already uses (case-insensitive).
+        Invoices and entries keep the name they saved at create.
+        Needs the `customers.add` permission.
+      operationId: patchApiDataCustomersIdName
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Customer id
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - name
+              properties:
+                name:
+                  type: string
+      responses:
+        '204':
+          description: Renamed
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -2282,6 +2464,351 @@ paths:
           $ref: '#/components/responses/Conflict'
         '500':
           $ref: '#/components/responses/InternalError'
+  /api/data/stock-count:
+    get:
+      tags:
+        - Stock count
+      summary: Open stock count of the selected warehouse
+      description: "Needs products.edit.quantity. Totals cover every line. costTotal is null when the role lacks products.buyingPrice."
+      operationId: getApiDataStockCount
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          required: false
+          description: Line page (20 lines, newest scan first)
+          schema:
+            type: integer
+            minimum: 1
+        - name: x-warehouse-scope
+          in: header
+          required: true
+          description: "Exactly one warehouse id (operational mode); combined view is rejected"
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockCountCurrent'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    post:
+      tags:
+        - Stock count
+      summary: Start a stock count (returns the open one if it exists)
+      operationId: postApiDataStockCount
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: x-warehouse-scope
+          in: header
+          required: true
+          description: "Exactly one warehouse id (operational mode); combined view is rejected"
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockCountSummary'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/data/stock-count/{countId}/lines/{productId}:
+    get:
+      tags:
+        - Stock count
+      summary: Line of a product and its current quantity
+      operationId: getApiDataStockCountLine
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: countId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: productId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: x-warehouse-scope
+          in: header
+          required: true
+          description: "Exactly one warehouse id (operational mode); combined view is rejected"
+          schema:
+            type: string
+      responses:
+        '200':
+          description: "`line` is null when the product is not on the sheet yet; currentQuantity is the expected count to pre-fill"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [line, currentQuantity]
+                properties:
+                  line:
+                    nullable: true
+                    allOf:
+                      - $ref: '#/components/schemas/StockCountLine'
+                  currentQuantity:
+                    type: number
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    put:
+      tags:
+        - Stock count
+      summary: Add a product or update its count
+      description: "expectedQuantity is the warehouse quantity at the first save and never changes. 409 STOCK_COUNT_NOT_OPEN once closed."
+      operationId: putApiDataStockCountLine
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: countId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: productId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: x-warehouse-scope
+          in: header
+          required: true
+          description: "Exactly one warehouse id (operational mode); combined view is rejected"
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StockCountLineRequest'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockCountLine'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    delete:
+      tags:
+        - Stock count
+      summary: Remove a product from the sheet
+      operationId: deleteApiDataStockCountLine
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: countId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: productId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: x-warehouse-scope
+          in: header
+          required: true
+          description: "Exactly one warehouse id (operational mode); combined view is rejected"
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  removed:
+                    type: boolean
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/data/stock-count/{countId}/close:
+    post:
+      tags:
+        - Stock count
+      summary: "Inventory done: close the count, optionally applying it"
+      description: "apply=true makes the warehouse match the count: scanned product quantity += counted - expected; product not scanned with stock != 0 is set to 0. Each difference writes an adjustment_in / adjustment_out stock moving and sets lastCountDate; may go below zero. Needs tenant page STOCK_COUNT. Idempotent: an already closed count is returned unchanged."
+      operationId: postApiDataStockCountClose
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: countId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: x-warehouse-scope
+          in: header
+          required: true
+          description: "Exactly one warehouse id (operational mode); combined view is rejected"
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StockCountCloseRequest'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockCountSummary'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/data/stock-count/{countId}/unscanned:
+    get:
+      tags:
+        - Stock count
+      summary: Products Apply would set to 0
+      description: "Not on the sheet and stock != 0 in this warehouse, by name, plus a fingerprint of that exact set. The Inventory done dialog sends the fingerprint back to apply."
+      operationId: getApiDataStockCountUnscanned
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: countId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: x-warehouse-scope
+          in: header
+          required: true
+          description: "Exactly one warehouse id (operational mode); combined view is rejected"
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [products, fingerprint]
+                properties:
+                  fingerprint:
+                    type: string
+                    description: Identity of this exact set of products; send it as unscannedFingerprint to apply
+                  products:
+                    type: array
+                    items:
+                      type: object
+                      required: [productId, name, barcode, quantity]
+                      properties:
+                        productId:
+                          type: string
+                        name:
+                          type: string
+                          nullable: true
+                        barcode:
+                          type: string
+                          nullable: true
+                        quantity:
+                          type: number
+                          description: Stock now in this warehouse
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/data/stock-count/{countId}/excel:
+    get:
+      tags:
+        - Stock count
+      summary: Export every line as xlsx
+      operationId: getApiDataStockCountExcel
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: countId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: lang
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [en, ar, de]
+        - name: x-warehouse-scope
+          in: header
+          required: true
+          description: "Exactly one warehouse id (operational mode); combined view is rejected"
+          schema:
+            type: string
+      responses:
+        '200':
+          description: xlsx file (product name, barcode, count, expected count, stock now, match yes/no)
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                type: string
+                format: binary
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /api/data/inventory/warehouse-transfer:
     post:
       tags:
@@ -2614,7 +3141,9 @@ paths:
       summary: Update invoice settings
       description: >-
         Requires the `settings.invoice` SEE permission (same as the Settings tab in the app); refused
-        otherwise, also when replayed through `/sync/push`.
+        otherwise, also when replayed through `/sync/push`. `printFormat` is the tenant's default
+        print layout, `A4` (default) or `RECEIPT_80MM`; any other value is refused with
+        `FIELD_IN_NOT_VALID_FORMAT`.
       operationId: patchApiDataInvoice-settings
       security:
         - bearerAuth: []
@@ -2912,6 +3441,378 @@ paths:
               schema:
                 type: object
                 additionalProperties: true
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/data/newsroom/advertisements:
+    get:
+      tags:
+        - Newsroom
+      summary: List advertisements without the image (super admin)
+      operationId: getApiDataNewsroomAdvertisements
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: x-warehouse-scope
+          in: header
+          required: false
+          description: "Comma-separated warehouse ids (working scope)"
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    post:
+      tags:
+        - Newsroom
+      summary: Create advertisement draft (super admin)
+      operationId: postApiDataNewsroomAdvertisements
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: x-warehouse-scope
+          in: header
+          required: false
+          description: "Comma-separated warehouse ids (working scope)"
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title, body]
+              properties:
+                title:
+                  type: string
+                body:
+                  type: string
+                  description: Free text in any language
+                image:
+                  type: string
+                  description: Optional http(s) URL or image data URL (max 1.2 MB)
+      responses:
+        '201':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/data/newsroom/advertisements/current:
+    get:
+      tags:
+        - Newsroom
+      summary: Live advertisement this user has not confirmed, or null
+      operationId: getApiDataNewsroomAdvertisementsCurrent
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: x-warehouse-scope
+          in: header
+          required: false
+          description: "Comma-separated warehouse ids (working scope)"
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/data/newsroom/advertisements/{id}:
+    get:
+      tags:
+        - Newsroom
+      summary: One advertisement with its image (super admin; the list leaves the image out)
+      operationId: getApiDataNewsroomAdvertisementsId
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Advertisement id
+          schema:
+            type: string
+        - name: x-warehouse-scope
+          in: header
+          required: false
+          description: "Comma-separated warehouse ids (working scope)"
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    patch:
+      tags:
+        - Newsroom
+      summary: Edit advertisement; does not reset who saw it (super admin)
+      operationId: patchApiDataNewsroomAdvertisementsId
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Advertisement id
+          schema:
+            type: string
+        - name: x-warehouse-scope
+          in: header
+          required: false
+          description: "Comma-separated warehouse ids (working scope)"
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title, body]
+              properties:
+                title:
+                  type: string
+                body:
+                  type: string
+                  description: Free text in any language
+                image:
+                  type: string
+                  description: Optional http(s) URL or image data URL (max 1.2 MB)
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    delete:
+      tags:
+        - Newsroom
+      summary: Delete advertisement and its seen rows; a live one stops showing (super admin)
+      operationId: deleteApiDataNewsroomAdvertisementsId
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Advertisement id
+          schema:
+            type: string
+        - name: x-warehouse-scope
+          in: header
+          required: false
+          description: "Comma-separated warehouse ids (working scope)"
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Deleted
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/data/newsroom/advertisements/{id}/send:
+    post:
+      tags:
+        - Newsroom
+      summary: Make live; refused with ADVERTISEMENT_ALREADY_LIVE while another is live (super admin)
+      operationId: postApiDataNewsroomAdvertisementsIdSend
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Advertisement id
+          schema:
+            type: string
+        - name: x-warehouse-scope
+          in: header
+          required: false
+          description: "Comma-separated warehouse ids (working scope)"
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/data/newsroom/advertisements/{id}/stop:
+    post:
+      tags:
+        - Newsroom
+      summary: Stop the live advertisement; keeps who saw it (super admin)
+      operationId: postApiDataNewsroomAdvertisementsIdStop
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Advertisement id
+          schema:
+            type: string
+        - name: x-warehouse-scope
+          in: header
+          required: false
+          description: "Comma-separated warehouse ids (working scope)"
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/data/newsroom/advertisements/{id}/show-again:
+    post:
+      tags:
+        - Newsroom
+      summary: Clear "seen" for everyone on the live advertisement (super admin)
+      operationId: postApiDataNewsroomAdvertisementsIdShow-again
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Advertisement id
+          schema:
+            type: string
+        - name: x-warehouse-scope
+          in: header
+          required: false
+          description: "Comma-separated warehouse ids (working scope)"
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/data/newsroom/advertisements/{id}/seen:
+    post:
+      tags:
+        - Newsroom
+      summary: Confirm "I have seen" for the signed-in user; idempotent
+      operationId: postApiDataNewsroomAdvertisementsIdSeen
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Advertisement id
+          schema:
+            type: string
+        - name: x-warehouse-scope
+          in: header
+          required: false
+          description: "Comma-separated warehouse ids (working scope)"
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '409':
           $ref: '#/components/responses/Conflict'
         '500':
@@ -3649,6 +4550,48 @@ paths:
               schema:
                 type: object
                 additionalProperties: true
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/data/partners/{id}/name:
+    patch:
+      tags:
+        - Partners
+      summary: Rename partner
+      description: >-
+        Online only. Trims the name and refuses an empty name or one another
+        partner of the tenant already uses (case-insensitive).
+        Invoices and entries keep the name they saved at create.
+        Needs the `partners.add` permission.
+      operationId: patchApiDataPartnersIdName
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Partner id
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - name
+              properties:
+                name:
+                  type: string
+      responses:
+        '204':
+          description: Renamed
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -4629,6 +5572,117 @@ paths:
           $ref: '#/components/responses/Conflict'
         '500':
           $ref: '#/components/responses/InternalError'
+  /api/data/products/{id}/movements:
+    get:
+      tags:
+        - Products
+      summary: Stock movements of one product (read-only, newest first)
+      description: >-
+        Stock movings of the product in the caller's warehouse scope, newest first,
+        with the stock after each one (walked back from today's quantity).
+        Selling-invoice fields need SEE sellingInvoices; buying-invoice fields need
+        SEE sellingInvoicesBuyingButton. unitPrice of buying / transfer / count rows
+        and stockValueAfter are null without SEE products.buyingPrice.
+        See docs/reference/product-movements.md.
+      operationId: getApiDataProductsIdMovements
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Product id
+          schema:
+            type: string
+        - name: page
+          in: query
+          required: false
+          description: 1-based page (30 rows per page). Invalid values fall back to 1.
+          schema:
+            type: integer
+            minimum: 1
+        - name: x-warehouse-scope
+          in: header
+          required: false
+          description: "Comma-separated warehouse ids (working scope)"
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [rows, page, pageSize, total]
+                properties:
+                  page:
+                    type: integer
+                  pageSize:
+                    type: integer
+                  total:
+                    type: integer
+                  rows:
+                    type: array
+                    items:
+                      type: object
+                      required: [stockMovingId, movedAt, movementKind, quantity, stockAfter, stockValueAfter, unitPrice, lastUpdatedAt]
+                      properties:
+                        stockMovingId:
+                          type: string
+                        movedAt:
+                          type: string
+                          format: date-time
+                        movementKind:
+                          type: string
+                          enum: [selling, buying, reversal, transfer, adjustment, opening]
+                          description: opening is computed (stock before the oldest moving), last row, omitted when 0.
+                        quantity:
+                          type: number
+                          description: Signed. + stock in, - stock out.
+                        stockAfter:
+                          type: number
+                        stockValueAfter:
+                          type: number
+                          nullable: true
+                          description: Primary currency. Sum over warehouses of stock x average cost after this moving (walked back from today's inventory). null without SEE products.buyingPrice or when stock had an unknown cost.
+                        unitPrice:
+                          type: number
+                          nullable: true
+                          description: Primary currency as stored on the invoice line or moving.
+                        invoiceId:
+                          type: string
+                          description: Only when the invoice still exists and the caller may see it. Opens the invoice.
+                        invoiceKind:
+                          type: string
+                          enum: [selling, buying]
+                        transferId:
+                          type: string
+                          description: Transfer rows only. The warehouse transfer's referenceId.
+                        invoiceNumber:
+                          type: string
+                        partyName:
+                          type: string
+                        paymentType:
+                          type: string
+                        createdByName:
+                          type: string
+                          description: Who made the moving; for the opening row, who created the stock.
+                        warehouseName:
+                          type: string
+                        invoiceCurrencyId:
+                          type: string
+                        currencyAmounts:
+                          type: array
+                          description: Currency amounts saved on the invoice at create.
+                          items:
+                            type: object
+                            additionalProperties: true
+                        lastUpdatedAt:
+                          type: string
+                          format: date-time
+        '401':
+          $ref: '#/components/responses/Unauthorized'
   /api/data/products/{id}/barcode:
     post:
       tags:
@@ -5269,13 +6323,31 @@ paths:
         - name: issuedDate
           in: query
           required: false
-          description: Business day (YYYY-MM-DD) in BUSINESS_TIME_ZONE, default Asia/Amman
+          description: >-
+            Business day (YYYY-MM-DD) in BUSINESS_TIME_ZONE, default Asia/Amman. Without `customerId`,
+            only that day's invoices are read, so `summary` covers that day only.
+          schema:
+            type: string
+        - name: issuedDateFrom
+          in: query
+          required: false
+          description: >-
+            First business day (YYYY-MM-DD) of the list range, inclusive. Ignored when `issuedDate` is sent.
+            Only one side sent = that one day; a reversed range is swapped.
+          schema:
+            type: string
+        - name: issuedDateTo
+          in: query
+          required: false
+          description: Last business day (YYYY-MM-DD) of the list range, inclusive.
           schema:
             type: string
         - name: dateFrom
           in: query
           required: false
-          description: First business day (YYYY-MM-DD) in BUSINESS_TIME_ZONE, default Asia/Amman
+          description: >-
+            Summary / chart range only (with `summaryOnly`). First business day (YYYY-MM-DD) in
+            BUSINESS_TIME_ZONE, default Asia/Amman. The list itself uses `issuedDate` or `issuedDateFrom/To`.
           schema:
             type: string
         - name: dateTo
@@ -5299,7 +6371,21 @@ paths:
         - name: summaryOnly
           in: query
           required: false
-          description: Return summary only
+          description: >-
+            Return summary only. Without `customerId`, only invoices issued between `dateFrom` and
+            `dateTo` (business days) are read, so `paidInvoices`, `creditInvoices` and
+            `totalReceivable` cover that range, not all time.
+          schema:
+            type: boolean
+        - name: includeCharts
+          in: query
+          required: false
+          description: >-
+            Dashboard charts. Adds `summary.charts`: `days` (business day `YYYY-MM-DD`) and
+            `months` (`YYYY-MM`) buckets `{ bucket, sales, profit, profitReliable }` for days with
+            sales in the range, and `categories` `{ categoryId (null = none), categoryName, sales }`
+            sorted by sales. Same rules as the period summary (primary currency, net of discount,
+            snapshot sale cost). Needs the selling-invoice summary SEE.
           schema:
             type: boolean
         - name: x-warehouse-scope
@@ -5777,6 +6863,48 @@ paths:
               schema:
                 type: object
                 additionalProperties: true
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/data/suppliers/{id}/name:
+    patch:
+      tags:
+        - Suppliers
+      summary: Rename supplier
+      description: >-
+        Online only. Trims the name and refuses an empty name or one another
+        supplier of the tenant already uses (case-insensitive).
+        Invoices and entries keep the name they saved at create.
+        Needs the `suppliers.add` permission.
+      operationId: patchApiDataSuppliersIdName
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Supplier id
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - name
+              properties:
+                name:
+                  type: string
+      responses:
+        '204':
+          description: Renamed
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -6786,6 +7914,115 @@ components:
           schema:
             $ref: '#/components/schemas/Error'
   schemas:
+    StockCountSummary:
+      type: object
+      required: [countId, warehouseId, status, createdAt, closedAt]
+      properties:
+        countId:
+          type: string
+        warehouseId:
+          type: string
+        status:
+          type: string
+          enum: [open, applied, closed]
+        createdAt:
+          type: string
+          format: date-time
+        closedAt:
+          type: string
+          format: date-time
+          nullable: true
+    StockCountLine:
+      type: object
+      required: [productId, name, barcode, expectedQuantity, countedQuantity, createdAt]
+      properties:
+        productId:
+          type: string
+        name:
+          type: string
+          nullable: true
+          description: null when the product was deleted after the scan
+        barcode:
+          type: string
+          nullable: true
+        expectedQuantity:
+          type: number
+        countedQuantity:
+          type: number
+        createdAt:
+          type: string
+          format: date-time
+    StockCountLineRequest:
+      type: object
+      required: [countedQuantity, expectedQuantity]
+      properties:
+        countedQuantity:
+          type: number
+          minimum: 0
+          maximum: 999999
+          description: Fractions allowed (10.5)
+        expectedQuantity:
+          type: number
+          description: The expected count on screen. When the line is new and stock is no longer this number, nothing is saved (409 STOCK_COUNT_EXPECTED_CHANGED); an existing line ignores it.
+    StockCountCloseRequest:
+      type: object
+      required: [apply]
+      properties:
+        apply:
+          type: boolean
+        unscannedFingerprint:
+          type: string
+          description: Required when apply=true. The fingerprint from GET …/unscanned the user saw; a different current set is refused with 409 STOCK_COUNT_UNSCANNED_CHANGED and nothing changes.
+    StockCountCurrent:
+      type: object
+      required: [count, lastClosed]
+      properties:
+        count:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/StockCountSummary'
+            - type: object
+              properties:
+                lines:
+                  type: array
+                  items:
+                    allOf:
+                      - $ref: '#/components/schemas/StockCountLine'
+                      - type: object
+                        properties:
+                          currentQuantity:
+                            type: number
+                            description: This warehouse's quantity now (sales since the scan included); 0 without a stock row
+                page:
+                  type: integer
+                pageSize:
+                  type: integer
+                totals:
+                  type: object
+                  properties:
+                    productCount:
+                      type: integer
+                    costTotal:
+                      type: number
+                      nullable: true
+                      description: Primary currency; lines without averageCost left out
+                    costMissingCount:
+                      type: integer
+                    sellTotals:
+                      type: array
+                      items:
+                        type: object
+                        properties:
+                          currencyId:
+                            type: string
+                          amount:
+                            type: number
+                    sellMissingCount:
+                      type: integer
+        lastClosed:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/StockCountSummary'
     Error:
       type: object
       required: [message]

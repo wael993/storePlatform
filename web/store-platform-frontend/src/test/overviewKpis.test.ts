@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest'
+import { splitPartyBalances } from 'store-domain'
 import {
-	combineSideStatus,
 	countCreatedInRange,
 	countPostedInvoices,
-	splitPartyBalances,
 	sumInventoryCost,
 } from '../components/dashboard/overviewKpis'
 
@@ -22,22 +21,30 @@ describe('splitPartyBalances', () => {
 	})
 })
 
-describe('combineSideStatus', () => {
-	it('uses only the sides that were passed', () => {
-		expect(combineSideStatus([null, null])).toBe('unavailable')
-		expect(combineSideStatus(['ready', null])).toBe('ready')
-		expect(combineSideStatus(['ready', 'loading'])).toBe('loading')
-		expect(combineSideStatus([null, 'error'])).toBe('error')
-	})
-})
-
 describe('countCreatedInRange', () => {
 	it('counts customers created inside the dashboard range', () => {
 		expect(
 			countCreatedInRange(
 				['2026-10-02T10:00:00.000Z', '2026-09-01T10:00:00.000Z', undefined],
-				new Date(2026, 9, 1),
-				new Date(2026, 9, 13),
+				{
+					fromDay: '2026-10-01',
+					toDay: '2026-10-13',
+					timeZone: 'Asia/Amman',
+				},
+			),
+		).toBe(1)
+	})
+
+	it('uses the business day, not the device clock', () => {
+		// 00:30 on 1 Nov in Amman (UTC+3) is 21:30 UTC on 31 Oct; 00:30 on 1 Dec is still 30 Nov in UTC.
+		expect(
+			countCreatedInRange(
+				['2026-10-31T21:30:00.000Z', '2026-11-30T21:30:00.000Z'],
+				{
+					fromDay: '2026-11-01',
+					toDay: '2026-11-30',
+					timeZone: 'Asia/Amman',
+				},
 			),
 		).toBe(1)
 	})

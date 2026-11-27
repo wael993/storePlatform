@@ -23,6 +23,8 @@ Constraints for every remaining KPI ticket: same rules as the reference.
 | DASH-009…014, 016, 017 (partial) | Products, customers, invoices/sales/profit today, inventory cost, receivable/payable, cash balances |
 | DASH-006/015/018/019 | Live inventory / product cards and warnings |
 | DASH-029 | Invoice summary on Dashboard (`InvoiceSummaryKpiCard`) |
+| DASH-005, 020, 023 | Live Sales & Profit charts: by category, by month, 7-day sales + profit |
+| DASH-031 | Customer counts + owed-to-us / we-owe without per-party lists (`dashboard/customer-counts`, `dashboard/party-balances`) |
 Profit card always shows; incomplete COGS → `profitPartial` message
 ([`../reference/total-profit.md`](../reference/total-profit.md)).
 
@@ -40,10 +42,6 @@ stay; copy + branding only). Chat stays on its own page — see
 
 ## Still open — UI / charts
 
-### DASH-005 — Sales & Profit visualization (real charts)
-
-Replace Coming Soon chart shells (`SALES_PROFIT_CHART_IDS`) with real data.
-
 ### DASH-007 — Financial section polish
 
 Cash period vs all-time toggle and any remaining financial card gaps beyond
@@ -58,10 +56,8 @@ already supports them).
 
 ## Still open — trends & comparisons
 
-- DASH-020 Sales by Category  
 - DASH-021 Sales Trend  
 - DASH-022 Profit Trend  
-- DASH-023 Sales by Month  
 - DASH-024 Profit by Month  
 - DASH-025 Period Comparison (equivalent prior window)  
 - DASH-026 Profit Margin %  

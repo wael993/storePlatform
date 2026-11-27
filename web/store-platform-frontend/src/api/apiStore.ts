@@ -4,8 +4,13 @@ import { BaseQueryFn } from '@reduxjs/toolkit/query/react'
 import { fetchBaseQuery } from '@reduxjs/toolkit/query/react'
 import { storePlatformApi, TagType } from './storePlatformApi'
 import { config } from '../config'
-import { InvoicePaymentStatus, InvoicePaymentType } from '../shared/globalEnums'
+import {
+	InvoicePaymentStatus,
+	InvoicePaymentType,
+	InvoicePrintFormat,
+} from '../shared/globalEnums'
 import { ApiSellingInvoice } from '../components/SellingInvoice/invoiceApiMappers'
+import type { InvoiceCurrencyAmount } from '../components/SellingInvoice/currencyDisplay'
 import { ApiBuyingInvoice } from '../components/BuyingInvoice/buyingInvoiceApiMappers'
 import type { ScoredInvoiceExtraction } from '../shared/invoiceExtraction'
 import type {
@@ -157,6 +162,7 @@ export interface InvoiceSettings {
 	logoUrl?: string
 	qrUrl?: string
 	footerNote?: string
+	printFormat?: InvoicePrintFormat
 	createdAt?: string
 	updatedAt?: string
 }
@@ -194,6 +200,109 @@ export type BackupSettings = {
 		finishedAt?: string
 		errorCode?: string | null
 	} | null
+}
+
+export type StockCountStatus = 'open' | 'applied' | 'closed'
+
+export type StockCountSummary = {
+	countId: string
+	warehouseId: string
+	status: StockCountStatus
+	createdAt: string
+	closedAt: string | null
+}
+
+export type StockCountLine = {
+	productId: string
+	name: string | null
+	barcode: string | null
+	expectedQuantity: number
+	countedQuantity: number
+	createdAt: string
+}
+
+/** A product Apply would set to 0: not on the sheet, stock ≠ 0 here. */
+export type StockCountUnscannedProduct = {
+	productId: string
+	name: string | null
+	barcode: string | null
+	quantity: number
+}
+
+/** A line plus this warehouse's stock now (after sales since the scan). */
+export type StockCountListLine = StockCountLine & { currentQuantity: number }
+
+export type StockCountTotals = {
+	productCount: number
+	/** null when the role may not see buying prices */
+	costTotal: number | null
+	costMissingCount: number
+	/** Grouped by the product price currency (code as stored on the product). */
+	sellTotals: Array<{ currencyId: string; amount: number }>
+	sellMissingCount: number
+}
+
+export type StockCountPage = StockCountSummary & {
+	lines: StockCountListLine[]
+	page: number
+	pageSize: number
+	totals: StockCountTotals
+}
+
+export type StockCountResponse = {
+	count: StockCountPage | null
+	lastClosed: StockCountSummary | null
+}
+
+export type StockCountProductLookup = {
+	line: StockCountLine | null
+	currentQuantity: number
+}
+
+type StockCountLineArgs = { countId: string; productId: string }
+
+const stockCountLineUrl = ({ countId, productId }: StockCountLineArgs) =>
+	`stock-count/${encodeURIComponent(countId)}/lines/${encodeURIComponent(productId)}`
+
+/** docs/reference/product-movements.md */
+export type ProductMovementKind =
+	'selling' | 'buying' | 'reversal' | 'transfer' | 'adjustment' | 'opening'
+
+export type MovementInvoiceKind = 'selling' | 'buying'
+
+export type ProductMovementRow = {
+	stockMovingId: string
+	movedAt: string
+	movementKind: ProductMovementKind
+	/** + stock in, − stock out */
+	quantity: number
+	stockAfter: number
+	/** Primary currency; null = hidden for this role or stock at an unknown cost */
+	stockValueAfter: number | null
+	/** Primary currency as stored; shown in the invoice currency */
+	unitPrice: number | null
+	/** Only when the invoice still exists and this role may see it */
+	invoiceId?: string
+	invoiceKind?: MovementInvoiceKind
+	/** Transfer rows: the warehouse transfer's referenceId */
+	transferId?: string
+	invoiceNumber?: string
+	partyName?: string
+	paymentType?: string
+	/** Who made the moving; the stock's creator for the opening row */
+	createdByName?: string
+	warehouseName?: string
+	invoiceCurrencyId?: string
+	/** Saved on the invoice at create */
+	currencyAmounts?: InvoiceCurrencyAmount[]
+	lastUpdatedAt: string
+}
+
+export type ProductMovementsPage = {
+	rows: ProductMovementRow[]
+	page: number
+	pageSize: number
+	total: number
 }
 
 export type NewsroomTopic = {
@@ -275,6 +384,25 @@ export type NewsroomFeedDetail = NewsroomFeedItem & {
 	changes: NewsroomChange[]
 }
 
+export type NewsroomAdvertisement = {
+	advertisementId: string
+	title: string
+	body: string
+	image: string
+	status: 'draft' | 'live' | 'stopped'
+	createdAt: string
+	updatedAt: string
+}
+
+/** The list leaves out the image (up to 1.2 MB); load one advertisement to get it. */
+export type NewsroomAdvertisementListItem = Omit<NewsroomAdvertisement, 'image'>
+
+export type NewsroomAdvertisementWrite = {
+	title: string
+	body: string
+	image: string
+}
+
 export type InvoiceSettingsUpdate = Pick<
 	InvoiceSettings,
 	| 'noMergeInvoiceLines'
@@ -287,6 +415,7 @@ export type InvoiceSettingsUpdate = Pick<
 	| 'logoUrl'
 	| 'qrUrl'
 	| 'footerNote'
+	| 'printFormat'
 >
 
 export interface ProductFiltersQueryParams {
@@ -439,12 +568,47 @@ export interface SellingInvoicesQueryParams {
 	searchText?: string
 	status?: string
 	issuedDate?: string
+	/** List range (business days, inclusive); issuedDate wins when both are sent. */
+	issuedDateFrom?: string
+	issuedDateTo?: string
 	dateFrom?: string
 	dateTo?: string
 	customerId?: string
 	/** Scopes best-seller / top-profit product lists to this product.supplierId. */
 	supplierId?: string
 	summaryOnly?: boolean
+	/** Adds `summary.charts` for the Dashboard Sales & Profit section. */
+	includeCharts?: boolean
+}
+
+/** Dashboard overview cards. `null` = this role may not see that number. */
+export interface DashboardCustomerCounts {
+	registeredCustomers: number | null
+	newCustomers: number | null
+}
+
+export interface DashboardPartyBalances {
+	owedToUs: number | null
+	weOwe: number | null
+}
+
+export interface SalesProfitChartBucket {
+	/** Business day `YYYY-MM-DD` or month `YYYY-MM`. Only buckets with sales. */
+	bucket: string
+	sales: number
+	profit: number
+	profitReliable: boolean
+}
+
+export interface SellingInvoicesCharts {
+	days: SalesProfitChartBucket[]
+	months: SalesProfitChartBucket[]
+	/** `categoryId: null` = products with no (or a deleted) category. */
+	categories: Array<{
+		categoryId: string | null
+		categoryName: string
+		sales: number
+	}>
 }
 
 export interface CustomerInvoiceSummary {
@@ -532,6 +696,7 @@ export interface SellingInvoicesApiResponse {
 			quantity?: number
 			profit?: number
 		}>
+		charts?: SellingInvoicesCharts
 	}
 	customerSummary?: CustomerInvoiceSummary
 	nextInvoiceNumber: number
@@ -542,6 +707,9 @@ export interface BuyingInvoicesQueryParams {
 	searchText?: string
 	status?: string
 	issuedDate?: string
+	/** List range (business days, inclusive); issuedDate wins when both are sent. */
+	issuedDateFrom?: string
+	issuedDateTo?: string
 	supplierId?: string
 }
 
@@ -840,6 +1008,27 @@ const getQuery = (
 			providesTags: ['customers'],
 		}),
 
+		// No date input: one cached read; it follows invoices, entries, parties and rates.
+		getDashboardPartyBalances: builder.query<DashboardPartyBalances, void>({
+			query: () => ({ url: 'dashboard/party-balances' }),
+			providesTags: [
+				'customers',
+				'suppliers',
+				'selling-invoices',
+				'buying-invoices',
+				'daily-actions',
+				'currency-settings',
+			],
+		}),
+
+		getDashboardCustomerCounts: builder.query<
+			DashboardCustomerCounts,
+			{ dateFrom: string; dateTo: string }
+		>({
+			query: params => ({ url: 'dashboard/customer-counts', params }),
+			providesTags: ['customers'],
+		}),
+
 		getProjects: builder.query<Project[], void>({
 			query: () => ({
 				url: 'projects',
@@ -905,6 +1094,15 @@ const getQuery = (
 			invalidatesTags: ['project'],
 		}),
 
+		renameProject: builder.mutation<void, { projectId: string; name: string }>({
+			query: ({ projectId, name }) => ({
+				url: `projects/${projectId}`,
+				method: 'PATCH',
+				body: { name },
+			}),
+			invalidatesTags: ['projects', 'project'],
+		}),
+
 		getCategories: builder.query<Category[], void>({
 			query: () => ({
 				url: 'categories',
@@ -922,6 +1120,18 @@ const getQuery = (
 				url: 'categories',
 				method: 'POST',
 				body: newCategory,
+			}),
+			invalidatesTags: ['categories'],
+		}),
+
+		renameCategory: builder.mutation<
+			void,
+			{ categoryId: string; name: string }
+		>({
+			query: ({ categoryId, name }) => ({
+				url: `categories/${categoryId}/name`,
+				method: 'PATCH',
+				body: { name },
 			}),
 			invalidatesTags: ['categories'],
 		}),
@@ -1439,6 +1649,18 @@ const getQuery = (
 			invalidatesTags: ['supplier', 'suppliers'],
 		}),
 
+		renameSupplier: builder.mutation<
+			void,
+			{ supplierId: string; name: string }
+		>({
+			query: ({ supplierId, name }) => ({
+				url: `suppliers/${supplierId}/name`,
+				method: 'PATCH',
+				body: { name },
+			}),
+			invalidatesTags: ['suppliers', 'supplier'],
+		}),
+
 		deleteSupplier: builder.mutation<void, string>({
 			query: supplierId => ({
 				url: `suppliers/${supplierId}`,
@@ -1484,6 +1706,18 @@ const getQuery = (
 				body: { openingBalances },
 			}),
 			invalidatesTags: ['customer', 'customers'],
+		}),
+
+		renameCustomer: builder.mutation<
+			void,
+			{ customerId: string; name: string }
+		>({
+			query: ({ customerId, name }) => ({
+				url: `customers/${customerId}/name`,
+				method: 'PATCH',
+				body: { name },
+			}),
+			invalidatesTags: ['customers', 'customer'],
 		}),
 
 		deleteCustomer: builder.mutation<void, string>({
@@ -1626,6 +1860,15 @@ const getQuery = (
 				body: newPartner,
 			}),
 			invalidatesTags: ['partners'],
+		}),
+
+		renamePartner: builder.mutation<void, { partnerId: string; name: string }>({
+			query: ({ partnerId, name }) => ({
+				url: `partners/${partnerId}/name`,
+				method: 'PATCH',
+				body: { name },
+			}),
+			invalidatesTags: ['partners', 'partner'],
 		}),
 
 		deletePartner: builder.mutation<void, string>({
@@ -2781,6 +3024,86 @@ const getQuery = (
 			}),
 			invalidatesTags: ['backup'],
 		}),
+		// Stock count: online only (excluded in isOfflineCapableEndpoint).
+		// warehouseId only keys the cache (the scope header picks the warehouse): another warehouse never reuses this page
+		getProductMovements: builder.query<
+			ProductMovementsPage,
+			{ productId: string; page: number; warehouseKey: string }
+		>({
+			query: ({ productId, page }) => ({
+				url: `products/${encodeURIComponent(productId)}/movements`,
+				params: { page },
+			}),
+			providesTags: ['product'],
+		}),
+		getStockCount: builder.query<
+			StockCountResponse,
+			{ page: number; warehouseId: string | null }
+		>({
+			query: ({ page }) => ({ url: 'stock-count', params: { page } }),
+			providesTags: ['stock-count'],
+		}),
+		getStockCountUnscanned: builder.query<
+			{ products: StockCountUnscannedProduct[]; fingerprint: string },
+			string
+		>({
+			query: countId => ({
+				url: `stock-count/${encodeURIComponent(countId)}/unscanned`,
+			}),
+			providesTags: ['stock-count'],
+		}),
+		startStockCount: builder.mutation<StockCountSummary, void>({
+			query: () => ({ url: 'stock-count', method: 'POST' }),
+			invalidatesTags: ['stock-count'],
+		}),
+		getStockCountProduct: builder.query<
+			StockCountProductLookup,
+			StockCountLineArgs
+		>({
+			query: args => ({ url: stockCountLineUrl(args) }),
+		}),
+		saveStockCountLine: builder.mutation<
+			StockCountLine,
+			StockCountLineArgs & { countedQuantity: number; expectedQuantity: number }
+		>({
+			query: ({ countedQuantity, expectedQuantity, ...args }) => ({
+				url: stockCountLineUrl(args),
+				method: 'PUT',
+				body: { countedQuantity, expectedQuantity },
+			}),
+			invalidatesTags: ['stock-count'],
+		}),
+		removeStockCountLine: builder.mutation<
+			{ removed: true },
+			StockCountLineArgs
+		>({
+			query: args => ({ url: stockCountLineUrl(args), method: 'DELETE' }),
+			invalidatesTags: ['stock-count'],
+		}),
+		closeStockCount: builder.mutation<
+			StockCountSummary,
+			/** unscannedFingerprint = from the "will be set to 0" list the user saw; needed to apply */
+			{ countId: string; apply: boolean; unscannedFingerprint?: string }
+		>({
+			query: ({ countId, apply, unscannedFingerprint }) => ({
+				url: `stock-count/${encodeURIComponent(countId)}/close`,
+				method: 'POST',
+				body: { apply, unscannedFingerprint },
+			}),
+			// Applying changes stock, so product and inventory views refetch too.
+			invalidatesTags: ['stock-count', 'products', 'product', 'inventory'],
+		}),
+		exportStockCountExcel: builder.mutation<
+			Blob,
+			{ countId: string; lang: string }
+		>({
+			query: ({ countId, lang }) => ({
+				url: `stock-count/${encodeURIComponent(countId)}/excel`,
+				params: { lang },
+				responseHandler: response =>
+					response.ok ? response.blob() : response.json(),
+			}),
+		}),
 		getNewsroomTopics: builder.query<NewsroomTopic[], void>({
 			query: () => ({
 				url: 'newsroom/topics',
@@ -2928,6 +3251,76 @@ const getQuery = (
 			}),
 			invalidatesTags: ['newsroom-unread'],
 		}),
+		getNewsroomAdvertisements: builder.query<
+			NewsroomAdvertisementListItem[],
+			void
+		>({
+			query: () => ({ url: 'newsroom/advertisements' }),
+			transformResponse: (response: {
+				data: NewsroomAdvertisementListItem[]
+			}) => response.data,
+			providesTags: ['newsroom-advertisements'],
+		}),
+		getNewsroomAdvertisement: builder.query<NewsroomAdvertisement, string>({
+			query: advertisementId => ({
+				url: `newsroom/advertisements/${advertisementId}`,
+			}),
+			providesTags: ['newsroom-advertisements'],
+		}),
+		createNewsroomAdvertisement: builder.mutation<
+			NewsroomAdvertisement,
+			NewsroomAdvertisementWrite
+		>({
+			query: body => ({
+				url: 'newsroom/advertisements',
+				method: 'POST',
+				body,
+			}),
+			invalidatesTags: ['newsroom-advertisements'],
+		}),
+		updateNewsroomAdvertisement: builder.mutation<
+			NewsroomAdvertisement,
+			{ advertisementId: string; body: NewsroomAdvertisementWrite }
+		>({
+			query: ({ advertisementId, body }) => ({
+				url: `newsroom/advertisements/${advertisementId}`,
+				method: 'PATCH',
+				body,
+			}),
+			invalidatesTags: ['newsroom-advertisements'],
+		}),
+		runNewsroomAdvertisementAction: builder.mutation<
+			NewsroomAdvertisement,
+			{ advertisementId: string; action: 'send' | 'stop' | 'show-again' }
+		>({
+			query: ({ advertisementId, action }) => ({
+				url: `newsroom/advertisements/${advertisementId}/${action}`,
+				method: 'POST',
+			}),
+			invalidatesTags: ['newsroom-advertisements'],
+		}),
+		deleteNewsroomAdvertisement: builder.mutation<void, string>({
+			query: advertisementId => ({
+				url: `newsroom/advertisements/${advertisementId}`,
+				method: 'DELETE',
+			}),
+			invalidatesTags: ['newsroom-advertisements'],
+		}),
+		getCurrentNewsroomAdvertisement: builder.query<
+			{ advertisement: NewsroomAdvertisement | null },
+			void
+		>({
+			query: () => ({ url: 'newsroom/advertisements/current' }),
+		}),
+		confirmNewsroomAdvertisementSeen: builder.mutation<
+			{ acknowledged: boolean },
+			string
+		>({
+			query: advertisementId => ({
+				url: `newsroom/advertisements/${advertisementId}/seen`,
+				method: 'POST',
+			}),
+		}),
 		editInventory: builder.mutation<void, EditInventoryQueryArgument>({
 			query: ({ id, body }: EditInventoryQueryArgument) => ({
 				url: `inventory/by-product/${id}`,
@@ -2961,12 +3354,19 @@ export const {
 	useGetSuppliersQuery,
 	useGetSingleSupplierQuery,
 	useGetCustomersQuery,
+	useGetDashboardCustomerCountsQuery,
+	useGetDashboardPartyBalancesQuery,
 	useGetProjectsQuery,
 	useCreateProjectMutation,
 	useDeleteProjectMutation,
 	useBulkDeleteProjectsMutation,
 	useGetSingleProjectQuery,
 	useUpdateProjectMutation,
+	useRenameCustomerMutation,
+	useRenameSupplierMutation,
+	useRenamePartnerMutation,
+	useRenameCategoryMutation,
+	useRenameProjectMutation,
 	useGetCategoriesQuery,
 	useCreateCategoryMutation,
 	useDeleteCategoryMutation,
@@ -3031,6 +3431,15 @@ export const {
 	useConnectBackupProviderMutation,
 	useDisconnectBackupProviderMutation,
 	useRestoreBackupMutation,
+	useGetStockCountQuery,
+	useGetProductMovementsQuery,
+	useGetStockCountUnscannedQuery,
+	useStartStockCountMutation,
+	useLazyGetStockCountProductQuery,
+	useSaveStockCountLineMutation,
+	useRemoveStockCountLineMutation,
+	useCloseStockCountMutation,
+	useExportStockCountExcelMutation,
 	useCreateNewsroomTopicMutation,
 	useUpdateNewsroomTopicMutation,
 	useDeleteNewsroomTopicMutation,
@@ -3048,6 +3457,14 @@ export const {
 	useUnpinNewsroomItemMutation,
 	useGetNewsroomUnreadCountQuery,
 	useVisitNewsroomMutation,
+	useGetNewsroomAdvertisementsQuery,
+	useLazyGetNewsroomAdvertisementQuery,
+	useCreateNewsroomAdvertisementMutation,
+	useUpdateNewsroomAdvertisementMutation,
+	useRunNewsroomAdvertisementActionMutation,
+	useDeleteNewsroomAdvertisementMutation,
+	useGetCurrentNewsroomAdvertisementQuery,
+	useConfirmNewsroomAdvertisementSeenMutation,
 	useGetUserQuery,
 	useGetUserFrontendResourcesQuery,
 	useGetRoleSeeCatalogQuery,

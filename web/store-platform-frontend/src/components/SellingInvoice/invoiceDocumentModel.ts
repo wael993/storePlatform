@@ -1,5 +1,13 @@
 import type { ResolvedInvoiceBrand } from './invoicePdfBrand'
+import { InvoiceUiStatus } from '../../shared/globalEnums'
 import type { SellingInvoiceStatus } from './types'
+
+/** Shown in a cell that has no value (e.g. a line without discount). */
+export const EMPTY_CELL_LABEL = '—'
+
+/** Not a finished sale: printed documents must flag it loudly. */
+export const isDraftOrCancelled = (status: SellingInvoiceStatus) =>
+	status === InvoiceUiStatus.DRAFT || status === InvoiceUiStatus.CANCELLED
 
 export interface InvoiceDocumentLine {
 	name: string

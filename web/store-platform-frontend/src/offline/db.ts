@@ -162,8 +162,14 @@ export const setSyncMeta = async (
 	await offlineDb.syncMeta.put({ key, value })
 }
 
+const pendingOutbox = () =>
+	offlineDb.outbox.where('status').anyOf(['pending', 'failed'])
+
 export const getPendingOutboxCount = async (): Promise<number> =>
-	offlineDb.outbox.where('status').anyOf(['pending', 'failed']).count()
+	pendingOutbox().count()
+
+export const getPendingOutboxEntries = (): Promise<OutboxEntry[]> =>
+	pendingOutbox().sortBy('createdAt')
 
 export const getProcessingOutboxCount = async (): Promise<number> =>
 	offlineDb.outbox.where('status').equals('processing').count()

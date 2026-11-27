@@ -187,6 +187,107 @@ export default class NewsroomRoutes {
 				this.authorizationValidator.bind(this),
 				this.deleteReleaseNote.bind(this),
 			)
+
+		this.setAdvertisementRoutes(app)
+	}
+
+	/** ADV-1. Under /newsroom, so the web client never queues these offline. */
+	private setAdvertisementRoutes(app: express.Application): void {
+		const adsRoute = `${this.baseRoute}/newsroom/advertisements`
+		const authorize = this.authorizationValidator.bind(this)
+		const controller = this.newsroomController
+
+		app
+			.route(adsRoute)
+			.get(
+				authorize,
+				this.respondWith(200, request =>
+					controller.listAdvertisements(this.getRequestContext(request)),
+				),
+			)
+			.post(
+				authorize,
+				this.respondWith(201, request =>
+					controller.createAdvertisement(
+						request.body,
+						this.getRequestContext(request),
+					),
+				),
+			)
+
+		app.route(`${adsRoute}/current`).get(
+			authorize,
+			this.respondWith(200, request =>
+				controller.getCurrentAdvertisement(this.getRequestContext(request)),
+			),
+		)
+
+		app
+			.route(`${adsRoute}/:id`)
+			.get(
+				authorize,
+				this.respondWith(200, request =>
+					controller.getAdvertisement(
+						request.params.id,
+						this.getRequestContext(request),
+					),
+				),
+			)
+			.patch(
+				authorize,
+				this.respondWith(200, request =>
+					controller.updateAdvertisement(
+						request.params.id,
+						request.body,
+						this.getRequestContext(request),
+					),
+				),
+			)
+			.delete(
+				authorize,
+				this.respondWith(204, request =>
+					controller.deleteAdvertisement(
+						request.params.id,
+						this.getRequestContext(request),
+					),
+				),
+			)
+
+		const actions: Record<
+			string,
+			(id: string, context: RequestContext) => Promise<unknown>
+		> = {
+			send: (id, context) => controller.sendAdvertisement(id, context),
+			stop: (id, context) => controller.stopAdvertisement(id, context),
+			'show-again': (id, context) =>
+				controller.showAdvertisementAgain(id, context),
+			seen: (id, context) => controller.confirmAdvertisementSeen(id, context),
+		}
+
+		for (const [path, action] of Object.entries(actions)) {
+			app.route(`${adsRoute}/:id/${path}`).post(
+				authorize,
+				this.respondWith(200, request =>
+					action(request.params.id, this.getRequestContext(request)),
+				),
+			)
+		}
+	}
+
+	private respondWith(
+		successStatus: number,
+		run: (request: NewsroomHttpRequest) => Promise<unknown>,
+	) {
+		return async (
+			request: NewsroomHttpRequest,
+			response: express.Response,
+		): Promise<void> => {
+			try {
+				response.status(successStatus).json(await run(request))
+			} catch (error: unknown) {
+				this.handleRouteError(error, 403, response)
+			}
+		}
 	}
 
 	private async listTopics(

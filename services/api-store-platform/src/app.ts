@@ -25,6 +25,8 @@ import ReportController from './apis/report/api.controller'
 import ReportRoutes from './apis/report/api.routes'
 import ProductImportController from './apis/product-import/api.controller'
 import ProductImportRoutes from './apis/product-import/api.routes'
+import StockCountController from './apis/stock-count/api.controller'
+import StockCountRoutes from './apis/stock-count/api.routes'
 import StoreRoutes from './apis/api.routes'
 import EmployeeController from './apis/employee/api.controller'
 import EmployeeRoutes from './apis/employee/api.routes'
@@ -34,43 +36,46 @@ import NewsroomController from './apis/newsroom/api.controller'
 import NewsroomRoutes from './apis/newsroom/api.routes'
 import BackupController from './apis/backup/api.controller'
 import BackupRoutes from './apis/backup/api.routes'
-import MongodbController from './shared/mongodb/mongodbController'
+import DocumentController from './shared/documents/documentController'
 import { bumpTenantDataVersion } from './shared/backup/dataVersion'
 import ProductsMapper from './apis/mappings/ProductsMapper'
 import { requestLogger } from './middleware/middleware'
 
 export const createApp = () => {
-	const mongoDbClient = new MongodbController()
+	const documentController = new DocumentController()
 	const productsMapper = new ProductsMapper()
 
-	const productController = new ProductController(productsMapper, mongoDbClient)
+	const productController = new ProductController(
+		productsMapper,
+		documentController,
+	)
 	const customerController = new CustomerController(
-		mongoDbClient,
+		documentController,
 		productController,
 	)
 
 	productController.setCustomerController(customerController)
 
 	const supplierController = new SupplierController(
-		mongoDbClient,
+		documentController,
 		productController,
 	)
 
 	productController.setSupplierController(supplierController)
 
 	const projectController = new ProjectController(
-		mongoDbClient,
+		documentController,
 		productController,
 	)
 
 	productController.setProjectController(projectController)
 
-	const categoryController = new CategoryController(mongoDbClient)
+	const categoryController = new CategoryController(documentController)
 
 	productController.setCategoryController(categoryController)
 
 	const partnerController = new PartnerController(
-		mongoDbClient,
+		documentController,
 		productController,
 	)
 
@@ -78,22 +83,22 @@ export const createApp = () => {
 
 	const settingController = new SettingController(
 		productController,
-		mongoDbClient,
+		documentController,
 	)
 
 	productController.setSettingController(settingController)
 
-	const tenantController = new TenantController(mongoDbClient)
+	const tenantController = new TenantController(documentController)
 
 	const sellingInvoiceController = new SellingInvoiceController(
-		mongoDbClient,
+		documentController,
 		productController,
 	)
 
 	productController.setSellingInvoiceController(sellingInvoiceController)
 
 	const buyingInvoiceController = new BuyingInvoiceController(
-		mongoDbClient,
+		documentController,
 		productController,
 	)
 
@@ -128,11 +133,15 @@ export const createApp = () => {
 		buyingInvoiceController,
 		productController,
 	)
-	const reportController = new ReportController(mongoDbClient)
+	const reportController = new ReportController(documentController)
 	const reportRoutes = new ReportRoutes(reportController, productController)
 	const productImportController = new ProductImportController(productController)
 	const productImportRoutes = new ProductImportRoutes(
 		productImportController,
+		productController,
+	)
+	const stockCountRoutes = new StockCountRoutes(
+		new StockCountController(),
 		productController,
 	)
 	const storeRoutes = new StoreRoutes(productController)
@@ -207,6 +216,7 @@ export const createApp = () => {
 	buyingInvoiceRoutes.setRoutes(app)
 	reportRoutes.setRoutes(app)
 	productImportRoutes.setRoutes(app)
+	stockCountRoutes.setRoutes(app)
 	notificationRoutes.setRoutes(app)
 	newsroomRoutes.setRoutes(app)
 	backupRoutes.setRoutes(app)

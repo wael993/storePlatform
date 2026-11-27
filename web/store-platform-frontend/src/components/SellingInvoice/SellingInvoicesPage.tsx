@@ -50,6 +50,7 @@ import NewSellingInvoicePanel, {
 } from './NewSellingInvoicePanel'
 import type { SellingInvoiceDraft } from './types'
 import { useInvoiceDraftSessions } from './useInvoiceDraftSessions'
+import { todayInvoiceListParams } from './utils'
 import { normalizeSearchQuery as normalizeBarcode } from './productSearch'
 import { AsInvoiceIcon } from '../../icons/Invoice'
 import { AsCashBalanceIcon } from '../../icons/CashBalance'
@@ -165,12 +166,14 @@ const SellingInvoicesPage = () => {
 		useState<QuickEntryModalMode>('create')
 	const [selectedEntry, setSelectedEntry] = useState<DailyAction | null>(null)
 
-	const { data: invoicesMeta } = useGetSellingInvoicesQuery(undefined, {
+	// frozen at first render like the table's default range, so both keep one cache key past midnight
+	const [todayListParams] = useState(todayInvoiceListParams)
+	const { data: invoicesMeta } = useGetSellingInvoicesQuery(todayListParams, {
 		skip: !canSeeAddSelling,
 		refetchOnMountOrArgChange: false,
 	})
 	const { data: buyingInvoicesMeta } = useGetBuyingInvoicesQuery(
-		{},
+		todayListParams,
 		{ skip: !canSeeBuying, refetchOnMountOrArgChange: false },
 	)
 

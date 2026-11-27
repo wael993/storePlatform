@@ -5,7 +5,7 @@ import {
 	pgFindOne,
 	pgFindOneAndUpdate,
 	pgUpdateMany,
-} from '../../db/mongoQuery'
+} from '../../db/filterQuery'
 import { tenants } from '../../db/schema'
 import Tenant, { ITenant, InvoiceAiUsageState } from '../../models/Tenant'
 import { BusinessLogicError } from '../../middleware/errorHandler'

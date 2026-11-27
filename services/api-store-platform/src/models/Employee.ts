@@ -1,5 +1,5 @@
-import mongoose, { Document, Schema } from 'mongoose'
-import { tenantScopedSchema } from '../shared/mongodb/tenantScopedModel'
+import { defineModel, Schema } from '../db/modelSchema'
+import { tenantScopedSchema } from '../shared/documents/tenantScopedModel'
 
 export const EMPLOYEE_STATUSES = [
 	'active',
@@ -48,7 +48,8 @@ export interface EmployeePayout {
 	note?: string
 }
 
-export interface IEmployee extends Document<string> {
+export interface IEmployee {
+	_id: string
 	tenantId: string
 	employeeId: string
 	name: string
@@ -386,7 +387,7 @@ export const toEmployeeDto = (employee: IEmployee): EmployeeDto => ({
 	currentSalary: currentSalary(employee.salaries),
 })
 
-const SalarySchema = new Schema<EmployeeSalary>(
+const SalarySchema = new Schema(
 	{
 		salaryId: { type: String, required: true },
 		type: { type: String, required: true, enum: SALARY_TYPES },
@@ -399,7 +400,7 @@ const SalarySchema = new Schema<EmployeeSalary>(
 	{ _id: false },
 )
 
-const PayoutSchema = new Schema<EmployeePayout>(
+const PayoutSchema = new Schema(
 	{
 		payoutId: { type: String, required: true },
 		date: { type: String, required: true },
@@ -411,7 +412,7 @@ const PayoutSchema = new Schema<EmployeePayout>(
 	{ _id: false },
 )
 
-const EmployeeSchema = new Schema<IEmployee>(
+const EmployeeSchema = new Schema(
 	{
 		_id: { type: String, required: true },
 		employeeId: { type: String, required: true, index: true },
@@ -437,6 +438,5 @@ const EmployeeSchema = new Schema<IEmployee>(
 )
 
 tenantScopedSchema(EmployeeSchema)
-EmployeeSchema.index({ tenantId: 1, employeeId: 1 }, { unique: true })
 
-export const Employee = mongoose.model<IEmployee>('Employee', EmployeeSchema)
+export const Employee = defineModel('Employee', EmployeeSchema)

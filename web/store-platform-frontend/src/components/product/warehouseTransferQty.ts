@@ -1,8 +1,8 @@
+// Same precision as invoices and stock moves: fractions allowed, never zero.
 export const parseTransferQty = (quantityText: string): number =>
-	Number.parseInt(quantityText, 10)
+	quantityText.trim() === '' ? Number.NaN : Number(quantityText)
 
 export const isTransferQtyValid = (
 	quantity: number,
 	sourceQty: number,
-): boolean =>
-	Number.isInteger(quantity) && quantity >= 1 && quantity <= sourceQty
+): boolean => Number.isFinite(quantity) && quantity > 0 && quantity <= sourceQty

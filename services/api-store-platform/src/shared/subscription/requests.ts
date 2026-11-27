@@ -1,7 +1,7 @@
 import { v4 as uuidv4 } from 'uuid'
 import { ALL_TENANTS, isUniqueViolation } from '../../db'
 import { insertDoc } from '../../db/docs'
-import { pgFind, pgFindOne, pgFindOneAndUpdate } from '../../db/mongoQuery'
+import { pgFind, pgFindOne, pgFindOneAndUpdate } from '../../db/filterQuery'
 import Tenant, { ITenant } from '../../models/Tenant'
 import SubscriptionRenewalRequest, {
 	ISubscriptionRenewalRequest,

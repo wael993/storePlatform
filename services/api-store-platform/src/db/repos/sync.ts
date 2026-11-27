@@ -1,5 +1,5 @@
 import { isNull, sql } from 'drizzle-orm'
-import { Types } from 'mongoose'
+import { newObjectId } from '../modelSchema'
 
 import { Executor, getDb, requireTenantId } from '..'
 import { syncMutations } from '../schema'
@@ -32,7 +32,7 @@ export const recordSyncMutation = async (
 	await db
 		.insert(syncMutations)
 		.values({
-			id: new Types.ObjectId().toHexString(),
+			id: newObjectId(),
 			tenantId: requireTenantId(tenantId),
 			clientMutationId: mutation.clientMutationId,
 			...values,

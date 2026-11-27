@@ -1,5 +1,7 @@
 import { sql, SQLWrapper } from 'drizzle-orm'
 
+import { getRequestStore } from '../middleware/middleware'
+import { instrumentPool, startPerfStatsLog } from '../shared/perfDiagnostics'
 import { createDb, Db } from './client'
 
 /**
@@ -14,7 +16,12 @@ let txInstance: ReturnType<typeof createDb> | undefined
 
 /** Process-wide Postgres client, created on first use (fails closed without DATABASE_URL). */
 export const getDb = (): Db => {
-	instance ??= createDb()
+	if (!instance) {
+		instance = createDb()
+		// TEMPORARY, no-op unless PERF_DIAGNOSTICS=true (docs/backlog/perf-diagnostics.md)
+		instrumentPool(instance.pool, getRequestStore)
+		startPerfStatsLog(instance.pool)
+	}
 
 	return instance.db
 }
@@ -45,7 +52,7 @@ export type Executor = Db | DbTx
 const RETRYABLE = new Set(['40P01', '40001'])
 const MAX_ATTEMPTS = 3
 
-const pgErrorCode = (error: unknown): string | undefined => {
+export const pgErrorCode = (error: unknown): string | undefined => {
 	const { code, cause } = (error ?? {}) as { code?: string; cause?: unknown }
 
 	return code ?? (cause as { code?: string } | undefined)?.code
@@ -79,7 +86,7 @@ export const isUniqueViolation = (error: unknown) =>
 
 /**
  * Deliberate "no tenant filter" for global lookups: a tenant by its domain, a
- * refresh token by its hash, platform tables (roles, newsroom, payment settings).
+ * refresh token by its hash, platform tables (newsroom, payment settings).
  * A missing tenant id still fails closed; only this marker opts out.
  */
 export const ALL_TENANTS = Symbol('all tenants')

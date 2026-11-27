@@ -16,6 +16,7 @@ import {
 	isNewsroomUnread,
 	NEWSROOM_MAX_IMAGE_BYTES,
 	NEWSROOM_NOTE_STATUS,
+	parseAdvertisement,
 	parseDraftReleaseNote,
 	parseFeedFilters,
 	parseNoteListFilters,
@@ -37,7 +38,7 @@ describe('newsroom topics', () => {
 		expect(() => assertTopicUnused(1)).toThrow(BusinessLogicError)
 	})
 
-	it('denies tenant roles on manage APIs before hitting Mongo', async () => {
+	it('denies tenant roles on manage APIs before hitting the database', async () => {
 		await expect(
 			ensureNewsroomManage({
 				role: 'admin',
@@ -305,5 +306,27 @@ describe('newsroom topics', () => {
 		expect(
 			isNewsroomUnread(publishedAt, new Date('2026-10-16T13:00:00.000Z')),
 		).toBe(false)
+	})
+})
+
+describe('newsroom advertisements', () => {
+	it('keeps title and text in whatever language the super admin wrote', () => {
+		expect(
+			parseAdvertisement({ title: '  عرض العيد ', body: 'Rabatt für alle' }),
+		).toEqual({ title: 'عرض العيد', body: 'Rabatt für alle', image: '' })
+	})
+
+	it('requires a title and text and rejects a bad image', () => {
+		expect(() => parseAdvertisement({ title: ' ', body: 'x' })).toThrow(
+			BusinessLogicError,
+		)
+
+		expect(() => parseAdvertisement({ title: 'x', body: '' })).toThrow(
+			BusinessLogicError,
+		)
+
+		expect(() =>
+			parseAdvertisement({ title: 'x', body: 'y', image: 'ftp://a.png' }),
+		).toThrow(BusinessLogicError)
 	})
 })

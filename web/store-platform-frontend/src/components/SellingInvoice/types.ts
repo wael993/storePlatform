@@ -13,6 +13,8 @@ export interface SellingInvoice {
 	id: string
 	invoiceNumber: number
 	time: string
+	/** issuedAt (else createdAt) in ms; sorts and dates rows across days. */
+	timestamp?: number
 	customerName: string
 	status: SellingInvoiceStatus
 	paymentType: SellingInvoicePaymentType

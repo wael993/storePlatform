@@ -12,6 +12,7 @@ import {
 import {
 	allocateNetLineRevenues,
 	buildPeriodProductAggregates,
+	buildSalesProfitBuckets,
 	filterAggregatesByProductIds,
 	invoiceLineRevenue,
 	mergeInvoiceItemsPreservingUnitCost,
@@ -709,5 +710,69 @@ describe('net revenue and profit', () => {
 		)
 
 		expect(merged?.[0].unitCost).toBeUndefined()
+	})
+})
+
+describe('sales and profit buckets for dashboard charts', () => {
+	const sale = (invoiceId: string, bucket: string, total: number) => ({
+		bucket,
+		invoiceId,
+		grandTotal: total,
+		items: [{ productId: 'coke', quantity: 1, lineTotal: total }],
+	})
+
+	it('sums sales and profit per bucket, sorted by bucket', () => {
+		const buckets = buildSalesProfitBuckets(
+			[
+				sale('inv-2', '2026-11-02', 20),
+				sale('inv-1', '2026-11-01', 15),
+				sale('inv-3', '2026-11-02', 30),
+			],
+			[
+				{
+					type: 'sale',
+					productId: 'coke',
+					quantity: 1,
+					unitCost: 10,
+					referenceId: 'inv-1',
+				},
+				{
+					type: 'sale',
+					productId: 'coke',
+					quantity: 1,
+					unitCost: 10,
+					referenceId: 'inv-2',
+				},
+				{
+					type: 'sale',
+					productId: 'coke',
+					quantity: 1,
+					unitCost: 10,
+					referenceId: 'inv-3',
+				},
+			],
+		)
+
+		expect(buckets).toEqual([
+			{ bucket: '2026-11-01', sales: 15, profit: 5, profitReliable: true },
+			{ bucket: '2026-11-02', sales: 50, profit: 30, profitReliable: true },
+		])
+	})
+
+	it('marks only the bucket with a missing cost as partial', () => {
+		const buckets = buildSalesProfitBuckets(
+			[sale('inv-1', '2026-10', 15), sale('inv-2', '2026-11', 20)],
+			[
+				{
+					type: 'sale',
+					productId: 'coke',
+					quantity: 1,
+					unitCost: 10,
+					referenceId: 'inv-1',
+				},
+			],
+		)
+
+		expect(buckets.map(bucket => bucket.profitReliable)).toEqual([true, false])
 	})
 })

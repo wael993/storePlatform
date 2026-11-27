@@ -8,12 +8,26 @@ Shipped (see reference, do not re-open):
   [`../reference/product-import.md`](../reference/product-import.md)
 - Remove old Daily page → cash on selling-invoices + party modals
   ([`../reference/party-activity.md`](../reference/party-activity.md))
+- Bulk edit already has the fields it needs (owner 2026-11-21). No further
+  price or active-status work.
 
 Superseded:
 
 - “Move Selling Invoice Summary to Report page” → Dashboard
   ([`dashboard.md`](dashboard.md) **DASH-029** / **DASH-030**)
 - One-shot “what’s new” popup → shipped as Newsroom (`apis/newsroom`)
+- Unit exchange (nested units such as ton → kg → piece) — not needed
+  (owner 2026-11-21)
+
+---
+
+## PROD-MOV-2 — Keep sale movings when a selling invoice is cancelled or edited
+
+Today `deleteSaleStockMovingsForInvoice` removes the `sale` rows after writing `return_in`, so the
+product movement history ([`../reference/product-movements.md`](../reference/product-movements.md))
+shows a cancelled sale as only a Reversal row. Buying invoices keep their `purchase` rows.
+Money/COGS change: profit uses `selectCurrentSaleMovings` and may rely on the deletion. Spec + test
+first, separate from any other change.
 
 ---
 
@@ -21,21 +35,6 @@ Superseded:
 
 Rename the invoices option in the TopBar nav select (`TopBar.tsx` + i18n) to
 **Daily**. Same route/target for now. Label and breadcrumb copy only.
-
----
-
-## 5 — Unit exchange (nested product units)
-
-Support converting quantity across nested units, e.g. ton → kg → g, or m → cm,
-or carton → pack → piece. Stock, invoice lines, and display must agree on the
-same chain.
-
----
-
-## 7 — Bulk edit: price and active status
-
-`BulkEditModal` already sets category, supplier, unit, brand, minimum quantity and discount.
-Missing: selling price and active status. Same per-row result list and edit permissions.
 
 ---
 

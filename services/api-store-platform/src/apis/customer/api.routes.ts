@@ -11,6 +11,7 @@ import {
 import { buildRequestContext } from '../../shared/buildRequestContext'
 import { ERROR_CODES } from '../../shared/errorCodes'
 import CustomerController from './api.controller'
+import { queryString } from '../../shared/queryString'
 
 type CustomerHttpRequest = express.Request & {
 	user?: RequestContext['user'] & {
@@ -88,10 +89,31 @@ export default class CustomerRoutes {
 			)
 
 		app
+			.route(`${baseRoute}/dashboard/party-balances`)
+			.get(
+				this.authorizationValidator.bind(this),
+				this.getDashboardPartyBalances.bind(this),
+			)
+
+		app
+			.route(`${baseRoute}/dashboard/customer-counts`)
+			.get(
+				this.authorizationValidator.bind(this),
+				this.getDashboardCustomerCounts.bind(this),
+			)
+
+		app
 			.route(`${baseRoute}/customers/bulk-delete`)
 			.post(
 				this.authorizationValidator.bind(this),
 				this.bulkDeleteCustomers.bind(this),
+			)
+
+		app
+			.route(`${baseRoute}/customers/:id/name`)
+			.patch(
+				this.authorizationValidator.bind(this),
+				this.patchCustomerName.bind(this),
 			)
 
 		app
@@ -115,6 +137,43 @@ export default class CustomerRoutes {
 
 		try {
 			const resp = await this.customerController.getCustomers(requestContext)
+
+			response.status(200).json(resp)
+		} catch (error: unknown) {
+			this.handleRouteError(error, 409, response)
+		}
+	}
+
+	private async getDashboardPartyBalances(
+		request: CustomerHttpRequest,
+		response: express.Response,
+	): Promise<void> {
+		const requestContext = this.getRequestContext(request)
+
+		try {
+			const resp =
+				await this.customerController.getDashboardPartyBalances(requestContext)
+
+			response.status(200).json(resp)
+		} catch (error: unknown) {
+			this.handleRouteError(error, 409, response)
+		}
+	}
+
+	private async getDashboardCustomerCounts(
+		request: CustomerHttpRequest,
+		response: express.Response,
+	): Promise<void> {
+		const requestContext = this.getRequestContext(request)
+
+		try {
+			const resp = await this.customerController.getDashboardCustomerCounts(
+				requestContext,
+				{
+					dateFrom: queryString(request.query.dateFrom),
+					dateTo: queryString(request.query.dateTo),
+				},
+			)
 
 			response.status(200).json(resp)
 		} catch (error: unknown) {
@@ -173,6 +232,25 @@ export default class CustomerRoutes {
 			)
 
 			response.status(200).json(resp)
+		} catch (error: unknown) {
+			this.handleRouteError(error, 409, response)
+		}
+	}
+
+	private async patchCustomerName(
+		request: CustomerHttpRequest,
+		response: express.Response,
+	): Promise<void> {
+		const requestContext = this.getRequestContext(request)
+
+		try {
+			await this.customerController.renameCustomer(
+				request.params.id,
+				request.body?.name,
+				requestContext,
+			)
+
+			response.status(204).send()
 		} catch (error: unknown) {
 			this.handleRouteError(error, 409, response)
 		}

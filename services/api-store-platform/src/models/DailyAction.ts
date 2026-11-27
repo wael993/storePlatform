@@ -1,7 +1,7 @@
-import mongoose, { Document, Schema } from 'mongoose'
-import { tenantScopedSchema } from '../shared/mongodb/tenantScopedModel'
+import { defineModel, Schema } from '../db/modelSchema'
+import { tenantScopedSchema } from '../shared/documents/tenantScopedModel'
 
-export interface IDailyAction extends Document {
+export interface IDailyAction {
 	tenantId: string
 	actionId: string
 	entryType:
@@ -59,7 +59,7 @@ export interface IDailyAction extends Document {
 	updatedAt: Date
 }
 
-const DailyActionSchema: Schema<IDailyAction> = new mongoose.Schema(
+const DailyActionSchema = new Schema(
 	{
 		actionId: {
 			type: String,
@@ -197,11 +197,5 @@ const DailyActionSchema: Schema<IDailyAction> = new mongoose.Schema(
 tenantScopedSchema(DailyActionSchema)
 
 // Create indexes
-DailyActionSchema.index({ tenantId: 1, entryType: 1 })
-DailyActionSchema.index({ tenantId: 1, warehouseId: 1, invoiceDate: -1 })
-DailyActionSchema.index({ tenantId: 1, createdAt: -1 })
 
-export const DailyAction = mongoose.model<IDailyAction>(
-	'DailyAction',
-	DailyActionSchema,
-)
+export const DailyAction = defineModel('DailyAction', DailyActionSchema)

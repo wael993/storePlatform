@@ -1,4 +1,4 @@
-import mongoose, { Model, Schema } from 'mongoose'
+import { defineModel, Model, Schema } from '../db/modelSchema'
 import {
 	TENANT_STATUS,
 	TenantStatus,
@@ -43,7 +43,7 @@ export interface ITenant {
 	updatedAt: Date
 }
 
-const tenantSchema = new Schema<ITenant>(
+const tenantSchema = new Schema(
 	{
 		tenantId: {
 			type: String,
@@ -120,7 +120,6 @@ const tenantSchema = new Schema<ITenant>(
 	},
 )
 
-const Tenant: Model<ITenant> =
-	mongoose.models.Tenant || mongoose.model<ITenant>('Tenant', tenantSchema)
+const Tenant: Model = defineModel('Tenant', tenantSchema)
 
 export default Tenant

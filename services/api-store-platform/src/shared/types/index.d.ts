@@ -218,6 +218,10 @@ export type SellingInvoicesQueryParams = {
 	searchText?: string
 	status?: string
 	issuedDate?: string
+	/** List range (business days, inclusive); issuedDate wins when both are sent. */
+	issuedDateFrom?: string
+	issuedDateTo?: string
+	/** Summary / chart range only (summaryOnly). */
 	dateFrom?: string
 	dateTo?: string
 	customerId?: string
@@ -225,6 +229,8 @@ export type SellingInvoicesQueryParams = {
 	supplierId?: string
 	/** Dashboard reads `summary` only. Omit the invoice rows from the response. */
 	summaryOnly?: boolean
+	/** Dashboard charts: add `summary.charts` (per day, month, category). */
+	includeCharts?: boolean
 }
 
 export type CustomerInvoiceSummary = {
@@ -254,6 +260,38 @@ export type SellingInvoicesSummary = {
 	bestSellers: SellingInvoicesSummaryProduct[]
 	topProfitProduct: SellingInvoicesSummaryProduct | null
 	topProfitProducts: SellingInvoicesSummaryProduct[]
+	charts?: SellingInvoicesCharts
+}
+
+export type SalesProfitChartBucket = {
+	/** Business day `YYYY-MM-DD` or month `YYYY-MM`. Only buckets with sales. */
+	bucket: string
+	sales: number
+	profit: number
+	profitReliable: boolean
+}
+
+export type SellingInvoicesCharts = {
+	days: SalesProfitChartBucket[]
+	months: SalesProfitChartBucket[]
+	/** Net sales per product category; `categoryId: null` = no or deleted category. */
+	categories: Array<{
+		categoryId: string | null
+		categoryName: string
+		sales: number
+	}>
+}
+
+/** Dashboard overview cards. `null` = this role may not see that number. */
+export type DashboardCustomerCounts = {
+	registeredCustomers: number | null
+	/** Customers created on the business days `dateFrom`…`dateTo`. */
+	newCustomers: number | null
+}
+
+export type DashboardPartyBalances = {
+	owedToUs: number | null
+	weOwe: number | null
 }
 
 export type SellingInvoicesListResponse = {
@@ -318,6 +356,9 @@ export type BuyingInvoicesQueryParams = {
 	searchText?: string
 	status?: string
 	issuedDate?: string
+	/** List range (business days, inclusive); issuedDate wins when both are sent. */
+	issuedDateFrom?: string
+	issuedDateTo?: string
 	supplierId?: string
 }
 

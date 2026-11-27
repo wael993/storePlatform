@@ -15,6 +15,7 @@ import { TargetType } from '../../shared/globalEnums'
 import CenteredText from '../common/CenteredText'
 import DetailModalSkeleton from '../common/DetailModalSkeleton'
 import TopSection from '../TopSection'
+import ProductMovementsTable from './ProductMovementsTable'
 import {
 	entityDetailModalContainerZIndex,
 	entityDetailModalStyles,
@@ -91,7 +92,9 @@ const ProductModal = ({ targetType }: ProductModalProps) => {
 							)
 						)}
 					</Grid>
-					{/* <Box sx={entityDetailModalStyles.listSection}></Box> */}
+					<Box sx={entityDetailModalStyles.listSection}>
+						{product ? <ProductMovementsTable productId={productId} /> : null}
+					</Box>
 				</ModalBody>
 			</ModalContent>
 		</Modal>

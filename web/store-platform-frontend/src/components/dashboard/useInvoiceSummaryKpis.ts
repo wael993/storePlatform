@@ -25,6 +25,8 @@ export const useInvoiceSummaryKpis = (
 			dateFrom: format(dateFrom, 'yyyy-MM-dd'),
 			dateTo: format(dateTo, 'yyyy-MM-dd'),
 			summaryOnly: true,
+			// Same args as the category chart, so both cards share one request.
+			includeCharts: true,
 			...(supplierId ? { supplierId } : {}),
 		}),
 		[dateFrom, dateTo, supplierId],

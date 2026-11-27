@@ -4,8 +4,22 @@ import { TransformableInfo } from 'logform'
 
 const { combine, timestamp, printf } = format
 
-// one readable line per entry: "2026-11-20 08:53:58 INFO  [STORAGE] (E123) message"
-const printFn = printf((info: TransformableInfo) => {
+// Only ids and technical values from the 2nd logger argument reach the line. Names, emails,
+// user agents and error details (stack, pg `detail`) can hold personal data and stay out.
+const PRINTED_META_KEY = /^(ip|quantity|sessionsRevoked|status)$|(Id|Ip)$/
+
+const formatMeta = (info: TransformableInfo): string =>
+	Object.entries(info)
+		.filter(
+			([key, value]) =>
+				PRINTED_META_KEY.test(key) &&
+				['string', 'number', 'boolean'].includes(typeof value),
+		)
+		.map(([key, value]) => `${key}=${String(value)}`)
+		.join(' ')
+
+// one readable line per entry: "2026-11-20 08:53:58 INFO  [STORAGE] (E123) message userId=… ip=…"
+export const formatLogLine = (info: TransformableInfo): string => {
 	const { level, message, errorCode, timestamp: logTimestamp, entity } = info
 
 	return [
@@ -14,10 +28,13 @@ const printFn = printf((info: TransformableInfo) => {
 		entity ? `[${entity}]` : '',
 		errorCode ? `(${errorCode})` : '',
 		message,
+		formatMeta(info),
 	]
 		.filter(Boolean)
 		.join(' ')
-})
+}
+
+const printFn = printf(formatLogLine)
 const logFormat = combine(
 	timestamp({ format: 'YYYY-MM-DD HH:mm:ss' }),
 	printFn,
@@ -40,7 +57,7 @@ const logger = createLogger({
 export enum EntityType {
 	AUTHORIZATION = 'AUTHORIZATION',
 	STORAGE = 'STORAGE_SERVICE',
-	MONGODB = 'MONGO_DB',
+	DATABASE = 'DATABASE',
 	PRODUCTS = 'PRODUCTS',
 	API = 'API',
 }

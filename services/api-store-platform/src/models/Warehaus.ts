@@ -1,7 +1,7 @@
-import mongoose, { Schema, Document } from 'mongoose'
-import { tenantScopedSchema } from '../shared/mongodb/tenantScopedModel'
+import { defineModel, Schema } from '../db/modelSchema'
+import { tenantScopedSchema } from '../shared/documents/tenantScopedModel'
 
-export interface IWarehouse extends Document {
+export interface IWarehouse {
 	tenantId: string
 	warehouseId: string
 	name: string
@@ -23,7 +23,7 @@ export interface IWarehouse extends Document {
 	}
 }
 
-const WarehouseSchema: Schema<IWarehouse> = new mongoose.Schema({
+const WarehouseSchema = new Schema({
 	warehouseId: {
 		type: String,
 		required: [true, 'warehouseId is required'],
@@ -55,12 +55,4 @@ const WarehouseSchema: Schema<IWarehouse> = new mongoose.Schema({
 
 tenantScopedSchema(WarehouseSchema)
 
-WarehouseSchema.index({ tenantId: 1, warehouseId: 1 }, { unique: true })
-WarehouseSchema.index({ tenantId: 1, status: 1 })
-WarehouseSchema.index({ tenantId: 1, name: 1 })
-WarehouseSchema.index({ tenantId: 1, code: 1 }, { sparse: true })
-
-export const Warehouse = mongoose.model<IWarehouse>(
-	'Warehouses',
-	WarehouseSchema,
-)
+export const Warehouse = defineModel('Warehouses', WarehouseSchema)

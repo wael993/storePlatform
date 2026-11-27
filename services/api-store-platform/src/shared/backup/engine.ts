@@ -52,7 +52,12 @@ import {
 } from './constants'
 import { BackupConnection, getDriver } from './drivers'
 import { BackupError, backupErrorCode } from './errors'
-import { BACKUP_SCHEMA_FINGERPRINT, BACKUP_TABLES } from './tables'
+import {
+	BACKUP_SCHEMA_FINGERPRINT,
+	BACKUP_TABLES,
+	isRestorableFingerprint,
+	upgradeBackupRow,
+} from './tables'
 
 const FAILED_HISTORY_MS = 30 * 24 * 60 * 60 * 1000
 const APPLICATION_VERSION = process.env.npm_package_version ?? 'unknown'
@@ -385,7 +390,7 @@ export const validateArchive = async (
 				)
 			}
 
-			if (manifest.schemaFingerprint !== BACKUP_SCHEMA_FINGERPRINT) {
+			if (!isRestorableFingerprint(manifest.schemaFingerprint)) {
 				throw new BackupError(
 					'RESTORE_VALIDATION_ERROR',
 					'Backup was made with another database structure.',
@@ -429,7 +434,7 @@ async function* archiveRows(plainPath: string) {
 			continue
 		}
 
-		yield parseRowLine(line)
+		yield upgradeBackupRow(parseRowLine(line))
 	}
 }
 

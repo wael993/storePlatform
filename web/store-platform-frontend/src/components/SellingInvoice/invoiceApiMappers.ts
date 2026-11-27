@@ -18,7 +18,10 @@ import { defaultInvoiceCashAccountType } from './constants'
 import type { CurrencySettings } from '../../api/apiStore'
 import { parseInvoiceSequence } from '../../shared/invoiceNumbering'
 import { mapApiInvoiceStatusToUi } from '../../shared/globalConstant'
-import { buildInvoiceIssuedAtIso } from '../../shared/dateUtils'
+import {
+	buildInvoiceIssuedAtIso,
+	formatBusinessTime,
+} from '../../shared/dateUtils'
 import {
 	InvoicePaymentStatus,
 	InvoicePaymentType,
@@ -111,13 +114,6 @@ export interface ApiSellingInvoicesResponse {
 	totalCount: number
 }
 
-const formatInvoiceTime = (issuedAt?: string, createdAt?: string) => {
-	const source = issuedAt ?? createdAt
-	if (!source) return '--:--'
-
-	return dayjs(source).format('hh:mm A')
-}
-
 export const mapApiInvoiceToSellingInvoice = (
 	invoice: ApiSellingInvoice,
 ): SellingInvoice => {
@@ -127,7 +123,8 @@ export const mapApiInvoiceToSellingInvoice = (
 	return {
 		id: invoice.invoiceId,
 		invoiceNumber: parseInvoiceSequence(invoice.invoiceNumber),
-		time: formatInvoiceTime(invoice.issuedAt, invoice.createdAt),
+		time: formatBusinessTime(invoice.issuedAt ?? invoice.createdAt),
+		timestamp: dayjs(invoice.issuedAt ?? invoice.createdAt ?? 0).valueOf() || 0,
 		customerName: invoice.customerName ?? 'Walk-in Customer',
 		status: mapApiInvoiceStatusToUi(invoice),
 		paymentType: invoice.paymentType ?? InvoicePaymentType.CASH,

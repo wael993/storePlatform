@@ -1,6 +1,6 @@
 import cron from 'node-cron'
 import { ALL_TENANTS } from '../db'
-import { pgFind } from '../db/mongoQuery'
+import { pgFind } from '../db/filterQuery'
 import Tenant from '../models/Tenant'
 import { config } from '../config/config'
 import { TENANT_STATUS } from '../shared/constants/tenant.constants'

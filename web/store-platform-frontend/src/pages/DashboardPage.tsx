@@ -19,7 +19,7 @@ import InvoiceSummaryKpiCard from '../components/dashboard/InvoiceSummaryKpiCard
 import OverviewKpiCard from '../components/dashboard/OverviewKpiCard'
 import { ActivityListCard } from '../components/dashboard/activityCards'
 import { InventoryListCard } from '../components/dashboard/inventoryCards'
-import { KpiChartComingSoon } from '../components/dashboard/salesProfitCharts'
+import { SalesProfitChartCard } from '../components/dashboard/salesProfitCharts'
 import { BreadCrumbItem } from '../shared/globalEnums'
 import {
 	ACTIVITY_CARD_IDS,
@@ -195,9 +195,14 @@ const DashboardPage = () => {
 										})}
 									</SimpleGrid>
 								) : sectionId === 'salesProfit' ? (
-									<SimpleGrid columns={{ base: 1, lg: 3 }} spacing={4}>
+									<SimpleGrid columns={1} spacing={4}>
 										{SALES_PROFIT_CHART_IDS.map(chartId => (
-											<KpiChartComingSoon key={chartId} chartId={chartId} />
+											<SalesProfitChartCard
+												key={chartId}
+												chartId={chartId}
+												dateFrom={dateFrom}
+												dateTo={dateTo}
+											/>
 										))}
 									</SimpleGrid>
 								) : sectionId === 'inventory' ? (

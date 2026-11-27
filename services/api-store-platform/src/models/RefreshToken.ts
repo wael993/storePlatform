@@ -1,8 +1,8 @@
-import mongoose, { Schema, Document } from 'mongoose'
+import { defineModel, Schema } from '../db/modelSchema'
 
-export interface IRefreshToken extends Document {
+export interface IRefreshToken {
 	tenantId: string
-	userId: mongoose.Types.ObjectId
+	userId: string
 	tokenHash: string
 	ip: string
 	userAgent: string
@@ -10,7 +10,7 @@ export interface IRefreshToken extends Document {
 	createdAt: Date
 }
 
-const RefreshTokenSchema: Schema<IRefreshToken> = new mongoose.Schema(
+const RefreshTokenSchema = new Schema(
 	{
 		tenantId: {
 			type: String,
@@ -39,17 +39,12 @@ const RefreshTokenSchema: Schema<IRefreshToken> = new mongoose.Schema(
 		expiresAt: {
 			type: Date,
 			required: true,
-			index: { expires: 0 }, // MongoDB TTL index — auto-deletes expired docs
+			index: { expires: 0 }, // ignored; cron/cleanExpiredTokens deletes expired rows
 		},
 	},
 	{ timestamps: true },
 )
 
-RefreshTokenSchema.index({ tenantId: 1, userId: 1 })
-
-const RefreshToken = mongoose.model<IRefreshToken>(
-	'RefreshToken',
-	RefreshTokenSchema,
-)
+const RefreshToken = defineModel('RefreshToken', RefreshTokenSchema)
 
 export default RefreshToken

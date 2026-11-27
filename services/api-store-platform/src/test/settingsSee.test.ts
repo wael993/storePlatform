@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import SettingController from '../apis/setting/api.controller'
+import { ERROR_CODES } from '../shared/errorCodes'
 import { SEE } from '../shared/seeCatalog'
 import { ensureSeeIds } from '../shared/seePermissions'
 import type { RequestContext } from '../shared/types'
@@ -36,5 +37,15 @@ describe('settings writes check SEE before writing', () => {
 		).rejects.toThrow('Role cannot see this.')
 
 		expect(ensureSeeIds).toHaveBeenLastCalledWith(ctx, [SEE.settingsInvoice])
+	})
+
+	it('refuses an unknown invoice print format', async () => {
+		vi.mocked(ensureSeeIds).mockResolvedValueOnce(undefined)
+
+		await expect(
+			controller.applyInvoiceSettingsUpdate(ctx, { printFormat: 'LETTER' }),
+		).rejects.toMatchObject({
+			errorCode: ERROR_CODES.VALIDATION.FIELD_IN_NOT_VALID_FORMAT,
+		})
 	})
 })

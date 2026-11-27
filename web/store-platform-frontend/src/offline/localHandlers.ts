@@ -48,9 +48,13 @@ import {
 	businessDayEnd,
 	businessDayKey,
 	businessDayStart,
+	isInBusinessDayRange,
+	listIssuedDayRange,
+	splitPartyBalances,
 	toBusinessDayKey,
 } from 'store-domain'
 import { config } from '../config'
+import { countCreatedInRange } from '../components/dashboard/overviewKpis'
 import {
 	customerPartySummary,
 	customerRelatedEntries,
@@ -82,9 +86,11 @@ import {
 } from './localStore'
 import type {
 	LocalBuyingInvoice,
+	LocalCustomer,
 	LocalDailyAction,
 	LocalInvoice,
 	LocalInventoryItem,
+	LocalSupplier,
 	OutboxEntity,
 } from './types'
 import {
@@ -268,6 +274,31 @@ const parseSummaryDateRange = (params: URLSearchParams) => {
 	}
 }
 
+/** Same rule as the API list: `issuedDate` (one day) wins over issuedDateFrom / issuedDateTo. */
+const filterByIssuedDayRange = <T extends { issuedAt?: string }>(
+	invoices: T[],
+	params: URLSearchParams,
+): T[] => {
+	const issuedDayRange = listIssuedDayRange(
+		{
+			issuedDate: params.get('issuedDate') ?? undefined,
+			issuedDateFrom: params.get('issuedDateFrom') ?? undefined,
+			issuedDateTo: params.get('issuedDateTo') ?? undefined,
+		},
+		config.businessTimeZone,
+	)
+	if (!issuedDayRange) return invoices
+
+	return invoices.filter(invoice => {
+		const issuedAt = invoice.issuedAt ? new Date(invoice.issuedAt) : null
+		return (
+			issuedAt != null &&
+			!Number.isNaN(issuedAt.getTime()) &&
+			isInBusinessDayRange(issuedAt, issuedDayRange, config.businessTimeZone)
+		)
+	})
+}
+
 const isIssuedOnBusinessDay = (
 	issuedAtValue: string | undefined,
 	day: string,
@@ -406,12 +437,7 @@ const filterInvoices = (invoices: LocalInvoice[], params: URLSearchParams) => {
 		})
 	}
 
-	const issuedDate = params.get('issuedDate')
-	if (issuedDate) {
-		filtered = filtered.filter(inv =>
-			isIssuedOnBusinessDay(inv.issuedAt, issuedDate),
-		)
-	}
+	filtered = filterByIssuedDayRange(filtered, params)
 
 	const searchText = params.get('searchText')?.trim().toLowerCase()
 	if (searchText) {
@@ -463,12 +489,7 @@ const filterBuyingInvoices = (
 		})
 	}
 
-	const issuedDate = params.get('issuedDate')
-	if (issuedDate) {
-		filtered = filtered.filter(inv =>
-			isIssuedOnBusinessDay(inv.issuedAt, issuedDate),
-		)
-	}
+	filtered = filterByIssuedDayRange(filtered, params)
 
 	const searchText = params.get('searchText')?.trim().toLowerCase()
 	if (searchText) {
@@ -1925,6 +1946,67 @@ const loadOfflinePartyBalanceSources = async () => {
 	}
 }
 
+type OfflinePartyBalanceSources = Awaited<
+	ReturnType<typeof loadOfflinePartyBalanceSources>
+>
+
+// note: sums retained local rows only. Pruned history stays out until the next online sync.
+const customersWithBalances = (
+	customers: LocalCustomer[],
+	{
+		sellingInvoices,
+		buyingInvoices,
+		actions,
+		rates,
+	}: OfflinePartyBalanceSources,
+) => {
+	const sellingByCustomer = groupInvoicesByPartyId(
+		sellingInvoices,
+		'customerId',
+	)
+	const buyingByCustomer = groupInvoicesByPartyId(buyingInvoices, 'supplierId')
+	const scopedActions = filterByWarehouseScope(actions)
+
+	return customers.map(customer => ({
+		...customer,
+		totalReceivable: customerPartySummary(
+			sellingByCustomer.get(customer.customerId) ?? [],
+			customerRelatedEntries(scopedActions, customer),
+			buyingByCustomer.get(customer.customerId) ?? [],
+			rates,
+			customer.openingBalances,
+		).outstanding,
+	}))
+}
+
+const suppliersWithBalances = (
+	suppliers: LocalSupplier[],
+	{
+		sellingInvoices,
+		buyingInvoices,
+		actions,
+		rates,
+	}: OfflinePartyBalanceSources,
+) => {
+	const buyingBySupplier = groupInvoicesByPartyId(buyingInvoices, 'supplierId')
+	const sellingBySupplier = groupInvoicesByPartyId(
+		sellingInvoices,
+		'customerId',
+	)
+	const scopedActions = filterByWarehouseScope(actions)
+
+	return suppliers.map(supplier => ({
+		...supplier,
+		totalPayable: supplierPartySummary(
+			buyingBySupplier.get(supplier.supplierId) ?? [],
+			supplierRelatedEntries(scopedActions, supplier),
+			sellingBySupplier.get(supplier.supplierId) ?? [],
+			rates,
+			supplier.openingBalances,
+		).outstanding,
+	}))
+}
+
 export const handleOfflineQuery = async (
 	args: string | FetchArgs,
 ): Promise<
@@ -2108,6 +2190,43 @@ export const handleOfflineQuery = async (
 				}
 			}
 
+			if (path === 'dashboard/party-balances') {
+				const [customers, suppliers, sources] = await Promise.all([
+					offlineDb.customers.toArray(),
+					offlineDb.suppliers.toArray(),
+					loadOfflinePartyBalanceSources(),
+				])
+
+				return {
+					data: splitPartyBalances(
+						customersWithBalances(customers, sources),
+						suppliersWithBalances(suppliers, sources),
+					),
+				}
+			}
+
+			if (path === 'dashboard/customer-counts') {
+				const customers = await offlineDb.customers.toArray()
+				const timeZone = config.businessTimeZone
+				const today = businessDayKey(new Date(), timeZone)
+				const dayParam = (name: string) =>
+					toBusinessDayKey(params.get(name) ?? undefined, timeZone) ?? today
+
+				return {
+					data: {
+						registeredCustomers: customers.length,
+						newCustomers: countCreatedInRange(
+							customers.map(customer => customer.createdAt),
+							{
+								fromDay: dayParam('dateFrom'),
+								toDay: dayParam('dateTo'),
+								timeZone,
+							},
+						),
+					},
+				}
+			}
+
 			if (path === 'customers' || path.startsWith('customers/')) {
 				if (path !== 'customers') {
 					const customer = await offlineDb.customers.get(path.split('/')[1])
@@ -2147,29 +2266,10 @@ export const handleOfflineQuery = async (
 						},
 					}
 				}
-				const data = await offlineDb.customers.toArray()
-				const { sellingInvoices, buyingInvoices, actions, rates } =
-					await loadOfflinePartyBalanceSources()
-				// note: sums retained local rows only. Pruned history stays out until the next online sync.
-				const sellingByCustomer = groupInvoicesByPartyId(
-					sellingInvoices,
-					'customerId',
+				const withBalances = customersWithBalances(
+					await offlineDb.customers.toArray(),
+					await loadOfflinePartyBalanceSources(),
 				)
-				const buyingByCustomer = groupInvoicesByPartyId(
-					buyingInvoices,
-					'supplierId',
-				)
-				const scopedActions = filterByWarehouseScope(actions)
-				const withBalances = data.map(customer => ({
-					...customer,
-					totalReceivable: customerPartySummary(
-						sellingByCustomer.get(customer.customerId) ?? [],
-						customerRelatedEntries(scopedActions, customer),
-						buyingByCustomer.get(customer.customerId) ?? [],
-						rates,
-						customer.openingBalances,
-					).outstanding,
-				}))
 				return { data: { data: withBalances, totalCount: withBalances.length } }
 			}
 
@@ -2212,28 +2312,10 @@ export const handleOfflineQuery = async (
 						},
 					}
 				}
-				const data = await offlineDb.suppliers.toArray()
-				const { sellingInvoices, buyingInvoices, actions, rates } =
-					await loadOfflinePartyBalanceSources()
-				const buyingBySupplier = groupInvoicesByPartyId(
-					buyingInvoices,
-					'supplierId',
+				const withBalances = suppliersWithBalances(
+					await offlineDb.suppliers.toArray(),
+					await loadOfflinePartyBalanceSources(),
 				)
-				const sellingBySupplier = groupInvoicesByPartyId(
-					sellingInvoices,
-					'customerId',
-				)
-				const scopedActions = filterByWarehouseScope(actions)
-				const withBalances = data.map(supplier => ({
-					...supplier,
-					totalPayable: supplierPartySummary(
-						buyingBySupplier.get(supplier.supplierId) ?? [],
-						supplierRelatedEntries(scopedActions, supplier),
-						sellingBySupplier.get(supplier.supplierId) ?? [],
-						rates,
-						supplier.openingBalances,
-					).outstanding,
-				}))
 				return { data: { data: withBalances, totalCount: withBalances.length } }
 			}
 
@@ -2689,6 +2771,12 @@ export const isOfflineCapableEndpoint = (url: string): boolean => {
 	])
 	if (unsupported.has(path)) return false
 	if (/^products\/[^/]+\/barcode$/.test(path)) return false
+	// movement history lives only on the server; the products/:id handler would answer with the product
+	if (/^products\/[^/]+\/movements$/.test(path)) return false
+	// Renames are online-only; offline they would be queued as an opening-balance update.
+	if (/^(customers|suppliers|partners|categories)\/[^/]+\/name$/.test(path)) {
+		return false
+	}
 	if (path.startsWith('buying-invoices/extract')) return false
 	if (path.startsWith('buying-invoices/invoice-ai-usage')) return false
 	if (path.startsWith('buying-invoices/confirm-match')) return false
@@ -2699,6 +2787,7 @@ export const isOfflineCapableEndpoint = (url: string): boolean => {
 	if (path.startsWith('subscription')) return false
 	if (path.startsWith('users')) return false
 	if (path.startsWith('employees')) return false
+	if (path.startsWith('stock-count')) return false
 	if (
 		path === 'cash-accounts/balances' ||
 		path === 'cash-accounts/transfers' ||

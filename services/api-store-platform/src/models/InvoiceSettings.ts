@@ -1,6 +1,7 @@
-import mongoose, { Document, Schema } from 'mongoose'
+import { defineModel, Schema } from '../db/modelSchema'
+import { InvoicePrintFormat } from '../shared/globalEnums'
 
-export interface IInvoiceSettings extends Document {
+export interface IInvoiceSettings {
 	tenantId: string
 	noMergeInvoiceLines: boolean
 	allowOversell: boolean
@@ -12,11 +13,12 @@ export interface IInvoiceSettings extends Document {
 	logoUrl?: string
 	qrUrl?: string
 	footerNote?: string
+	printFormat: InvoicePrintFormat
 	createdAt: Date
 	updatedAt: Date
 }
 
-const InvoiceSettingsSchema = new Schema<IInvoiceSettings>(
+const InvoiceSettingsSchema = new Schema(
 	{
 		tenantId: {
 			type: String,
@@ -73,12 +75,13 @@ const InvoiceSettingsSchema = new Schema<IInvoiceSettings>(
 			trim: true,
 			default: '',
 		},
+		printFormat: {
+			type: String,
+			enum: Object.values(InvoicePrintFormat),
+			default: InvoicePrintFormat.A4,
+		},
 	},
 	{ timestamps: true },
 )
 
-export default mongoose.model<IInvoiceSettings>(
-	'InvoiceSettings',
-	InvoiceSettingsSchema,
-	'invoiceSettings',
-)
+export default defineModel('InvoiceSettings', InvoiceSettingsSchema)

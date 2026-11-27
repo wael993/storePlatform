@@ -36,12 +36,19 @@ export {
 	availableQuantityFromStock,
 	findOversellLines,
 	isLowStock,
+	signedMovingQuantity,
+	stockAfterEachMoving,
+	stockBeforeMovings,
+	stockValueAfterEachMoving,
+	type CostedMoving,
 	type OversellLine,
+	type WarehouseStock,
 } from './inventoryQuantity'
 export { PRODUCT_NAME_MAX_LENGTH } from './productRules'
 export {
 	allocateNetLineRevenues,
 	buildPeriodProductAggregates,
+	buildSalesProfitBuckets,
 	filterAggregatesByProductIds,
 	getProductProfitAggregate,
 	invoiceLineRevenue,
@@ -56,6 +63,7 @@ export {
 	type ProductProfitAggregate,
 	type ProfitInvoiceLine,
 	type ProfitStockMoving,
+	type SalesProfitBucket,
 } from './sellingInvoiceProfit'
 export {
 	calculateInvoiceTotals,
@@ -71,6 +79,11 @@ export {
 	businessDayKey,
 	businessDayStart,
 	isDayKey,
+	isInBusinessDayRange,
 	isValidTimeZone,
+	listIssuedDayRange,
 	toBusinessDayKey,
+	toBusinessDayRange,
+	type BusinessDayRange,
 } from './businessDay'
+export { splitPartyBalances } from './partyBalances'

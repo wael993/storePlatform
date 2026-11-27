@@ -4,7 +4,7 @@ import { afterAll, describe, expect, it } from 'vitest'
 
 import { closeDb, getDb, inTransaction } from '../db'
 import { deleteDocs, findDoc, findDocs, insertDoc, updateDoc } from '../db/docs'
-import { pgFindOne } from '../db/mongoQuery'
+import { pgFindOne } from '../db/filterQuery'
 import * as t from '../db/schema'
 import { Invoice } from '../models/Invoice'
 import { Unit } from '../models/Unit'
@@ -31,7 +31,7 @@ describe.skipIf(!enabled)('document store (Postgres)', () => {
 		expect(done).toHaveLength(12)
 	}, 15_000)
 
-	it('stores an invoice like Mongoose and reads the same document back', async () => {
+	it('stores an invoice and reads the same document back', async () => {
 		const tenantId = `t-${randomUUID()}`
 		const created = await insertDoc(Invoice, {
 			tenantId,
@@ -85,7 +85,7 @@ describe.skipIf(!enabled)('document store (Postgres)', () => {
 		expect(found).toMatchObject({
 			_id: created._id,
 			invoiceId: 'inv-1',
-			status: 'draft', // Mongoose default applied
+			status: 'draft', // model default applied
 			paymentStatus: 'unpaid',
 			invoiceDiscount: 0,
 			createdBy: { _id: 'u-1', displayName: 'Ana' },
@@ -104,7 +104,7 @@ describe.skipIf(!enabled)('document store (Postgres)', () => {
 		expect(await findDocs(t.invoices, `t-${randomUUID()}`)).toEqual([]) // other tenant sees nothing
 	})
 
-	it('keeps Mongoose validation and casting', async () => {
+	it('validates and casts with the model rules', async () => {
 		const tenantId = `t-${randomUUID()}`
 
 		await expect(

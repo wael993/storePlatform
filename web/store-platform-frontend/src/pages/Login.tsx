@@ -175,7 +175,7 @@ const Login = () => {
 										color="blue.500"
 										onClick={handleForgotPassword}
 									>
-										{t('login.forgotPassword')}
+										{/* {t('login.forgotPassword')} */}
 									</Link>
 								</Flex>
 

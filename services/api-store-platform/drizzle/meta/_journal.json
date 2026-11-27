@@ -43,6 +43,34 @@
       "when": 1795093022605,
       "tag": "0005_backup_restore_heartbeat",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1795292507929,
+      "tag": "0006_drop_roles",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1795354720367,
+      "tag": "0007_stock_counts",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1795435393946,
+      "tag": "0008_invoice_print_format",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1795526615960,
+      "tag": "0009_newsroom_advertisements",
+      "breakpoints": true
     }
   ]
 }

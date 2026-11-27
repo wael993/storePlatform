@@ -4,8 +4,11 @@ import {
 	businessDayEnd,
 	businessDayKey,
 	businessDayStart,
+	isInBusinessDayRange,
 	isValidTimeZone,
+	listIssuedDayRange,
 	toBusinessDayKey,
+	toBusinessDayRange,
 } from '../shared/store-domain'
 
 const AMMAN = 'Asia/Amman'
@@ -61,5 +64,56 @@ describe('business day', () => {
 	it('accepts real IANA zones only', () => {
 		expect(isValidTimeZone(AMMAN)).toBe(true)
 		expect(isValidTimeZone('Amman/Asia')).toBe(false)
+	})
+
+	it('reads from / to as an inclusive day range, one side as one day, a reversed range swapped', () => {
+		expect(toBusinessDayRange('2026-11-01', '2026-11-30', AMMAN)).toEqual({
+			firstDay: '2026-11-01',
+			lastDay: '2026-11-30',
+		})
+
+		expect(toBusinessDayRange('2026-11-30', '2026-11-01', AMMAN)).toEqual({
+			firstDay: '2026-11-01',
+			lastDay: '2026-11-30',
+		})
+
+		expect(toBusinessDayRange(undefined, '2026-11-05', AMMAN)).toEqual({
+			firstDay: '2026-11-05',
+			lastDay: '2026-11-05',
+		})
+
+		expect(toBusinessDayRange(undefined, 'garbage', AMMAN)).toBeUndefined()
+	})
+
+	it('counts both end days of the range in the business time zone', () => {
+		const november = { firstDay: '2026-11-01', lastDay: '2026-11-30' }
+
+		// 01:30 on 1 December in Amman is still 30 November in UTC
+		expect(
+			isInBusinessDayRange(new Date('2026-11-30T23:30:00Z'), november, AMMAN),
+		).toBe(false)
+
+		expect(
+			isInBusinessDayRange(new Date('2026-11-30T20:00:00Z'), november, AMMAN),
+		).toBe(true)
+
+		expect(
+			isInBusinessDayRange(new Date('2026-10-31T22:30:00Z'), november, AMMAN),
+		).toBe(true)
+	})
+
+	it('lets a single issuedDate win over a from / to range in a list request', () => {
+		expect(
+			listIssuedDayRange(
+				{
+					issuedDate: '2026-11-05',
+					issuedDateFrom: '2026-11-01',
+					issuedDateTo: '2026-11-30',
+				},
+				AMMAN,
+			),
+		).toEqual({ firstDay: '2026-11-05', lastDay: '2026-11-05' })
+
+		expect(listIssuedDayRange({}, AMMAN)).toBeUndefined()
 	})
 })

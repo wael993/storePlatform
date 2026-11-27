@@ -6,7 +6,7 @@ import {
 	pgFind,
 	pgFindOne,
 	pgFindOneAndUpdate,
-} from '../../db/mongoQuery'
+} from '../../db/filterQuery'
 import bcrypt from 'bcrypt'
 import { v4 as uuidv4 } from 'uuid'
 
@@ -25,7 +25,7 @@ import User, { IUser } from '../../models/User'
 import { Warehouse } from '../../models/Warehaus'
 import SubscriptionRenewalRequest from '../../models/SubscriptionRenewalRequest'
 import { ERROR_CODES } from '../../shared/errorCodes'
-import MongodbController from '../../shared/mongodb/mongodbController'
+import DocumentController from '../../shared/documents/documentController'
 import { getTenantPermissions } from '../../shared/Permissions'
 import {
 	DEFAULT_TENANT_ACCESSIBLE_PAGES,
@@ -103,7 +103,7 @@ type TenantUserLean = {
 }
 
 export default class TenantController {
-	constructor(private mongoDbClient: MongodbController) {}
+	constructor(private documentController: DocumentController) {}
 
 	private mapTenantUser(user: TenantUserLean): TenantUserSummary {
 		return {
@@ -328,7 +328,7 @@ export default class TenantController {
 		requestBody: UpdateTenantUserRequestBody,
 		requestContext: RequestContext,
 	): Promise<TenantUserSummary> {
-		const updated = await this.mongoDbClient.updateTenantUser(
+		const updated = await this.documentController.updateTenantUser(
 			userId,
 			requestBody,
 			requestContext,
@@ -341,7 +341,7 @@ export default class TenantController {
 		userId: string,
 		requestContext: RequestContext,
 	): Promise<void> {
-		await this.mongoDbClient.deleteTenantUser(userId, requestContext)
+		await this.documentController.deleteTenantUser(userId, requestContext)
 	}
 
 	public async getTenants(

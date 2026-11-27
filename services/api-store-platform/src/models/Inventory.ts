@@ -1,7 +1,7 @@
-import mongoose, { Document, Schema } from 'mongoose'
-import { tenantScopedSchema } from '../shared/mongodb/tenantScopedModel'
+import { defineModel, Schema } from '../db/modelSchema'
+import { tenantScopedSchema } from '../shared/documents/tenantScopedModel'
 
-export interface IInventory extends Document {
+export interface IInventory {
 	tenantId: string
 	inventoryId: string
 	productId: string
@@ -28,7 +28,7 @@ export interface IInventory extends Document {
 	}
 }
 
-const InventorySchema: Schema<IInventory> = new mongoose.Schema(
+const InventorySchema = new Schema(
 	{
 		inventoryId: {
 			type: String,
@@ -78,14 +78,5 @@ const InventorySchema: Schema<IInventory> = new mongoose.Schema(
 tenantScopedSchema(InventorySchema)
 
 // note: one stock row per product per warehouse. Ceiling: no cross-warehouse aggregate index; upgrade if reporting needs sum-by-product.
-InventorySchema.index(
-	{ tenantId: 1, warehouseId: 1, productId: 1 },
-	{ unique: true },
-)
 
-InventorySchema.index({ tenantId: 1, warehouseId: 1 })
-
-export const Inventory = mongoose.model<IInventory>(
-	'Inventory',
-	InventorySchema,
-)
+export const Inventory = defineModel('Inventory', InventorySchema)

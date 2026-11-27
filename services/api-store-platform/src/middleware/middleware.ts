@@ -2,17 +2,29 @@ import express from 'express'
 import { randomUUID } from 'crypto'
 import logger from '../shared/logger/logger'
 import { AsyncLocalStorage } from 'async_hooks'
+import {
+	isPerfDiagnosticsEnabled,
+	RequestDbStats,
+	requestDiagnosticFields,
+	trackRequestEnd,
+	trackRequestStart,
+} from '../shared/perfDiagnostics'
 
 export interface RequestStore {
 	requestId: string
 	method?: string
 	path?: string
 	errorLogged?: boolean
+	db?: RequestDbStats
+	cacheMs?: number
 }
 const storage = new AsyncLocalStorage<RequestStore>()
 
 export const runWithRequestStore = <T>(store: RequestStore, fn: () => T): T =>
 	storage.run(store, fn)
+
+export const getRequestStore = (): RequestStore | undefined =>
+	storage.getStore()
 
 const SKIPPED_PATHS = new Set(['/livez', '/readyz', '/status'])
 
@@ -49,7 +61,11 @@ export const requestLogger = (
 		path: request.path,
 	}
 
+	trackRequestStart()
+
 	response.on('close', () => {
+		trackRequestEnd()
+
 		const aborted = !response.writableFinished
 
 		if (
@@ -75,8 +91,17 @@ export const requestLogger = (
 			request.tenantName && `tenant="${request.tenantName}"`,
 			request.user?.userId && `user=${shortId(request.user.userId)}`,
 			request.role && `role=${request.role}`,
+			...requestDiagnosticFields({
+				db: store.db,
+				cacheMs: store.cacheMs,
+				responseBytes: isPerfDiagnosticsEnabled
+					? response.getHeader('content-length')
+					: undefined,
+				query: request.query,
+			}),
 			// lets a failed request be matched to the x-request-id the client saw
-			response.statusCode >= 400 && `req=${shortId(requestId)}`,
+			(response.statusCode >= 400 || isPerfDiagnosticsEnabled) &&
+				`req=${shortId(requestId)}`,
 		]
 
 		logger.log(level, line.filter(Boolean).join(' '))

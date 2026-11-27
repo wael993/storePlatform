@@ -8,11 +8,13 @@ import {
 	pgFind,
 	pgFindOne,
 	pgFindOneAndUpdate,
-} from '../../db/mongoQuery'
+} from '../../db/filterQuery'
 import { BusinessLogicError } from '../../middleware/errorHandler'
 import {
+	INewsroomAdvertisement,
 	INewsroomReleaseNote,
 	INewsroomTopic,
+	NewsroomAdvertisement,
 	NewsroomChange,
 	NewsroomReleaseNote,
 	NewsroomTopic,
@@ -20,6 +22,7 @@ import {
 } from '../../models/Newsroom'
 import { ERROR_CODES } from '../../shared/errorCodes'
 import {
+	ADVERTISEMENT_STATUS,
 	assertReleaseNoteComplete,
 	assertReleaseNoteEditable,
 	assertTopicUnused,
@@ -33,6 +36,7 @@ import {
 	pinnedIdsForUser,
 	selectPublicNewsroomNotes,
 	NEWSROOM_NOTE_STATUS,
+	parseAdvertisement,
 	parseDraftReleaseNote,
 	parseFeedFilters,
 	parseNoteListFilters,
@@ -40,6 +44,7 @@ import {
 	publicReleaseNoteFilter,
 	topicNameKey,
 } from '../../shared/newsroom'
+import { isPlatformSuperAdmin } from '../../shared/tenant'
 import { RequestContext } from '../../shared/types'
 
 export type NewsroomTopicView = {
@@ -91,6 +96,46 @@ export type NewsroomPublicDetail = NewsroomPublicListItem & {
 	version: string
 	changes: NewsroomChangeView[]
 }
+
+export type NewsroomAdvertisementView = {
+	advertisementId: string
+	title: string
+	body: string
+	image: string
+	status: string
+	createdAt: string
+	updatedAt: string
+}
+
+/** List rows skip the image (a data URL can be 1.2 MB); GET :id returns it. */
+export type NewsroomAdvertisementListItem = Omit<
+	NewsroomAdvertisementView,
+	'image'
+>
+
+const mapAdvertisement = (
+	advertisement: INewsroomAdvertisement,
+): NewsroomAdvertisementView => ({
+	advertisementId: advertisement.advertisementId,
+	title: advertisement.title,
+	body: advertisement.body,
+	image: advertisement.image,
+	status: advertisement.status,
+	createdAt: advertisement.createdAt.toISOString(),
+	updatedAt: advertisement.updatedAt.toISOString(),
+})
+
+const advertisementAlreadyLive = () =>
+	new BusinessLogicError(
+		ERROR_CODES.BUSINESS_LOGIC.ADVERTISEMENT_ALREADY_LIVE,
+		'Stop the live advertisement before sending another one.',
+	)
+
+const advertisementNotLive = () =>
+	new BusinessLogicError(
+		ERROR_CODES.BUSINESS_LOGIC.ADVERTISEMENT_NOT_LIVE,
+		'This advertisement is not live.',
+	)
 
 const duplicateNameError = () =>
 	new BusinessLogicError(
@@ -643,6 +688,255 @@ export default class NewsroomController {
 		return {
 			count: countUnreadNewsroomNotes(notes, visit?.lastVisitedAt),
 		}
+	}
+
+	public async listAdvertisements(
+		requestContext: RequestContext,
+	): Promise<{ data: NewsroomAdvertisementListItem[] }> {
+		await ensureNewsroomManage(requestContext)
+
+		const advertisements = await pgFind<INewsroomAdvertisement>(
+			NewsroomAdvertisement,
+			ALL_TENANTS,
+			{},
+			{ sort: { createdAt: -1 }, select: '-image' },
+		)
+
+		return {
+			data: advertisements.map(advertisement => ({
+				advertisementId: advertisement.advertisementId,
+				title: advertisement.title,
+				body: advertisement.body,
+				status: advertisement.status,
+				createdAt: advertisement.createdAt.toISOString(),
+				updatedAt: advertisement.updatedAt.toISOString(),
+			})),
+		}
+	}
+
+	public async getAdvertisement(
+		advertisementId: string,
+		requestContext: RequestContext,
+	): Promise<NewsroomAdvertisementView> {
+		await ensureNewsroomManage(requestContext)
+
+		return mapAdvertisement(await this.requireAdvertisement(advertisementId))
+	}
+
+	public async createAdvertisement(
+		requestBody: unknown,
+		requestContext: RequestContext,
+	): Promise<NewsroomAdvertisementView> {
+		await ensureNewsroomManage(requestContext)
+
+		const parsed = parseAdvertisement(requestBody)
+		const created = await insertDoc(NewsroomAdvertisement, {
+			advertisementId: uuidv4(),
+			...parsed,
+			status: ADVERTISEMENT_STATUS.DRAFT,
+		})
+
+		return mapAdvertisement(created as unknown as INewsroomAdvertisement)
+	}
+
+	/** Editing a live advertisement (typo fix) keeps who already saw it. */
+	public async updateAdvertisement(
+		advertisementId: string,
+		requestBody: unknown,
+		requestContext: RequestContext,
+	): Promise<NewsroomAdvertisementView> {
+		await ensureNewsroomManage(requestContext)
+
+		const parsed = parseAdvertisement(requestBody)
+
+		return mapAdvertisement(
+			await this.updateAdvertisementFields(advertisementId, parsed),
+		)
+	}
+
+	public async sendAdvertisement(
+		advertisementId: string,
+		requestContext: RequestContext,
+	): Promise<NewsroomAdvertisementView> {
+		await ensureNewsroomManage(requestContext)
+
+		const advertisement = await this.requireAdvertisement(advertisementId)
+
+		if (advertisement.status === ADVERTISEMENT_STATUS.LIVE) {
+			return mapAdvertisement(advertisement)
+		}
+
+		const live = await pgFindOne(NewsroomAdvertisement, ALL_TENANTS, {
+			status: ADVERTISEMENT_STATUS.LIVE,
+		})
+
+		if (live) throw advertisementAlreadyLive()
+
+		try {
+			return mapAdvertisement(
+				await this.updateAdvertisementFields(advertisementId, {
+					status: ADVERTISEMENT_STATUS.LIVE,
+				}),
+			)
+		} catch (error: unknown) {
+			// a parallel send won the partial unique index on status = 'live'
+			if (isUniqueViolation(error)) throw advertisementAlreadyLive()
+
+			throw error
+		}
+	}
+
+	public async stopAdvertisement(
+		advertisementId: string,
+		requestContext: RequestContext,
+	): Promise<NewsroomAdvertisementView> {
+		await ensureNewsroomManage(requestContext)
+		await this.requireLiveAdvertisement(advertisementId)
+
+		return mapAdvertisement(
+			await this.updateAdvertisementFields(advertisementId, {
+				status: ADVERTISEMENT_STATUS.STOPPED,
+			}),
+		)
+	}
+
+	/** Clears "seen" for everyone, so the popup comes back on each user's next load. */
+	public async showAdvertisementAgain(
+		advertisementId: string,
+		requestContext: RequestContext,
+	): Promise<NewsroomAdvertisementView> {
+		await ensureNewsroomManage(requestContext)
+
+		const advertisement = await this.requireLiveAdvertisement(advertisementId)
+
+		await pgDeleteMany(NewsroomUserState, ALL_TENANTS, {
+			newsroomItemId: advertisementId,
+		})
+
+		return mapAdvertisement(advertisement)
+	}
+
+	/** Removes the advertisement and its "seen" rows; a live one stops showing at once. */
+	public async deleteAdvertisement(
+		advertisementId: string,
+		requestContext: RequestContext,
+	): Promise<void> {
+		await ensureNewsroomManage(requestContext)
+		await this.requireAdvertisement(advertisementId)
+		await inTransaction(undefined, async tx => {
+			await pgDeleteMany(
+				NewsroomUserState,
+				ALL_TENANTS,
+				{ newsroomItemId: advertisementId },
+				tx,
+			)
+
+			await pgDeleteMany(
+				NewsroomAdvertisement,
+				ALL_TENANTS,
+				{ advertisementId },
+				tx,
+			)
+		})
+	}
+
+	/** The popup for this user: the live advertisement unless they confirmed it. */
+	public async getCurrentAdvertisement(
+		requestContext: RequestContext,
+	): Promise<{ advertisement: NewsroomAdvertisementView | null }> {
+		if (isPlatformSuperAdmin(requestContext.role, requestContext.tenantId)) {
+			return { advertisement: null }
+		}
+
+		await ensureNewsroomRead(requestContext)
+
+		const live = await pgFindOne<INewsroomAdvertisement>(
+			NewsroomAdvertisement,
+			ALL_TENANTS,
+			{ status: ADVERTISEMENT_STATUS.LIVE },
+		)
+
+		if (!live) return { advertisement: null }
+
+		const seen = await pgFindOne(NewsroomUserState, ALL_TENANTS, {
+			userId: requestContext.userId,
+			newsroomItemId: live.advertisementId,
+			acknowledged: true,
+		})
+
+		return { advertisement: seen ? null : mapAdvertisement(live) }
+	}
+
+	public async confirmAdvertisementSeen(
+		advertisementId: string,
+		requestContext: RequestContext,
+	): Promise<{ acknowledged: boolean }> {
+		await ensureNewsroomRead(requestContext)
+		await this.requireLiveAdvertisement(advertisementId)
+		// upsert on the (userId, newsroomItemId) unique index: two clicks = one row
+		await pgFindOneAndUpdate(
+			NewsroomUserState,
+			ALL_TENANTS,
+			{ userId: requestContext.userId, newsroomItemId: advertisementId },
+			{ $set: { acknowledged: true } },
+			{ upsert: true },
+		)
+
+		return { acknowledged: true }
+	}
+
+	private async requireAdvertisement(
+		advertisementId: string,
+	): Promise<INewsroomAdvertisement> {
+		const advertisement = await pgFindOne<INewsroomAdvertisement>(
+			NewsroomAdvertisement,
+			ALL_TENANTS,
+			{ advertisementId },
+		)
+
+		if (!advertisement) {
+			throw new BusinessLogicError(
+				ERROR_CODES.DOCUMENTS.DOCUMENT_READ_ERROR,
+				'Advertisement not found.',
+			)
+		}
+
+		return advertisement
+	}
+
+	private async requireLiveAdvertisement(
+		advertisementId: string,
+	): Promise<INewsroomAdvertisement> {
+		const advertisement = await this.requireAdvertisement(advertisementId)
+
+		if (advertisement.status !== ADVERTISEMENT_STATUS.LIVE) {
+			throw advertisementNotLive()
+		}
+
+		return advertisement
+	}
+
+	private async updateAdvertisementFields(
+		advertisementId: string,
+		changes: Record<string, unknown>,
+	): Promise<INewsroomAdvertisement> {
+		const advertisement: INewsroomAdvertisement | null =
+			await pgFindOneAndUpdate(
+				NewsroomAdvertisement,
+				ALL_TENANTS,
+				{ advertisementId },
+				{ $set: changes },
+				{ new: true },
+			)
+
+		if (!advertisement) {
+			throw new BusinessLogicError(
+				ERROR_CODES.DOCUMENTS.DOCUMENT_UPDATE_ERROR,
+				'Advertisement not found.',
+			)
+		}
+
+		return advertisement
 	}
 
 	private async requirePublicNote(

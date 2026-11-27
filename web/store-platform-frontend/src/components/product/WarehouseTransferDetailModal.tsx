@@ -32,6 +32,7 @@ import useCustomToast from '../common/CustomToast'
 import { useWarehouseScope } from '../../shared/hooks/useWarehouseScope'
 import { hoverFocusActiveButtonStyles } from '../../theme/styles'
 import { compareLanguage, formatNumber } from '../../shared/utils'
+import { parseTransferQty } from './warehouseTransferQty'
 
 interface WarehouseTransferDetailModalProps {
 	referenceId: string | null
@@ -141,11 +142,11 @@ const WarehouseTransferDetailModal = ({
 		if (!detail) return
 		const items = detail.items.map(item => ({
 			productId: item.productId,
-			quantity: Number.parseInt(quantities[item.productId] ?? '0', 10),
+			quantity: parseTransferQty(quantities[item.productId] ?? ''),
 		}))
 
 		if (
-			items.some(item => !Number.isInteger(item.quantity) || item.quantity < 1)
+			items.some(item => !Number.isFinite(item.quantity) || item.quantity <= 0)
 		) {
 			showToast({
 				status: 'error',
@@ -269,7 +270,7 @@ const WarehouseTransferDetailModal = ({
 													{isEditing ? (
 														<NumberInput
 															size="sm"
-															min={1}
+															min={0}
 															value={quantities[item.productId] ?? '1'}
 															onChange={value =>
 																setQuantities(prev => ({

@@ -14,8 +14,7 @@ import { useBulkDeleteProductsMutation } from '../../../api/apiStore'
 import useCustomToast from '../../common/CustomToast'
 import { AsTrashIcon } from '../../../icons/Trash'
 import { AsTruckIcon } from '../../../shared/icons/Truck'
-import { useOfflineSync } from '../../../shared/hooks/useOfflineSync'
-import { useUser } from '../../../shared/hooks/useUser'
+import { useIsOnline } from '../../../shared/hooks/useIsOnline'
 import {
 	deleteErrorDescription,
 	useMasterBulkDelete,
@@ -71,9 +70,8 @@ const ProductTableActionBar = ({
 	} = useAllowedActions()
 	const { isOperational, hasMultipleAccessible, operationalWarehouseId } =
 		useWarehouseScope()
-	const { user } = useUser()
 	const { isOpen, onOpen, onClose } = useDisclosure()
-	const { isOnline } = useOfflineSync(user?.tenantId)
+	const isOnline = useIsOnline()
 	const {
 		isOpen: isBulkEditModalOpen,
 		onOpen: onOpenBulkEditModal,

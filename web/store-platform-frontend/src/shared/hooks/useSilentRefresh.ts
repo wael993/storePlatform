@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { useAuth } from './useAuth'
-import { config } from '../../config'
+import { refreshSession } from '../../api/refreshSession'
 import { getIsNetworkOnline } from '../../offline/connectivity'
 import { getWorkMode } from '../../offline/workMode'
 import {
@@ -83,22 +83,15 @@ export function useSilentRefresh() {
 			if (getWorkMode() === 'offline') return
 
 			try {
-				const res = await fetch(
-					`${config.endpoints.storePlatformEndpoint}/refresh`,
-					{
-						method: 'POST',
-						credentials: 'include',
-					},
-				)
+				const session = await refreshSession()
 
-				if (res.ok) {
-					const data = await res.json()
-					await setTenantOfflineConfig(data.tenantId, data.offlineEnabled)
+				if (session) {
+					await setTenantOfflineConfig(session.tenantId, session.offlineEnabled)
 					dispatch(
 						setTenantSession({
-							accessToken: data.accessToken,
-							accessiblePages: data.accessiblePages,
-							tenantName: data.tenantName,
+							accessToken: session.accessToken,
+							accessiblePages: session.accessiblePages,
+							tenantName: session.tenantName,
 						}),
 					)
 				} else if (await shouldLogoutOnRefreshFailure(options)) {

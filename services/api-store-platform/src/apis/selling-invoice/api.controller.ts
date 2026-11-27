@@ -4,10 +4,12 @@ import {
 	businessDayEnd,
 	businessDayKey,
 	businessDayStart,
+	isInBusinessDayRange,
+	listIssuedDayRange,
 	toBusinessDayKey,
 } from '../../shared/store-domain'
 import { DbTx } from '../../db'
-import { pgDeleteMany, pgFind, pgFindOne } from '../../db/mongoQuery'
+import { pgDeleteMany, pgFind, pgFindOne } from '../../db/filterQuery'
 import { lockUnchangedInvoice } from '../../db/repos/invoices'
 import {
 	checkInvoiceRequestMoney,
@@ -16,13 +18,14 @@ import {
 
 import { BusinessLogicError } from '../../middleware/errorHandler'
 import { BuyingInvoice } from '../../models/BuyingInvoices'
+import { Category } from '../../models/Category'
 import { Invoice } from '../../models/Invoice'
 import InvoiceSettings from '../../models/InvoiceSettings'
 import { Product } from '../../models/Products'
 import { StockMoving } from '../../models/StockMovings'
 import { ERROR_CODES } from '../../shared/errorCodes'
 import logger, { EntityType } from '../../shared/logger/logger'
-import MongodbController from '../../shared/mongodb/mongodbController'
+import DocumentController from '../../shared/documents/documentController'
 import { COLLECTION_NAMES } from '../../shared/general'
 import {
 	getPrimaryInvoiceCurrencyAmounts,
@@ -45,8 +48,8 @@ import {
 	ensureWarehouseAccess,
 	requireOperationalWarehouseId,
 	requireWarehouseId,
-	warehouseAclMongoFilter,
-	warehouseMongoFilter,
+	warehouseAclFilter,
+	warehouseFilter,
 } from '../../shared/warehouseAccess'
 import { ensureTenantAccess, getTenantContext } from '../../shared/tenant'
 import {
@@ -67,6 +70,7 @@ import {
 import { CASH_REFERENCE_TYPES } from '../../shared/cashAccounts/types'
 import {
 	buildPeriodProductAggregates,
+	buildSalesProfitBuckets,
 	filterAggregatesByProductIds,
 	originalSaleUnitCostByProduct,
 	pickBestSellerSummaryProducts,
@@ -81,6 +85,7 @@ import {
 	InvoiceRequestBody,
 	RequestContext,
 	SellingInvoicesListResponse,
+	SellingInvoicesCharts,
 	SellingInvoicesQueryParams,
 	SellingInvoicesSummary,
 } from '../../shared/types'
@@ -279,7 +284,7 @@ const toStoredSellingInvoice = (
 
 export default class SellingInvoiceController {
 	constructor(
-		private mongoDbClient: MongodbController,
+		private documentController: DocumentController,
 		private ops: SellingInvoiceCollaborator,
 	) {}
 
@@ -367,6 +372,28 @@ export default class SellingInvoiceController {
 			start: businessDayStart(firstDay, timeZone),
 			end: businessDayEnd(lastDay, timeZone),
 		}
+	}
+
+	/**
+	 * Read only the days the request is about, so a list or the dashboard does not pull the whole history.
+	 * The in-memory filters below still decide; this only narrows the SQL read to the same bounds.
+	 * Customer views stay unbounded: their balance summary needs every invoice.
+	 */
+	private issuedAtRangeToLoad(
+		filters: SellingInvoicesQueryParams,
+	): { start: Date; end: Date } | null {
+		if (filters.customerId) return null
+
+		const listDayRange = listIssuedDayRange(filters, config.businessTimeZone)
+
+		if (listDayRange) {
+			return {
+				start: businessDayStart(listDayRange.firstDay, config.businessTimeZone),
+				end: businessDayEnd(listDayRange.lastDay, config.businessTimeZone),
+			}
+		}
+
+		return filters.summaryOnly ? this.parseSummaryDateRange(filters) : null
 	}
 
 	private isInvoiceInSummaryPeriod(
@@ -518,7 +545,119 @@ export default class SellingInvoiceController {
 			bestSellers,
 			topProfitProduct: topProfitProducts[0] ?? null,
 			topProfitProducts,
+			charts: filters.includeCharts
+				? await this.buildSalesProfitCharts(requestContext, {
+						periodInvoices,
+						stockMovings,
+						aggregates,
+					})
+				: undefined,
 		}
+	}
+
+	/** Dashboard charts reuse the invoices, movings and aggregates the summary already loaded. */
+	private async buildSalesProfitCharts(
+		requestContext: RequestContext,
+		{
+			periodInvoices,
+			stockMovings,
+			aggregates,
+		}: {
+			periodInvoices: Array<Record<string, unknown>>
+			stockMovings: Array<Record<string, unknown>>
+			aggregates: Map<string, ProductProfitAggregate>
+		},
+	): Promise<SellingInvoicesCharts> {
+		const dailyInvoices = periodInvoices.flatMap(invoice => {
+			const issuedAt = toDate(invoice.issuedAt)
+
+			if (!issuedAt) return []
+
+			return [
+				{
+					bucket: businessDayKey(issuedAt, config.businessTimeZone),
+					invoiceId: invoice.invoiceId,
+					items: asInvoiceLines(invoice.items),
+					grandTotal: getPrimaryInvoiceCurrencyAmounts(
+						asInvoiceAmountSource(invoice),
+					).grandTotal,
+				},
+			]
+		})
+		const monthlyInvoices = dailyInvoices.map(invoice => ({
+			...invoice,
+			bucket: invoice.bucket.slice(0, 'YYYY-MM'.length),
+		}))
+
+		return {
+			days: buildSalesProfitBuckets(dailyInvoices, stockMovings),
+			months: buildSalesProfitBuckets(monthlyInvoices, stockMovings),
+			categories: await this.salesByCategory(requestContext, aggregates),
+		}
+	}
+
+	/** Net revenue per category; products without a (live) category share one `null` slice. */
+	private async salesByCategory(
+		requestContext: RequestContext,
+		aggregates: Map<string, ProductProfitAggregate>,
+	): Promise<SellingInvoicesCharts['categories']> {
+		const productIds = [...aggregates.keys()]
+
+		if (!productIds.length) return []
+
+		const tenantId = this.getTenantId(requestContext)
+		const [products, categories] = await Promise.all([
+			pgFind(
+				Product,
+				tenantId,
+				{ productId: { $in: productIds } },
+				{ select: { productId: 1, categoryId: 1 } },
+			) as unknown as Promise<
+				Array<{ productId?: string; categoryId?: string }>
+			>,
+			pgFind(
+				Category,
+				tenantId,
+				{},
+				{ select: { categoryId: 1, name: 1 } },
+			) as unknown as Promise<Array<{ categoryId?: string; name?: string }>>,
+		])
+		const categoryNameById = new Map(
+			categories.map(category => [
+				String(category.categoryId),
+				String(category.name ?? ''),
+			]),
+		)
+		const categoryIdByProductId = new Map(
+			products.map(product => [
+				String(product.productId),
+				product.categoryId && categoryNameById.has(product.categoryId)
+					? product.categoryId
+					: null,
+			]),
+		)
+		const salesByCategoryId = new Map<string | null, number>()
+
+		for (const aggregate of aggregates.values()) {
+			if (aggregate.revenue === 0) continue
+
+			const categoryId = categoryIdByProductId.get(aggregate.productId) ?? null
+
+			salesByCategoryId.set(
+				categoryId,
+				(salesByCategoryId.get(categoryId) ?? 0) + aggregate.revenue,
+			)
+		}
+
+		return [...salesByCategoryId]
+			.map(([categoryId, sales]) => ({
+				categoryId,
+				categoryName: categoryId
+					? (categoryNameById.get(categoryId) ?? '')
+					: '',
+				sales,
+			}))
+			.sort((left, right) => right.sales - left.sales)
 	}
 
 	/** Keep period totals unfiltered; only product ranking lists follow supplier. */
@@ -617,7 +756,7 @@ export default class SellingInvoiceController {
 		// may still be catalog-currency — do not re-infer from live price.currency.
 		if (inventoryCost != null) return inventoryCost
 
-		const product = await this.mongoDbClient.getDocumentByField<{
+		const product = await this.documentController.getDocumentByField<{
 			price?: { purchasePrice?: number; currency?: string }
 		}>(
 			requestContext,
@@ -644,7 +783,7 @@ export default class SellingInvoiceController {
 
 		logger.warn(
 			`No averageCost or purchasePrice for product ${productId}; sale unitCost left unset.`,
-			{ entity: EntityType.MONGODB, productId },
+			{ entity: EntityType.DATABASE, productId },
 		)
 
 		return undefined
@@ -701,7 +840,7 @@ export default class SellingInvoiceController {
 				session,
 			)
 
-			await this.mongoDbClient.createDocument(
+			await this.documentController.createDocument(
 				{
 					collectionName: COLLECTION_NAMES.STOCK_MOVINGS,
 					data: {
@@ -771,7 +910,7 @@ export default class SellingInvoiceController {
 				session,
 			)
 
-			await this.mongoDbClient.createDocument(
+			await this.documentController.createDocument(
 				{
 					collectionName: COLLECTION_NAMES.STOCK_MOVINGS,
 					data: {
@@ -809,27 +948,30 @@ export default class SellingInvoiceController {
 	): Promise<SellingInvoicesListResponse> {
 		const tenantId = this.getTenantId(requestContext)
 		const warehouse = filters.customerId
-			? warehouseAclMongoFilter(requestContext)
-			: warehouseMongoFilter(requestContext)
-		let invoices: Array<Record<string, unknown>>
+			? warehouseAclFilter(requestContext)
+			: warehouseFilter(requestContext)
+		const issuedAtRange = this.issuedAtRangeToLoad(filters)
 
-		if (warehouse === null) {
-			const invoiceResponse = await this.mongoDbClient.getDocuments({
-				requestContext,
-				collectionName: COLLECTION_NAMES.INVOICES,
-				model: Invoice,
-				sort: { createdAt: 'desc' },
-			})
-
-			invoices = invoiceResponse.documents
-		} else {
-			await ensureTenantAccess(requestContext, COLLECTION_NAMES.INVOICES)
-			invoices = await (pgFind(Invoice, tenantId, warehouse, {
-				sort: { createdAt: -1 },
-			}) as unknown as Promise<Array<Record<string, unknown>>>)
-		}
+		await ensureTenantAccess(requestContext, COLLECTION_NAMES.INVOICES)
+		const invoices = await (pgFind(
+			Invoice,
+			tenantId,
+			{
+				...(warehouse ?? {}),
+				...(issuedAtRange
+					? {
+							issuedAt: {
+								$gte: issuedAtRange.start,
+								$lte: issuedAtRange.end,
+							},
+						}
+					: {}),
+			},
+			{ sort: { createdAt: -1 } },
+		) as unknown as Promise<Array<Record<string, unknown>>>)
 
 		const normalizedSearch = filters.searchText?.trim().toLowerCase()
+		const listDayRange = listIssuedDayRange(filters, config.businessTimeZone)
 
 		const warehouseScopedInvoices = invoices as Array<
 			Record<string, unknown> & { warehouseId?: string }
@@ -854,16 +996,19 @@ export default class SellingInvoiceController {
 					return false
 				}
 
-				if (filters.issuedDate) {
+				if (listDayRange) {
 					const issuedAt = toDate(invoice.issuedAt)
 
-					if (!issuedAt) return false
-
-					const isSameBusinessDay =
-						businessDayKey(issuedAt, config.businessTimeZone) ===
-						toBusinessDayKey(filters.issuedDate, config.businessTimeZone)
-
-					if (!isSameBusinessDay) return false
+					if (
+						!issuedAt ||
+						!isInBusinessDayRange(
+							issuedAt,
+							listDayRange,
+							config.businessTimeZone,
+						)
+					) {
+						return false
+					}
 				}
 
 				if (!normalizedSearch) return true
@@ -920,7 +1065,7 @@ export default class SellingInvoiceController {
 						tenantId,
 						{
 							supplierId: filters.customerId,
-							...(warehouseAclMongoFilter(requestContext) ?? {}),
+							...(warehouseAclFilter(requestContext) ?? {}),
 						},
 						{
 							sort: {
@@ -974,7 +1119,7 @@ export default class SellingInvoiceController {
 		requestContext: RequestContext,
 	): Promise<StoredSellingInvoice | null> {
 		const invoice = toStoredSellingInvoice(
-			await this.mongoDbClient.getDocumentByField<unknown>(
+			await this.documentController.getDocumentByField<unknown>(
 				requestContext,
 				COLLECTION_NAMES.INVOICES,
 				Invoice,
@@ -1125,7 +1270,7 @@ export default class SellingInvoiceController {
 					session,
 				)
 
-				const created = await this.mongoDbClient.createDocument(
+				const created = await this.documentController.createDocument(
 					{
 						collectionName: COLLECTION_NAMES.INVOICES,
 						data: {
@@ -1417,7 +1562,7 @@ export default class SellingInvoiceController {
 					delete invoiceUpdate.tenders
 				}
 
-				const updated = await this.mongoDbClient.updateDocument(
+				const updated = await this.documentController.updateDocument(
 					{ collectionName: COLLECTION_NAMES.INVOICES, id: invoiceId, session },
 					requestContext,
 					Invoice,
@@ -1485,7 +1630,7 @@ export default class SellingInvoiceController {
 					)
 				}
 
-				const deleted = await this.mongoDbClient.deleteDocument(
+				const deleted = await this.documentController.deleteDocument(
 					{ collectionName: COLLECTION_NAMES.INVOICES, id: invoiceId },
 					requestContext,
 					Invoice,

@@ -1,7 +1,7 @@
-import mongoose, { Document, Schema } from 'mongoose'
-import { tenantScopedSchema } from '../shared/mongodb/tenantScopedModel'
+import { defineModel, Schema } from '../db/modelSchema'
+import { tenantScopedSchema } from '../shared/documents/tenantScopedModel'
 
-export interface IUnit extends Document {
+export interface IUnit {
 	tenantId: string
 	unitId: string
 	name: string
@@ -20,13 +20,12 @@ export interface IUnit extends Document {
 	}
 }
 
-const UnitSchema = new Schema<IUnit>({
+const UnitSchema = new Schema({
 	unitId: { type: String, required: true },
 	name: { type: String, required: true, trim: true, index: true },
 	internalCode: { type: String, uppercase: true },
 })
 
 tenantScopedSchema(UnitSchema)
-UnitSchema.index({ tenantId: 1, unitId: 1 }, { unique: true })
 
-export const Unit = mongoose.model<IUnit>('Unit', UnitSchema)
+export const Unit = defineModel('Unit', UnitSchema)

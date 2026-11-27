@@ -100,6 +100,9 @@ cash/expense → customers/suppliers → filters / category → later items.
 Do not block first capability tools on these unless the new tool must be
 warehouse-scoped from day one (prefer one shared scope helper).
 
+Expired subscription blocking `POST reports/chat` (old RA-BUG-2) is intended.
+Owner 2026-11-21: chat stays blocked while the subscription is expired.
+
 ### RA-BUG-1 — Warehouse ACL / working scope ignored (Critical)
 
 **Problem:** Tools use `pgFind(model, tenantId, …)` only (tenant, no warehouse).
@@ -121,18 +124,6 @@ cards in [`warehouse.md`](warehouse.md).
 4. Owner / unrestricted with no header → all warehouses (same as other reads).
 5. Add tests: restricted user cannot see other warehouse totals.
 
-### RA-BUG-2 — Expired subscription blocks chat (High)
-
-**Problem:** `POST reports/chat` hits `isWriteBlockedWhileExpired`. Chat is
-read-only analysis; `GET reports/watch` still works when expired.
-
-**Impact:** Expired tenants can read the app but RIVO chat returns 403.
-
-**How to fix:** Exempt path `reports/chat` from write-while-expired in
-`tenantPageAccess.ts` (or treat chat as a read). Keep real mutations
-(`POST/PATCH/DELETE` on invoices, products, etc.) blocked. Confirm watch +
-chat both work on expired subscription in a manual check.
-
 ### RA-BUG-3 — Default mock returns raw JSON for business answers (High)
 
 **Problem:** `AI_REPORT_PROVIDER` defaults to `mock`. Watch replies are
@@ -147,23 +138,32 @@ Update mock `pickMockTool` when new tools land.
 
 ### RA-BUG-4 — “Today” / periods are UTC (Medium)
 
-**Problem:** `periodFromArgs` and mock “today” use `toISOString().slice(0, 10)`
-(UTC). Prompt mentions `config.cron.timezone` but tools ignore it.
+**Checked 2026-11-21: still open in RIVO.** Invoice lists, cash, and Today's
+Actions use the business-day helper ([business-day.md](business-day.md)).
+`periodFromArgs` in `tools.ts` still builds UTC days
+(`toISOString().slice(0, 10)` and `T00:00:00.000Z`). Mock “today” in
+`providers.ts` does the same. The prompt names the business zone; the tools
+ignore it.
 
-**Impact:** Near local midnight, “today’s sales” disagree with the invoices UI.
+**Impact:** Near local midnight, “today’s sales” in RIVO disagree with the
+invoices screen.
 
-**How to fix:** Derive YMD start/end in `config.cron.timezone` (shared helper);
-use that in `periodFromArgs`, mock today, and `businessWatch` windows.
+**How to fix:** Derive YMD start/end with `businessDay.ts`; use that in
+`periodFromArgs`, mock today, and `businessWatch` windows.
 
 ### RA-BUG-5 — Top products revenue ≠ sales summary (Medium)
 
-**Problem:** `topSellingProducts` sums line `lineTotal` / qty×unitPrice;
-`salesSummary` uses primary `currencyAmounts.grandTotal` (discounts/fees).
+**Checked 2026-11-21: still open.** `topSellingProducts` adds `lineTotal`
+(else quantity × unit price). `salesSummary` adds
+`getPrimaryInvoiceCurrencyAmounts().grandTotal`. An invoice discount makes the
+line sum larger than the grand total. Profit already spreads that gap in
+`allocateNetLineRevenues`; the best-seller tool does not.
 
-**Impact:** “Best sellers revenue” can disagree with “period sales”.
+**Impact:** “Best sellers revenue” can disagree with “period sales” whenever
+the invoice has a discount or a fee.
 
-**How to fix:** Align product revenue with the same primary-currency line/invoice
-rules as selling-invoice summary / `getPrimaryInvoiceCurrencyAmounts`.
+**How to fix:** Use `allocateNetLineRevenues` (same primary grand total) for
+the product revenue, so the best-seller sum matches `salesSummary`.
 
 ### RA-BUG-6 — No usage quota / rate limit on chat (Medium)
 

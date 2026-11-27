@@ -1,5 +1,6 @@
 import { pdf } from '@react-pdf/renderer'
 
+import { downloadBlob } from '../../shared/utils'
 import { ensureInvoicePdfFonts, InvoicePdfDocument } from './InvoicePdfDocument'
 import type { InvoiceDocumentModel } from './invoiceDocumentModel'
 import { buildInvoicePdfFilename } from './invoicePdfBrand'
@@ -109,15 +110,8 @@ export const downloadInvoiceDocumentPdf = async (
 	model: InvoiceDocumentModel,
 ) => {
 	const blob = await renderInvoicePdfBlob(model)
-	const url = URL.createObjectURL(blob)
-	const link = document.createElement('a')
-	link.href = url
-	link.download = buildInvoicePdfFilename(
-		model.brand.displayName,
-		model.invoiceNumber,
+	downloadBlob(
+		blob,
+		buildInvoicePdfFilename(model.brand.displayName, model.invoiceNumber),
 	)
-	document.body.appendChild(link)
-	link.click()
-	link.remove()
-	window.setTimeout(() => URL.revokeObjectURL(url), 30_000)
 }

@@ -1,6 +1,6 @@
 import dayjs from 'dayjs'
 
-import { formatDate } from '../../shared/dateUtils'
+import { formatBusinessDate, formatBusinessTime } from '../../shared/dateUtils'
 import { DailyActionType } from '../../shared/globalEnums'
 import {
 	getDailyActionEntryTypeValue,
@@ -63,7 +63,7 @@ const tradeEntryRow = (action: DailyAction): EntryTableRow | null => {
 		entrySubType,
 		id,
 		sortKey: sortSource ? dayjs(sortSource).valueOf() || 0 : 0,
-		time: sortSource ? dayjs(sortSource).format('hh:mm A') : '--:--',
+		time: formatBusinessTime(sortSource),
 		entityName:
 			action.customerName ?? action.supplierName ?? action.productName ?? '-',
 		amount: tradeEntryAmount(action),
@@ -126,8 +126,7 @@ export const buildPartyActivityRows = (
 
 export const formatPartyActivityWhen = (sortKey: number, time: string) => {
 	if (!sortKey) return time
-	const date = formatDate(new Date(sortKey))
-	return date ? `${date} ${time}` : time
+	return `${formatBusinessDate(new Date(sortKey))} ${time}`
 }
 
 const invoiceCountsTowardBalance = (status: string) =>

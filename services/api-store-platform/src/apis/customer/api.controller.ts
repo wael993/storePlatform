@@ -1,69 +1,73 @@
+import { config } from '../../config/config'
 import { BusinessLogicError } from '../../middleware/errorHandler'
-import { pgFind, pgFindOne, pgFindOneAndUpdate } from '../../db/mongoQuery'
+import {
+	pgCount,
+	pgFind,
+	pgFindOne,
+	pgFindOneAndUpdate,
+} from '../../db/filterQuery'
 import { BuyingInvoice } from '../../models/BuyingInvoices'
 import { Customer, type ICustomer } from '../../models/Customer'
+import { Supplier } from '../../models/Supplier'
 import { DailyAction } from '../../models/DailyAction'
 import { Invoice } from '../../models/Invoice'
 import { SellingInvoiceItem } from '../../models/SellingInvoices'
 import { ERROR_CODES } from '../../shared/errorCodes'
 import logger, { EntityType } from '../../shared/logger/logger'
-import MongodbController from '../../shared/mongodb/mongodbController'
-import {
-	filterByWarehouseAcl,
-	warehouseAclMongoFilter,
-} from '../../shared/warehouseAccess'
+import DocumentController from '../../shared/documents/documentController'
+import { filterByWarehouseAcl } from '../../shared/warehouseAccess'
 import { loadCashCurrencyRates } from '../../shared/cashAccounts/posting'
 import CurrencySettings from '../../models/CurrencySettings'
 import {
 	normalizeOpeningBalances,
 	openingBalancePrimary,
 	ratesFromCurrencySettings,
-	type CostCurrencyRate,
 } from '../../shared/inventoryCost'
 import { COLLECTION_NAMES } from '../../shared/general'
+import {
+	businessDayEnd,
+	businessDayKey,
+	businessDayStart,
+	splitPartyBalances,
+	toBusinessDayKey,
+} from '../../shared/store-domain'
 import { SEE } from '../../shared/seeCatalog'
-import { ensureSeeIds } from '../../shared/seePermissions'
+import { canSeeResource, ensureSeeIds } from '../../shared/seePermissions'
+import { renameRecord } from '../../shared/renameRecord'
 import {
 	DeleteBlockReason,
 	stampDeleteAvailability,
 } from '../../shared/deleteBlock'
-import { ensureTenantAccess, getTenantContext } from '../../shared/tenant'
+import { getTenantContext } from '../../shared/tenant'
 import { resolveSyncClientId } from '../../shared/uuid'
 import {
 	CreateCustomerResponse,
 	CustomerDocument,
-	CustomerInvoiceSummary,
 	CustomerRequestBody,
+	DashboardCustomerCounts,
+	DashboardPartyBalances,
 	RequestContext,
+	SupplierDocument,
 } from '../../shared/types'
 import {
 	CustomerResponse,
 	CustomersResponse,
 	DailyActionResponse,
 } from '../../shared/types/api'
+import { mapCustomer, mapCustomers } from '../mappings/mapper'
 import {
-	filterCustomerRelatedActions,
-	groupInvoicesByPartyId,
-	mapCustomer,
-	mapCustomers,
-} from '../mappings/mapper'
+	customerReceivable,
+	loadPartyLedger,
+	supplierPayable,
+	type PartyBalanceRules,
+} from '../mappings/partyLedger'
 
-export type CustomerInvoiceCollaborator = {
-	getDailyActions(
-		requestContext: RequestContext,
-		filters?: object,
-		warehouseScope?: 'working' | 'acl',
-	): Promise<DailyActionResponse>
+export type CustomerInvoiceCollaborator = PartyBalanceRules & {
 	getPartyEntries(
 		requestContext: RequestContext,
 		ids: string[],
 		fields: Array<'customerId' | 'supplierId' | 'partnerId'>,
 	): Promise<DailyActionResponse['data']>
-	buildCustomerInvoiceSummary(
-		invoices: Array<Record<string, unknown>>,
-		customerEntries?: DailyActionResponse['data'],
-		rates?: readonly CostCurrencyRate[],
-	): CustomerInvoiceSummary
 }
 
 const canSeeReceivable = (requestContext: RequestContext) =>
@@ -85,7 +89,7 @@ export const omitReceivableIfHidden = (
 
 export default class CustomerController {
 	constructor(
-		private mongoDbClient: MongodbController,
+		private documentController: DocumentController,
 		private invoiceCollaborator: CustomerInvoiceCollaborator,
 	) {}
 
@@ -103,62 +107,24 @@ export default class CustomerController {
 		// not cached: totals depend on the caller's warehouse scope
 		const tenantId = this.getTenantId(requestContext)
 
-		const customers = await this.mongoDbClient.getDocuments({
+		const customers = await this.documentController.getDocuments({
 			requestContext,
 			collectionName: COLLECTION_NAMES.CUSTOMERS,
 			model: Customer,
 			sort: { createdAt: 'desc' },
 		})
 
-		// ACL scope, same as the detail page; other warehouses' invoices stay in Postgres
-		const warehouseAcl = warehouseAclMongoFilter(requestContext) ?? {}
-		const dailyActions = await this.invoiceCollaborator.getDailyActions(
+		const ledger = await loadPartyLedger(
 			requestContext,
-			{},
-			'acl',
+			this.invoiceCollaborator,
 		)
-
-		await ensureTenantAccess(requestContext, COLLECTION_NAMES.INVOICES)
-		const sellingInvoices = await (pgFind(Invoice, tenantId, warehouseAcl, {
-			sort: { createdAt: 'desc' },
-		}) as unknown as Promise<Array<Record<string, unknown>>>)
-
-		await ensureTenantAccess(requestContext, COLLECTION_NAMES.BUYING_INVOICES)
-		const buyingInvoices = await (pgFind(
-			BuyingInvoice,
-			tenantId,
-			warehouseAcl,
-			{ sort: { createdAt: 'desc' } },
-		) as unknown as Promise<Array<Record<string, unknown>>>)
-		const invoicesByCustomerId = groupInvoicesByPartyId(
-			sellingInvoices,
-			'customerId',
-		)
-		const buyingInvoicesBySupplierId = groupInvoicesByPartyId(
-			buyingInvoices,
-			'supplierId',
-		)
-		const rates = await loadCashCurrencyRates(tenantId)
 
 		const data = customers.documents.map((customer: CustomerDocument) => {
-			const relatedActions = filterCustomerRelatedActions(
-				dailyActions.data,
+			const { relatedActions, totalReceivable } = customerReceivable(
 				customer,
+				ledger,
+				this.invoiceCollaborator,
 			)
-			const { totalReceivable: sellingReceivable } =
-				this.invoiceCollaborator.buildCustomerInvoiceSummary(
-					invoicesByCustomerId.get(customer.customerId) ?? [],
-					relatedActions,
-					rates,
-				)
-			const buyingOwed = this.invoiceCollaborator.buildCustomerInvoiceSummary(
-				buyingInvoicesBySupplierId.get(customer.customerId) ?? [],
-				[],
-			)
-			const totalReceivable =
-				sellingReceivable -
-				(buyingOwed.totalInvoiced - buyingOwed.totalPaid) +
-				openingBalancePrimary('customer', customer.openingBalances, rates)
 
 			return {
 				customerId: customer.customerId,
@@ -203,12 +169,83 @@ export default class CustomerController {
 		}
 	}
 
+	/** Dashboard: registered and new customers as SQL counts. Cheap, so it alone follows the picked dates. */
+	public async getDashboardCustomerCounts(
+		requestContext: RequestContext,
+		{ dateFrom, dateTo }: { dateFrom?: string; dateTo?: string },
+	): Promise<DashboardCustomerCounts> {
+		if (!(await canSeeResource(requestContext, COLLECTION_NAMES.CUSTOMERS))) {
+			return { registeredCustomers: null, newCustomers: null }
+		}
+
+		const { tenantId } = getTenantContext(requestContext)
+		// Picked dates are business days: midnight to midnight in the shop's zone. Missing → today.
+		const timeZone = config.businessTimeZone
+		const today = businessDayKey(new Date(), timeZone)
+		const start = businessDayStart(
+			toBusinessDayKey(dateFrom, timeZone) ?? today,
+			timeZone,
+		)
+		const end = businessDayEnd(
+			toBusinessDayKey(dateTo, timeZone) ?? today,
+			timeZone,
+		)
+		const [registeredCustomers, newCustomers] = await Promise.all([
+			pgCount(Customer, tenantId),
+			pgCount(Customer, tenantId, { createdAt: { $gte: start, $lte: end } }),
+		])
+
+		return { registeredCustomers, newCustomers }
+	}
+
+	/**
+	 * Dashboard: the two balance totals with the same rules as the customer and supplier lists, from one load,
+	 * without sending every party and its entries to the browser. No date input, so the browser caches it once.
+	 */
+	public async getDashboardPartyBalances(
+		requestContext: RequestContext,
+	): Promise<DashboardPartyBalances> {
+		const { tenantId } = getTenantContext(requestContext)
+		const see = requestContext.see || []
+		const [canSeeCustomers, canSeeSuppliers] = await Promise.all([
+			canSeeResource(requestContext, COLLECTION_NAMES.CUSTOMERS),
+			canSeeResource(requestContext, COLLECTION_NAMES.SUPPLIERS),
+		])
+		const hasCustomerBalances =
+			canSeeCustomers && see.includes(SEE.customersTotalReceivable)
+		const hasSupplierBalances =
+			canSeeSuppliers && see.includes(SEE.suppliersTotalPayable)
+
+		if (!hasCustomerBalances && !hasSupplierBalances) {
+			return { owedToUs: null, weOwe: null }
+		}
+
+		const [customers, suppliers, ledger] = await Promise.all([
+			hasCustomerBalances
+				? (pgFind(Customer, tenantId, {}) as Promise<CustomerDocument[]>)
+				: [],
+			hasSupplierBalances
+				? (pgFind(Supplier, tenantId, {}) as Promise<SupplierDocument[]>)
+				: [],
+			loadPartyLedger(requestContext, this.invoiceCollaborator),
+		])
+
+		return splitPartyBalances(
+			customers.map(customer =>
+				customerReceivable(customer, ledger, this.invoiceCollaborator),
+			),
+			suppliers.map(supplier =>
+				supplierPayable(supplier, ledger, this.invoiceCollaborator),
+			),
+		)
+	}
+
 	public async getCustomer(
 		customerId: string,
 		requestContext: RequestContext,
 	): Promise<CustomerResponse | null> {
 		const customer =
-			await this.mongoDbClient.getDocumentByField<CustomerDocument>(
+			await this.documentController.getDocumentByField<CustomerDocument>(
 				requestContext,
 				COLLECTION_NAMES.CUSTOMERS,
 				Customer,
@@ -336,20 +373,20 @@ export default class CustomerController {
 		}
 
 		logger.info('Saving customer to database.', {
-			entity: EntityType.MONGODB,
+			entity: EntityType.DATABASE,
 			tenantId: tenantContext.tenantId,
 			customerId,
 			name,
 		})
 
-		const createCustomerResponse = await this.mongoDbClient.createDocument(
+		const createCustomerResponse = await this.documentController.createDocument(
 			{ collectionName: COLLECTION_NAMES.CUSTOMERS, data: customerData },
 			Customer,
 			requestContext,
 		)
 
 		logger.info('Customer created successfully.', {
-			entity: EntityType.MONGODB,
+			entity: EntityType.DATABASE,
 			tenantId: tenantContext.tenantId,
 			customerId,
 			name,
@@ -421,6 +458,21 @@ export default class CustomerController {
 			customerId: updated.customerId,
 			openingBalances: updated.openingBalances ?? [],
 		}
+	}
+
+	public async renameCustomer(
+		customerId: string,
+		name: unknown,
+		requestContext: RequestContext,
+	): Promise<void> {
+		await ensureSeeIds(requestContext, [SEE.customersAdd])
+		await renameRecord({
+			model: Customer,
+			idField: 'customerId',
+			id: customerId,
+			name,
+			requestContext,
+		})
 	}
 
 	private async findCustomerDeleteBlocks(tenantId: string, ids: string[]) {
@@ -509,7 +561,7 @@ export default class CustomerController {
 			)
 		}
 
-		const deleteResponse = await this.mongoDbClient.deleteDocument(
+		const deleteResponse = await this.documentController.deleteDocument(
 			{ collectionName: COLLECTION_NAMES.CUSTOMERS, id: customerId },
 			requestContext,
 			Customer,
@@ -543,7 +595,7 @@ export default class CustomerController {
 			}
 
 			try {
-				await this.mongoDbClient.deleteDocument(
+				await this.documentController.deleteDocument(
 					{ collectionName: COLLECTION_NAMES.CUSTOMERS, id: customerId },
 					requestContext,
 					Customer,

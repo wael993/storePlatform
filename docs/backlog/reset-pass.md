@@ -1,5 +1,9 @@
-Password Reset via Superadmin
-Description
+# Password reset via Superadmin
+
+**Status: in clarification (owner 2026-11-21). Important, and not ready to build.**
+The architecture below is not the one to implement. Wait until the design is rewritten.
+
+## Description
 
 When a user cannot log in because they have entered an incorrect password, they can request a password reset.
 

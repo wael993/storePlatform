@@ -1,4 +1,4 @@
-import { pgDeleteMany, pgFindOne } from '../db/mongoQuery'
+import { pgDeleteMany, pgFindOne } from '../db/filterQuery'
 import { insertDoc, insertDocs } from '../db/docs'
 import { v4 as uuidv4 } from 'uuid'
 import { Brand } from '../models/Brand'

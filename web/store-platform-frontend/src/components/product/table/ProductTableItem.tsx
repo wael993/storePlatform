@@ -31,8 +31,7 @@ import ConfirmationDialog from '../../ConfirmationDialog'
 import { useDeleteProductMutation } from '../../../api/apiStore'
 import useCustomToast from '../../common/CustomToast'
 import { useListColumnConfig } from '../../list/columnConfig/ListColumnConfigProvider'
-import { useUser } from '../../../shared/hooks/useUser'
-import { useOfflineSync } from '../../../shared/hooks/useOfflineSync'
+import { useIsOnline } from '../../../shared/hooks/useIsOnline'
 import {
 	deleteErrorDescription,
 	useMasterDelete,
@@ -86,8 +85,7 @@ const ProductTableItem = memo(
 			canPrintBarcode,
 		} = useAllowedActions()
 		const { isOperational, hasMultipleAccessible } = useWarehouseScope()
-		const { user } = useUser()
-		const { isOnline } = useOfflineSync(user?.tenantId)
+		const isOnline = useIsOnline()
 		const canMoveProduct =
 			canEditStockQuantity && isOperational && hasMultipleAccessible && isOnline
 		const {

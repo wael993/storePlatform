@@ -1,4 +1,4 @@
-import mongoose, { Model, Schema } from 'mongoose'
+import { defineModel, Model, Schema } from '../db/modelSchema'
 import {
 	PRODUCT_IMPORT_STATUS,
 	ProductImportStatus,
@@ -32,7 +32,7 @@ export interface IProductImportSession {
 	updatedAt: Date
 }
 
-const productImportSessionSchema = new Schema<IProductImportSession>(
+const productImportSessionSchema = new Schema(
 	{
 		sessionId: { type: String, required: true, unique: true, index: true },
 		tenantId: { type: String, required: true, index: true },
@@ -65,11 +65,9 @@ const productImportSessionSchema = new Schema<IProductImportSession>(
 	{ timestamps: true, versionKey: false },
 )
 
-const ProductImportSession: Model<IProductImportSession> =
-	mongoose.models.ProductImportSession ||
-	mongoose.model<IProductImportSession>(
-		'ProductImportSession',
-		productImportSessionSchema,
-	)
+const ProductImportSession: Model = defineModel(
+	'ProductImportSession',
+	productImportSessionSchema,
+)
 
 export default ProductImportSession

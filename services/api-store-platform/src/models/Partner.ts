@@ -1,7 +1,8 @@
-import mongoose, { Schema, Document } from 'mongoose'
-import { tenantScopedSchema } from '../shared/mongodb/tenantScopedModel'
+import { defineModel, Schema } from '../db/modelSchema'
+import { tenantScopedSchema } from '../shared/documents/tenantScopedModel'
 
-export interface IPartner extends Document<string> {
+export interface IPartner {
+	_id: string
 	tenantId: string
 	name: string
 	partnerId: string
@@ -23,7 +24,7 @@ export interface IPartner extends Document<string> {
 	}
 }
 
-const PartnerSchema = new Schema<IPartner>({
+const PartnerSchema = new Schema({
 	_id: { type: String, required: true },
 	name: { type: String, required: true, index: true },
 	partnerId: { type: String, required: true, index: true },
@@ -34,6 +35,5 @@ const PartnerSchema = new Schema<IPartner>({
 })
 
 tenantScopedSchema(PartnerSchema)
-PartnerSchema.index({ tenantId: 1, partnerId: 1 }, { unique: true })
 
-export const Partner = mongoose.model<IPartner>('Partner', PartnerSchema)
+export const Partner = defineModel('Partner', PartnerSchema)

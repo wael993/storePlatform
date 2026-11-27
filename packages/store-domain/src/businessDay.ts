@@ -121,3 +121,51 @@ export const businessDayEnd = (dayKey: string, timeZone: string): Date => {
 
 	return new Date(businessDayStart(nextDayKey, timeZone).getTime() - 1)
 }
+
+/** Inclusive range of business days (`YYYY-MM-DD`). */
+export type BusinessDayRange = { firstDay: string; lastDay: string }
+
+/**
+ * `from` / `to` (day keys or dates) as an inclusive business-day range. A missing side is the
+ * other side (one day); a reversed range is swapped, not empty. undefined when neither parses.
+ */
+export const toBusinessDayRange = (
+	from: string | undefined,
+	to: string | undefined,
+	timeZone: string,
+): BusinessDayRange | undefined => {
+	const fromDay = toBusinessDayKey(from, timeZone)
+	const toDay = toBusinessDayKey(to, timeZone)
+	const first = fromDay ?? toDay
+	const last = toDay ?? fromDay
+
+	if (!first || !last) return undefined
+
+	// day keys sort as strings
+	return first <= last
+		? { firstDay: first, lastDay: last }
+		: { firstDay: last, lastDay: first }
+}
+
+export const isInBusinessDayRange = (
+	instant: Date,
+	range: BusinessDayRange,
+	timeZone: string,
+): boolean => {
+	const day = businessDayKey(instant, timeZone)
+
+	return day >= range.firstDay && day <= range.lastDay
+}
+
+/** The issued-day range an invoice list request asks for: `issuedDate` (one day) wins over from / to. */
+export const listIssuedDayRange = (
+	filters: {
+		issuedDate?: string
+		issuedDateFrom?: string
+		issuedDateTo?: string
+	},
+	timeZone: string,
+): BusinessDayRange | undefined =>
+	filters.issuedDate
+		? toBusinessDayRange(filters.issuedDate, filters.issuedDate, timeZone)
+		: toBusinessDayRange(filters.issuedDateFrom, filters.issuedDateTo, timeZone)

@@ -1,4 +1,4 @@
-import mongoose, { Model, Schema } from 'mongoose'
+import { defineModel, Model, Schema } from '../db/modelSchema'
 
 export const RENEWAL_REQUEST_STATUS = {
 	PENDING: 'pending',
@@ -37,7 +37,7 @@ const actorSchema = new Schema(
 	{ _id: false },
 )
 
-const schema = new Schema<ISubscriptionRenewalRequest>(
+const schema = new Schema(
 	{
 		requestId: {
 			type: String,
@@ -73,19 +73,9 @@ const schema = new Schema<ISubscriptionRenewalRequest>(
 	{ timestamps: true, versionKey: false },
 )
 
-schema.index(
-	{ tenantId: 1, status: 1 },
-	{
-		unique: true,
-		partialFilterExpression: { status: RENEWAL_REQUEST_STATUS.PENDING },
-	},
+const SubscriptionRenewalRequest: Model = defineModel(
+	'SubscriptionRenewalRequest',
+	schema,
 )
-
-const SubscriptionRenewalRequest: Model<ISubscriptionRenewalRequest> =
-	mongoose.models.SubscriptionRenewalRequest ||
-	mongoose.model<ISubscriptionRenewalRequest>(
-		'SubscriptionRenewalRequest',
-		schema,
-	)
 
 export default SubscriptionRenewalRequest

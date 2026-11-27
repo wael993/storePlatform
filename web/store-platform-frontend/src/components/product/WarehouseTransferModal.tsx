@@ -122,10 +122,7 @@ const ProductStockRow = ({
 	const quantity = parseTransferQty(quantityText)
 	const quantityValid = isTransferQtyValid(quantity, sourceQty)
 	const oversold =
-		stockReady &&
-		Number.isInteger(quantity) &&
-		quantity >= 1 &&
-		quantity > sourceQty
+		stockReady && Number.isFinite(quantity) && quantity > sourceQty
 
 	useLayoutEffect(() => {
 		onSourceQty(product.productId, sourceQty)
@@ -146,7 +143,7 @@ const ProductStockRow = ({
 			<Td>
 				<NumberInput
 					size="sm"
-					min={1}
+					min={0}
 					max={Math.max(sourceQty, 1)}
 					value={quantityText}
 					onChange={onQuantityChange}

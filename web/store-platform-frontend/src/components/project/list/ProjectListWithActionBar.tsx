@@ -44,9 +44,11 @@ import ConfirmationDialog from '../../ConfirmationDialog'
 import {
 	useDeleteProjectMutation,
 	useBulkDeleteProjectsMutation,
+	useRenameProjectMutation,
 } from '../../../api/apiStore'
 import useCustomToast from '../../common/CustomToast'
 import { listStyles } from '../../../shared/styles'
+import EditableNameCell from '../../list/EditableNameCell'
 import OptionsPopover from '../../modals/OptionsPopover'
 import NotificationCircle from '../../NotificationCircle'
 import StateCircle from '../../StateCircle'
@@ -329,6 +331,8 @@ const ProjectRow = ({
 		onClose: onDeleteClose,
 	} = useDisclosure()
 	const [deleteProject, { isLoading: isDeleting }] = useDeleteProjectMutation()
+	const [renameProject, { isLoading: isRenaming }] = useRenameProjectMutation()
+	const { canSee } = useSee()
 	const backgroundColor = isHovered ? '#F4F4F4' : '#FFFFFF'
 
 	return (
@@ -360,10 +364,16 @@ const ProjectRow = ({
 			</Td>
 			<Td sx={rowStyles.tableRow}>
 				<Flex sx={rowStyles.cellContentWrapper}>
-					<Skeleton isLoaded={!isLoading}>
-						<Text sx={{ ...rowStyles.text, fontWeight: 500 }}>
-							{projectName(project)}
-						</Text>
+					<Skeleton isLoaded={!isLoading} width="100%">
+						<EditableNameCell
+							name={projectName(project)}
+							ariaLabel={t('components.project.name')}
+							canEdit={canSee(SEE.projectsAdd)}
+							isSaving={isRenaming}
+							onRename={name =>
+								renameProject({ projectId: project.projectId, name }).unwrap()
+							}
+						/>
 					</Skeleton>
 				</Flex>
 			</Td>

@@ -12,14 +12,40 @@ export const defaultInvoiceCashAccountType = (paymentType: string): string =>
 
 export const INVOICES_PER_PAGE = 30
 
-export const STATUS_FILTER_TABS = [
-	'all',
+/** Status filter choices (invoices only). Nothing picked = all statuses. */
+export const STATUS_FILTER_OPTIONS = [
 	InvoiceUiStatus.PAID,
 	InvoiceUiStatus.CREDIT,
 	InvoiceUiStatus.PARTIAL,
 	InvoiceUiStatus.DRAFT,
 	InvoiceUiStatus.CANCELLED,
 ] as const
+
+/** Type filter choices: the row kinds Today's Actions lists. Fixed, not read from the loaded rows. */
+export const ACTION_TYPE_FILTER_OPTIONS = [
+	'selling',
+	'buying',
+	'receipt',
+	'payment',
+	'expense',
+	'transfer',
+] as const
+
+export type ActionTypeFilter = (typeof ACTION_TYPE_FILTER_OPTIONS)[number]
+
+export const ACTION_TYPE_LABEL_KEYS: Record<ActionTypeFilter, string> = {
+	selling: 'components.sellingInvoices.invoiceKind.selling',
+	buying: 'components.sellingInvoices.invoiceKind.buying',
+	receipt: 'common.receiptEntry',
+	payment: 'common.paymentEntry',
+	expense: 'common.expenseEntry',
+	transfer: 'components.product.warehouseTransfer.movement',
+}
+
+export const PERIOD_PRESETS = ['today', 'currentMonth', 'lastMonth'] as const
+
+/** `custom` = the user picked From / To by hand. */
+export type ActionsPeriod = (typeof PERIOD_PRESETS)[number] | 'custom'
 
 export const STATUS_CONFIG: Record<
 	SellingInvoiceStatus,

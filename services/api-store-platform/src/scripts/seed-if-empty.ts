@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process'
 import { closeDb } from '../db'
-import { pgCount } from '../db/mongoQuery'
+import { pgCount } from '../db/filterQuery'
 import Tenant from '../models/Tenant'
 
 // must match seed-app-tenant.ts TENANT_ID

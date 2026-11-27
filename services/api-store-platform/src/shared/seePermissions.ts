@@ -1,4 +1,4 @@
-import { pgFind, pgFindOne, pgFindOneAndUpdate } from '../db/mongoQuery'
+import { pgFind, pgFindOne, pgFindOneAndUpdate } from '../db/filterQuery'
 import Tenant from '../models/Tenant'
 import TenantRolePermission from '../models/TenantRolePermission'
 import { Product } from '../models/Products'

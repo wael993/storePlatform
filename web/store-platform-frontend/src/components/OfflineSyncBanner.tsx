@@ -8,6 +8,7 @@ import {
 	Spinner,
 	Text,
 } from '@chakra-ui/react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { useInsufficientStockConfirmation } from '../shared/hooks/useInsufficientStockConfirmation'
@@ -15,10 +16,12 @@ import { useOfflineSync } from '../shared/hooks/useOfflineSync'
 import { useWorkMode } from '../shared/hooks/useWorkMode'
 import { useUser } from '../shared/hooks/useUser'
 import InsufficientStockModal from './InsufficientStockModal'
+import PendingChangesModal from './PendingChangesModal'
 import SyncConflictModal from './SyncConflictModal'
 
 const OfflineSyncBanner = () => {
 	const { t } = useTranslation()
+	const [isReviewOpen, setReviewOpen] = useState(false)
 	const { user } = useUser()
 	const {
 		isOnline,
@@ -73,6 +76,16 @@ const OfflineSyncBanner = () => {
 						<AlertDescription flex="1">
 							{t('offline.workingOffline', { count: pendingCount })}
 						</AlertDescription>
+						{pendingCount > 0 && (
+							<Button
+								size="sm"
+								variant="outline"
+								ml={3}
+								onClick={() => setReviewOpen(true)}
+							>
+								{t('offline.reviewChanges')}
+							</Button>
+						)}
 					</Alert>
 				)}
 
@@ -178,14 +191,23 @@ const OfflineSyncBanner = () => {
 								<Text fontSize="sm">
 									{t('offline.pendingChanges', { count: pendingCount })}
 								</Text>
-								<Button
-									size="sm"
-									colorScheme="blue"
-									onClick={handleSync}
-									isLoading={isSyncing}
-								>
-									{t('offline.pushChanges')}
-								</Button>
+								<Flex gap={2}>
+									<Button
+										size="sm"
+										variant="outline"
+										onClick={() => setReviewOpen(true)}
+									>
+										{t('offline.reviewChanges')}
+									</Button>
+									<Button
+										size="sm"
+										colorScheme="blue"
+										onClick={handleSync}
+										isLoading={isSyncing}
+									>
+										{t('offline.pushChanges')}
+									</Button>
+								</Flex>
 							</Flex>
 						</Alert>
 					)}
@@ -209,6 +231,10 @@ const OfflineSyncBanner = () => {
 						</Text>
 					)} */}
 			</Box>
+			<PendingChangesModal
+				isOpen={isReviewOpen}
+				onClose={() => setReviewOpen(false)}
+			/>
 			<SyncConflictModal
 				isOpen={conflicts.length > 0}
 				conflicts={conflicts}

@@ -34,8 +34,10 @@ import {
 	compareLanguage,
 	formatNumber,
 	formatNumberForDb,
+	getTenantActions,
 	parseNumberValue,
 } from '../../shared/utils'
+import { useUser } from '../../shared/hooks/useUser'
 import { datePickerStyles, documentNameStyles } from '../../theme/styles'
 import DatePickerLabel from '../common/DatePickerLabel'
 import InputLabel from '../common/InputLabel'
@@ -166,6 +168,7 @@ const QuickEntryModal = ({
 }: QuickEntryModalProps) => {
 	const showToast = useCustomToast()
 	const { canSee } = useSee()
+	const { user } = useUser()
 	const { t, i18n } = useTranslation()
 	const { isArabic } = compareLanguage(i18n.language)
 	const hasInitializedCurrency = useRef(false)
@@ -231,7 +234,13 @@ const QuickEntryModal = ({
 			refetchOnMountOrArgChange: false,
 		})
 	const { data: projects = [] } = useGetProjectsQuery(undefined, {
-		skip: !isOpen || isReadOnly || isCashTab,
+		// the server answers 403 without the tenant's Projects page or the role's projects SEE
+		skip:
+			!isOpen ||
+			isReadOnly ||
+			isCashTab ||
+			!getTenantActions(user?.accessiblePages).isTenantProjectsEnabled ||
+			!canSee(SEE.projects),
 		refetchOnMountOrArgChange: false,
 	})
 	const { data: employees = [], isLoading: isEmployeesLoading } =

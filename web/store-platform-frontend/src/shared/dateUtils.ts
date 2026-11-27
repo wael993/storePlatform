@@ -1,5 +1,49 @@
 import { format, isValid, parse } from 'date-fns'
 
+import { businessDayKey } from 'store-domain'
+
+import { config } from '../config'
+
+const MISSING_TIME = '--:--'
+
+// built once: one per row is slow, and the business zone never changes while the app runs
+// formatToParts later: toLocaleTimeString may put a narrow no-break space before AM/PM
+const businessTimeFormatter = new Intl.DateTimeFormat('en-US', {
+	timeZone: config.businessTimeZone,
+	hour: '2-digit',
+	minute: '2-digit',
+	hour12: true,
+})
+
+/** Business day of an instant as dd.MM.yyyy, so a date always matches formatBusinessTime's clock. */
+export const formatBusinessDate = (instant: Date): string => {
+	const [year, month, day] = businessDayKey(
+		instant,
+		config.businessTimeZone,
+	).split('-')
+
+	return `${day}.${month}.${year}`
+}
+
+/**
+ * Clock time (hh:mm AM/PM) in the business time zone, so every device shows the store's hour,
+ * the same zone that picks the day (docs/reference/business-day.md).
+ */
+export const formatBusinessTime = (
+	value: string | Date | undefined,
+): string => {
+	if (!value) return MISSING_TIME
+
+	const instant = new Date(value)
+	if (Number.isNaN(instant.getTime())) return MISSING_TIME
+
+	const parts = businessTimeFormatter.formatToParts(instant)
+	const partOf = (type: Intl.DateTimeFormatPartTypes) =>
+		parts.find(part => part.type === type)?.value ?? ''
+
+	return `${partOf('hour')}:${partOf('minute')} ${partOf('dayPeriod').toUpperCase()}`
+}
+
 export const formatDate = (date: string | Date): string => {
 	try {
 		return date ? format(new Date(date), 'dd.MM.yyyy') : ''

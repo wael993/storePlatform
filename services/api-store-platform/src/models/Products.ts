@@ -1,7 +1,7 @@
-import mongoose, { Schema, Document } from 'mongoose'
-import { tenantScopedSchema } from '../shared/mongodb/tenantScopedModel'
+import { defineModel, Schema } from '../db/modelSchema'
+import { tenantScopedSchema } from '../shared/documents/tenantScopedModel'
 
-export interface IProduct extends Document {
+export interface IProduct {
 	tenantId: string
 	productId: string
 	name: string
@@ -51,7 +51,7 @@ export interface IProduct extends Document {
 	}
 }
 
-const ProductSchema: Schema<IProduct> = new mongoose.Schema(
+const ProductSchema = new Schema(
 	{
 		productId: {
 			type: String,
@@ -129,8 +129,4 @@ const ProductSchema: Schema<IProduct> = new mongoose.Schema(
 
 tenantScopedSchema(ProductSchema)
 
-ProductSchema.index({ tenantId: 1, productId: 1 }, { unique: true })
-ProductSchema.index({ tenantId: 1, name: 1 })
-ProductSchema.index({ tenantId: 1, status: 1, name: 1 })
-
-export const Product = mongoose.model<IProduct>('Products', ProductSchema)
+export const Product = defineModel('Products', ProductSchema)

@@ -2,14 +2,14 @@ import { randomUUID } from 'crypto'
 import { afterAll, describe, expect, it } from 'vitest'
 
 import { closeDb, inTransaction } from '../db'
-import { pgFindOne } from '../db/mongoQuery'
+import { pgFindOne } from '../db/filterQuery'
 import { Invoice } from '../models/Invoice'
 import { COLLECTION_NAMES } from '../shared/general'
 import {
 	createDocument,
 	deleteDocument,
 	updateDocument,
-} from '../shared/mongodb/documentActions'
+} from '../shared/documents/documentActions'
 import { SEE } from '../shared/seeCatalog'
 import type { RequestContext } from '../shared/types'
 

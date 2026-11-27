@@ -1,5 +1,5 @@
 import { BuyingInvoice } from '../models/BuyingInvoices'
-import { pgFind } from '../db/mongoQuery'
+import { pgFind } from '../db/filterQuery'
 import { CashLedgerEntry } from '../models/CashLedgerEntry'
 import { DailyAction } from '../models/DailyAction'
 import { Employee } from '../models/Employee'

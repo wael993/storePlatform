@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { omitIdentityFields } from '../shared/mongodb/documentActions'
+import { omitIdentityFields } from '../shared/documents/documentActions'
 
 describe('omitIdentityFields', () => {
 	it('drops tenant and audit fields from an update payload', () => {

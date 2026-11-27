@@ -1,4 +1,4 @@
-import { pgFind, pgFindOne, pgFindOneAndUpdate } from '../db/mongoQuery'
+import { pgFind, pgFindOne, pgFindOneAndUpdate } from '../db/filterQuery'
 import { closeDb } from '../db'
 import { insertDoc, insertDocs } from '../db/docs'
 import { v4 as uuidv4 } from 'uuid'
@@ -202,7 +202,7 @@ async function createInitialCustomers() {
 		process.exit(1)
 	} finally {
 		await closeDb()
-		console.log('MongoDB disconnected')
+		console.log('Database disconnected')
 	}
 }
 

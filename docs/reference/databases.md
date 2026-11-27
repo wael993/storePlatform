@@ -35,26 +35,6 @@ Demo tenant login: `user@app.com` / `W123-456z`. Super admin: `SUPER_ADMIN_EMAIL
 - `drizzle/` changed (pull, branch switch, `db:generate`) → run both `db:migrate` lines again.
 - Reset one: `docker rm -f store-test-pg` (or `store-local-pg` + `docker volume rm store-local-pgdata`), then set up again.
 
-## Copy a production tenant
-
-> **Stale since 2026-11-20:** this reads the frozen production Mongo, not today's Postgres data.
-> Useful only until Mongo is removed (PG-MIG-6). A Postgres → Postgres copy does not exist yet.
-
-Production Mongo is only read. The tenant's rows in the target are replaced in one transaction.
-
-```bash
-cd services/api-store-platform
-PROD_MONGO_URL='mongodb+srv://user:pass@…' PROD_MONGO_DB='<db name>' \
-  sh scripts/copy-prod-tenant.sh local <tenantId>      # then: staging <tenantId>
-```
-
-- `local` also copies global data (roles, newsroom, payment settings); `staging` copies the tenant only
-  and asks you to type the tenant id to confirm.
-- The URL must contain the user and password (the script does not use `.env`'s Mongo credentials).
-- Stops with "Mongo fields with no Postgres column" or "documents that cannot be loaded": that is a
-  PG-MIG-3 finding, not a setup error — do not add `--allow-unmapped` without a decision.
-- Real customer data on staging (GDPR): delete it again after the rehearsal.
-
 ## Stress
 
 - Local, no staging touched: `npm run stress:local` (API on :3002 against the test database).

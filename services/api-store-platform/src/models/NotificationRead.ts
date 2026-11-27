@@ -1,17 +1,17 @@
-import mongoose, { Document, Schema } from 'mongoose'
+import { defineModel, Schema } from '../db/modelSchema'
 import {
 	PRODUCT_DIGEST_TYPES,
 	ProductDigestType,
 } from './NegativeQuantitySnapshot'
 
-export interface INotificationRead extends Document {
+export interface INotificationRead {
 	tenantId: string
 	userId: string
 	runAt: Date
 	type: ProductDigestType
 }
 
-const NotificationReadSchema: Schema<INotificationRead> = new mongoose.Schema(
+const NotificationReadSchema = new Schema(
 	{
 		tenantId: {
 			type: String,
@@ -38,12 +38,7 @@ const NotificationReadSchema: Schema<INotificationRead> = new mongoose.Schema(
 	{ timestamps: true },
 )
 
-NotificationReadSchema.index(
-	{ tenantId: 1, userId: 1, runAt: 1, type: 1 },
-	{ unique: true },
-)
-
-export const NotificationRead = mongoose.model<INotificationRead>(
+export const NotificationRead = defineModel(
 	'NotificationRead',
 	NotificationReadSchema,
 )

@@ -1,6 +1,7 @@
 import {
 	Box,
 	Button,
+	Checkbox,
 	Flex,
 	Grid,
 	HStack,
@@ -26,6 +27,7 @@ import {
 	useUpdateSellingInvoiceMutation,
 } from '../../api/apiStore'
 import { useUser } from '../../shared/hooks/useUser'
+import { getTenantActions } from '../../shared/utils'
 import { useWarehouseScope } from '../../shared/hooks/useWarehouseScope'
 import { useSee } from '../../shared/hooks/useSee'
 import { SEE } from '../../shared/seeFlags'
@@ -36,6 +38,7 @@ import {
 } from '../../shared/globalEnums'
 import { findOversellLines, type CashTenderInput } from 'store-domain'
 import { requestInsufficientStockConfirmation } from '../../offline/insufficientStockConfirmation'
+import { getTranslatedApiErrorMessage } from '../../offline/getApiErrorMessage'
 import useCustomToast from '../common/CustomToast'
 import { defaultInvoiceCashAccountType, PAGE_COLORS } from './constants'
 import { calculateInvoiceTotals } from './invoiceCalculations'
@@ -81,9 +84,30 @@ import {
 	parseDateInputValue,
 } from '../../shared/dateUtils'
 import { AsCreditCardIcon } from '../../icons/CreditCard'
-// import { AsPrintIcon } from '../../icons/Print'
+import { InvoicePrintFormat } from '../../shared/globalEnums'
+import { openInvoicePrintWindow } from './invoiceDocumentActions'
+import { useInvoiceDocumentExport } from './useInvoiceDocumentExport'
+import { createThenPrint } from './createThenPrint'
 
 export type InvoicePanelMode = 'create' | 'view' | 'edit'
+
+const PRINT_AFTER_SAVE_STORAGE_KEY = 'sellingInvoice.printAfterSave'
+
+const readPrintAfterSave = () => {
+	try {
+		return window.localStorage.getItem(PRINT_AFTER_SAVE_STORAGE_KEY) === 'true'
+	} catch {
+		return false
+	}
+}
+
+const storePrintAfterSave = (isEnabled: boolean) => {
+	try {
+		window.localStorage.setItem(PRINT_AFTER_SAVE_STORAGE_KEY, String(isEnabled))
+	} catch {
+		// Blocked storage: the choice still holds until the page reloads.
+	}
+}
 
 export interface InvoiceDraftTab {
 	id: string
@@ -252,7 +276,12 @@ const NewSellingInvoicePanel = ({
 		})
 	const { data: projects = [], isLoading: isProjectsLoading } =
 		useGetProjectsQuery(undefined, {
-			skip: !isActive || isView,
+			// the server answers 403 without the tenant's Projects page or the role's projects SEE
+			skip:
+				!isActive ||
+				isView ||
+				!getTenantActions(user?.accessiblePages).isTenantProjectsEnabled ||
+				!canSee(SEE.projects),
 			refetchOnMountOrArgChange: false,
 		})
 	const { data: invoiceSettings } = useGetInvoiceSettingsQuery(undefined, {
@@ -266,7 +295,8 @@ const NewSellingInvoicePanel = ({
 	const [updateSellingInvoice, { isLoading: isUpdating }] =
 		useUpdateSellingInvoiceMutation()
 	const [saveError, setSaveError] = useState<string | null>(null)
-	// const [printInvoiceAfterSave, setPrintInvoiceAfterSave] = useState(false)
+	const [isPrintAfterSave, setIsPrintAfterSave] = useState(readPrintAfterSave)
+	const { printInvoice, printFormat } = useInvoiceDocumentExport()
 	const isReadOnly = mode === 'view'
 	const isExistingInvoice = mode === 'view' || mode === 'edit'
 	const isSaving = isCreating || isUpdating
@@ -440,8 +470,13 @@ const NewSellingInvoicePanel = ({
 		setDraft,
 	])
 
+	// A line of 0 would be refused by the server (quantity must be greater than 0).
+	const hasSavableLines =
+		draft.lineItems.length > 0 &&
+		draft.lineItems.every(item => item.quantity > 0)
+
 	const isPayedButtonDisabled =
-		draft.lineItems.length === 0 ||
+		!hasSavableLines ||
 		(draft.customerId === WALK_IN_CUSTOMER_ID &&
 			(draft.paymentType === InvoicePaymentType.CREDIT ||
 				totals.grandTotal > draft.paidAmount))
@@ -567,8 +602,27 @@ const NewSellingInvoicePanel = ({
 		}))
 	}
 
+	const openA4PrintWindow = () => {
+		if (printFormat !== InvoicePrintFormat.A4) return null
+		try {
+			return openInvoicePrintWindow()
+		} catch {
+			// Popup blocked: printInvoice tries again after the save and reports it.
+			return null
+		}
+	}
+
+	const warnPrintAfterSaveFailed = (error: unknown) => {
+		console.error('Print after save failed', error)
+		showToast({
+			title: t('components.sellingInvoices.drawer.printAfterSaveFailed'),
+			status: 'warning',
+			duration: 6000,
+		})
+	}
+
 	const handleSaveInvoice = async (status: InvoiceStatus) => {
-		if (draft.lineItems.length === 0 || isReadOnly) return
+		if (!hasSavableLines || isReadOnly) return
 
 		if (mode !== 'edit') {
 			if (!isOperational || !operationalWarehouseId || !draft.warehouseId) {
@@ -635,7 +689,17 @@ const NewSellingInvoicePanel = ({
 					body,
 				}).unwrap()
 			} else {
-				await postSellingInvoice(body).unwrap()
+				// No await before this when stock is fine: still inside the click.
+				// A short-stock stop above returns first, so it never opens a blank tab.
+				await createThenPrint({
+					status,
+					isPrintAfterSave,
+					openPrintWindow: openA4PrintWindow,
+					create: () => postSellingInvoice(body).unwrap(),
+					print: (invoiceId, printWindow) =>
+						printInvoice(invoiceId, 'selling', printWindow),
+					onPrintFailed: warnPrintAfterSaveFailed,
+				})
 			}
 
 			showToast({
@@ -661,13 +725,19 @@ const NewSellingInvoicePanel = ({
 				return
 			}
 
-			setSaveError(message || t('components.sellingInvoices.drawer.saveFailed'))
+			setSaveError(
+				getTranslatedApiErrorMessage(
+					error,
+					t,
+					t('components.sellingInvoices.drawer.saveFailed'),
+				),
+			)
 		}
 	}
 
 	const isPrimarySaveDisabled =
 		mode === 'edit'
-			? draft.lineItems.length === 0 ||
+			? !hasSavableLines ||
 				(draft.paymentType === InvoicePaymentType.CREDIT &&
 					draft.customerId === WALK_IN_CUSTOMER_ID)
 			: isPayedButtonDisabled
@@ -1132,27 +1202,18 @@ const NewSellingInvoicePanel = ({
 						border="1px solid"
 						borderColor={PAGE_COLORS.border}
 					>
-						{/* 
-						
-						TODO: Update the print invoice button to use the new button component
-						
-						<Button
-							flex={1}
-							variant="outline"
-							leftIcon={<AsPrintIcon width={'1rem'} />}
-							size="sm"
-							fontWeight={600}
-							borderRadius="lg"
-							bg={printInvoiceAfterSave ? '#DBEAFE' : 'white'}
-							color={printInvoiceAfterSave ? '#2563EB' : PAGE_COLORS.muted}
-							borderColor={
-								printInvoiceAfterSave ? '#93C5FD' : PAGE_COLORS.border
-							}
-
-							onClick={() => setPrintInvoiceAfterSave(!printInvoiceAfterSave)}
-						>
-							{t('components.sellingInvoices.actions.print')}
-						</Button> */}
+						{mode === 'create' ? (
+							<Checkbox
+								mb={3}
+								isChecked={isPrintAfterSave}
+								onChange={event => {
+									setIsPrintAfterSave(event.target.checked)
+									storePrintAfterSave(event.target.checked)
+								}}
+							>
+								{t('components.sellingInvoices.drawer.printAfterSave')}
+							</Checkbox>
+						) : null}
 
 						{/* TODO: Update the note section to use the new note component */}
 
@@ -1325,7 +1386,7 @@ const NewSellingInvoicePanel = ({
 									flex={1}
 									_hover={{ bg: '#1D4ED8' }}
 									isDisabled={
-										draft.lineItems.length === 0 ||
+										!hasSavableLines ||
 										(draft.paymentType === InvoicePaymentType.CREDIT &&
 											draft.customerId === WALK_IN_CUSTOMER_ID)
 									}
@@ -1351,7 +1412,7 @@ const NewSellingInvoicePanel = ({
 									flex={{ base: 1, sm: 'none' }}
 									onClick={() => handleSaveInvoice(InvoiceStatus.DRAFT)}
 									isLoading={isSaving}
-									isDisabled={draft.lineItems.length === 0}
+									isDisabled={!hasSavableLines}
 								>
 									{t('components.sellingInvoices.drawer.saveDraft')}
 								</Button>
@@ -1369,7 +1430,7 @@ const NewSellingInvoicePanel = ({
 									flex={{ base: 1, sm: 'none' }}
 									onClick={() => handleSaveInvoice(InvoiceStatus.DRAFT)}
 									isLoading={isSaving}
-									isDisabled={draft.lineItems.length === 0}
+									isDisabled={!hasSavableLines}
 								>
 									{t('components.sellingInvoices.drawer.holdInvoice')}
 								</Button>

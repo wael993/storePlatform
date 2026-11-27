@@ -40,6 +40,15 @@ const disabledNavStyle = {
 	cursor: 'not-allowed',
 }
 
+/** Heading above each sidebar group (Tenants, Newsroom). */
+const sectionTitleProps = {
+	fontSize: '2xl',
+	textTransform: 'uppercase',
+	color: 'gray.500',
+	mb: 2,
+	px: 1,
+} as const
+
 const SuperAdminLayout = () => {
 	const { t } = useTranslation()
 	const [logoutCurrent, { isLoading }] = useLogoutCurrentMutation()
@@ -74,6 +83,10 @@ const SuperAdminLayout = () => {
 		{
 			label: t('newsroom.releaseNotes'),
 			path: RoutePaths.NEWSROOM_RELEASE_NOTES,
+		},
+		{
+			label: t('newsroom.advertisements.title'),
+			path: RoutePaths.NEWSROOM_ADVERTISEMENTS,
 		},
 		{ label: t('newsroom.settings'), path: RoutePaths.NEWSROOM_SETTINGS },
 	]
@@ -118,24 +131,19 @@ const SuperAdminLayout = () => {
 
 				<Divider />
 
-				<Stack gap={2}>
-					{tenantItems.map(item => (
-						<Box as={NavLink} key={item.path} to={item.path} style={navStyle}>
-							{item.label}
-						</Box>
-					))}
-				</Stack>
+				<Box>
+					<Text {...sectionTitleProps}>{t('tenants.sectionTitle')}</Text>
+					<Stack gap={1}>
+						{tenantItems.map(item => (
+							<Box as={NavLink} key={item.path} to={item.path} style={navStyle}>
+								{item.label}
+							</Box>
+						))}
+					</Stack>
+				</Box>
 
 				<Box>
-					<Text
-						fontSize="xs"
-						textTransform="uppercase"
-						color="gray.500"
-						mb={2}
-						px={1}
-					>
-						{t('newsroom.title')}
-					</Text>
+					<Text {...sectionTitleProps}>{t('newsroom.title')}</Text>
 					<Stack gap={1}>
 						<Box style={disabledNavStyle} aria-disabled="true">
 							{t('newsroom.news')}
@@ -146,6 +154,13 @@ const SuperAdminLayout = () => {
 							style={navStyle}
 						>
 							{t('newsroom.releaseNotes')}
+						</Box>
+						<Box
+							as={NavLink}
+							to={RoutePaths.NEWSROOM_ADVERTISEMENTS}
+							style={navStyle}
+						>
+							{t('newsroom.advertisements.title')}
 						</Box>
 						<Box style={disabledNavStyle} aria-disabled="true">
 							{t('newsroom.welcomePage')}
