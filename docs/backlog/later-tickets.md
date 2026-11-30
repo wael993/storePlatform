@@ -96,8 +96,8 @@ Align parsing with **FE-NUM-1**. Do not invent a second FX path.
 
 ### Phases
 
-0. Utilities + `Fee` + tests (no broad UI migration).  
-1. Reference integrations: invoice tooltip / Quick Entry amount.  
+0. Utilities + `Fee` + tests (no broad UI migration).
+1. Reference integrations: invoice tooltip / Quick Entry amount.
 2. Broader daily/list/product migrations by area.
 
 ### Acceptance (abbrev.)
@@ -115,7 +115,6 @@ setting; percentage discounts as `Fee`.
 
 **Related open item:** display all fees in default (invoice) currency — do with
 or after this component, without changing stored amounts.
-
 
 ## INV-FILTER-2 — Currency exchanges in Today's Actions (Type filter "Exchange")
 
@@ -140,7 +139,7 @@ make the page count and the browser-side filters wrong). Smaller first step, if 
 bound the buying read to the period in SQL like selling (`issuedAtRangeToLoad`). Check first that
 nothing reads the buying `summary` (`totalPayable` is over all loaded invoices) from a dated request.
 
-## USER-WH-1 — Every non-owner user has at least one warehouse
+## USER-WH-1 — Every non-owner user has at least one warehouse note
 
 **Rule (owner 2026-11-30):** owners and the super admin are unrestricted; every other user must have at least one
 warehouse. Today the server lets a non-owner end up with none, which the app reads as "no warehouse access"
