@@ -124,6 +124,16 @@ const warehouseIdInFilter = (
 	ids === null ? null : { warehouseId: { $in: ids } }
 
 /**
+ * Which warehouses this user's offline copy covers ('all' for owners). The device downloads
+ * everything again when it changes: change pulls cannot add or remove whole warehouses.
+ */
+export const warehouseScopeKey = (requestContext: RequestContext): string => {
+	const ids = getAllowedWarehouseIds(requestContext)
+
+	return ids === null ? 'all' : [...ids].sort().join(',')
+}
+
+/**
  * Warehouse filter for warehouse-scoped tables
  * (Mongo-style, turned into SQL by `db/filterQuery.ts`).
  * `null` = owner/unrestricted → omit the clause.

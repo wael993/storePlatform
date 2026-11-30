@@ -7,6 +7,13 @@ import {
 
 export const today = new Date()
 
+/** Invoices in these statuses never count toward a customer or supplier balance (Node sums and SQL totals). */
+export const BALANCE_EXCLUDED_INVOICE_STATUSES: readonly string[] = [
+	InvoiceStatus.DRAFT,
+	InvoiceStatus.CANCELLED,
+	InvoiceStatus.VOID,
+]
+
 export const mapInvoiceFiltersToUiStatus = (
 	invoice: Record<string, unknown>,
 ): string => {

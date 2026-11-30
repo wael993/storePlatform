@@ -25,6 +25,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - Dashboard party balances are loaded once per request
 - Dashboard and cash history default to the business day (`BUSINESS_TIME_ZONE`)
 - Mongoose removed; model write rules run in `db/modelSchema`
+- A write the data model rejects returns 400 `FIELD_IN_NOT_VALID_FORMAT`; a database integrity violation returns 409 `DATA_CONFLICT`; other database failures and server bugs return 500 `INTERNAL_SERVER_ERROR`, never with SQL or its parameters
+- Database errors are logged with only their code, table, and constraint, never the SQL or the values
+- `sync/changes` also returns the current user, currency, and invoice settings; `sync/bootstrap` and `sync/changes` return `warehouseScopeKey`, the warehouses the offline copy covers
+- Customer, supplier, and dashboard balances sum invoices in the database instead of loading every invoice; the currency settings delete check asks only whether a currency is used
 
 ### Fixed
 

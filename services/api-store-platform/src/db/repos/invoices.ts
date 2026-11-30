@@ -1,4 +1,4 @@
-import { and, asc, eq, isNull, notInArray, or, sql } from 'drizzle-orm'
+import { and, asc, eq, isNull, notInArray, or, SQL, sql } from 'drizzle-orm'
 import { newObjectId } from '../modelSchema'
 
 import { DbTx, Executor, getDb, inTransaction, requireTenantId } from '..'
@@ -11,9 +11,12 @@ import {
 	isPrefixedInvoiceNumber,
 	parseInvoiceSequence,
 } from '../../shared/invoiceNumbering'
+import { BALANCE_EXCLUDED_INVOICE_STATUSES } from '../../shared/constants'
 import {
+	buyingInvoiceCurrencyAmounts,
 	buyingInvoiceItems,
 	buyingInvoices,
+	invoiceCurrencyAmounts,
 	invoiceItems,
 	invoices,
 	offlineSyncStates as sync,
@@ -309,4 +312,86 @@ export const lastUnitPricesByProduct = async (
 	}
 
 	return map
+}
+
+/** What one party's invoices add up to, in the primary currency (amounts were snapshotted at create). */
+export type PartyInvoiceTotals = { invoiced: number; paid: number }
+
+type PartyTotalsRow = {
+	party_id: string | null
+	invoiced: string
+	paid: string
+}
+
+// Only what differs per kind; both invoice tables and both amount tables share the other columns.
+const PARTY_INVOICE_SOURCES = {
+	selling: {
+		invoices,
+		partyId: invoices.customerId,
+		amounts: invoiceCurrencyAmounts,
+		amountsRowId: invoiceCurrencyAmounts.invoiceRowId,
+	},
+	buying: {
+		invoices: buyingInvoices,
+		partyId: buyingInvoices.supplierId,
+		amounts: buyingInvoiceCurrencyAmounts,
+		amountsRowId: buyingInvoiceCurrencyAmounts.buyingInvoiceRowId,
+	},
+}
+
+/**
+ * Invoiced and paid per customer (selling) or supplier (buying), summed in Postgres instead of
+ * loading every invoice into Node (PERF-BAL-1). Same rules as `buildCustomerInvoiceSummary`:
+ * excluded statuses skipped, a missing status counts as confirmed, and each invoice counts its
+ * primary currency row, or its first row when none is flagged. `where` narrows the invoices
+ * (the warehouse ACL). Invoices without a party are left out.
+ */
+export const sumPartyInvoiceTotals = async ({
+	tenantId,
+	kind,
+	where,
+}: {
+	tenantId: string
+	kind: keyof typeof PARTY_INVOICE_SOURCES
+	where?: SQL
+}): Promise<Map<string, PartyInvoiceTotals>> => {
+	const {
+		invoices: table,
+		partyId,
+		amounts,
+		amountsRowId,
+	} = PARTY_INVOICE_SOURCES[kind]
+	const result = await getDb().execute<PartyTotalsRow>(sql`
+		select ${partyId} as party_id,
+			sum(chosen.amount) as invoiced,
+			sum(chosen.paid_amount) as paid
+		from ${table}
+		join lateral (
+			select ${amounts.amount} as amount, ${amounts.paidAmount} as paid_amount
+			from ${amounts}
+			where ${amountsRowId} = ${table.id}
+			order by ${amounts.isPrimary} desc, ${amounts.position} asc
+			limit 1
+		) chosen on true
+		where ${and(
+			eq(table.tenantId, requireTenantId(tenantId)),
+			notInArray(sql`coalesce(${table.status}, ${InvoiceStatus.CONFIRMED})`, [
+				...BALANCE_EXCLUDED_INVOICE_STATUSES,
+			]),
+			where,
+		)}
+		group by ${partyId}
+	`)
+	const totals = new Map<string, PartyInvoiceTotals>()
+
+	for (const row of result.rows) {
+		if (!row.party_id) continue
+
+		totals.set(row.party_id, {
+			invoiced: Number(row.invoiced),
+			paid: Number(row.paid),
+		})
+	}
+
+	return totals
 }

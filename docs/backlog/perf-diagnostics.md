@@ -190,6 +190,7 @@ Out of scope for this track: PERM-1 and the optimistic-UI work.
 | 2026-11-26 | `PERF_DIAGNOSTICS=true` | baseline starts |
 | _(deploy day)_ | Redis moved to the new Frankfurt database, TTL still 60 s (previous Render TTL: ___) | `cache=` per request drops; hit rate unchanged |
 | _(deploy + ~1 day)_ | `REDIS_CACHE_TTL_SECONDS` 60 → 600 | catalog / list hit rate up; watch evicted keys |
+| _(deploy day)_ | PERF-BOOT-1 (web + `sync/changes`) + PERF-BAL-1 steps 1–3 (API) | no 14-min `sync/bootstrap` rhythm; no `invoice_items` slow queries under customers / suppliers / party-balances |
 | | | |
 
 ## History counts (run once on prod, read-only)
@@ -252,7 +253,68 @@ grep -h '\[PERF\] minute' "${L[@]}" | awk '{for(i=1;i<=NF;i++) if($i~/^rssMb=/) 
 
 ## Results
 
-_(fill in after the analysis: the success criteria, history counts, links to the fix tickets)_
+**Window analysed:** Render exports 2026-11-28 21:04 → 11-30 12:26 UTC (~39 h, 7,506 unique lines, 2,873 requests:
+oneDollar 2,169, Ehssan 183, Action Zone 64, rivo testing 54). Missing: 11-30 08:44–09:12, 09:18–11:54, 12:01–12:26.
+Diagnostics on (`db=` / `kb=` on every request line). Both days show the same shapes, so collection can stop.
+All numbers are before PERF-BAL-1 step 1 and PERF-BOOT-1.
+
+### The 11-26 fixes are live
+
+- Duplicate fetches: every `selling-invoices` / `buying-invoices` request carries a date filter (no line without `qs=`).
+- `/projects`: 7 calls, all 200, no 403.
+- Refresh race: no `Refresh token not found` bursts; 5 refresh 401s, 3 logouts.
+- No 5xx, no aborted requests, no `23505`, `40P01` or timeouts (also covers the PG-MIG-4-AFTER watch for this window).
+
+### oneDollar per endpoint (200 responses, median / p90)
+
+| Endpoint | 11-29 (n) | 11-29 | 11-30 (n) | 11-30 | DB median 11-29 |
+|---|---|---|---|---|---|
+| selling-invoices | 114 | 1.0 s / 7.9 s | 32 | 1.1 s / 13.7 s | 1.0 s |
+| customers | 94 | 4.0 s / 7.8 s | 27 | 4.4 s / 8.0 s | 2.0 s |
+| suppliers | 62 | 4.6 s / 13.4 s | 18 | 7.2 s / 15.6 s | 2.6 s |
+| currency-settings | 61 | 2.8 s / 4.5 s | 14 | 2.6 s / 5.4 s | 4.5 s |
+| dashboard/party-balances | 5 | 13.3 s / 15.0 s | 2 | 12.0 s / 21.9 s | 11.4 s |
+| products/catalog (641 kb) | 395 | 0.9 s / 3.2 s | 91 | 0.9 s / 3.7 s | 0.3 s |
+| buying-invoices | 29 | 1.3 s / 4.5 s | 9 | 0.6 s / 2.2 s | 1.3 s |
+| sync/bootstrap (6.8 MB) | 15 | 8–18 s | 0 | – | 17–46 s (sum) |
+
+Other tenants: median 20 ms, p90 0.6 s. selling-invoices dropped from a 7.0 s median (11-23) to ~1 s;
+its p90 comes from bursts when suppliers, catalog and bootstrap run at the same time.
+
+### Answers to the success criteria
+
+- **Full offline download every 14 min ([PERF-BOOT-1](perf-bootstrap-refresh.md), fixed in code).** 15
+  `sync/bootstrap` calls by one session on 11-29, 16:33 → 19:06, 6.8 MB each; top source of slow queries (260) and of
+  the worst event-loop stalls (4.5 s at 19:01, 4.4 s at 19:06, 4.3 s at 17:25). Cause: the login effect re-ran on each
+  token refresh.
+- **Time is in Postgres, not the pool.** Most slow queries ran with `poolWaiting=0` (887 of 1,328 on 11-29);
+  `maxPoolWaiting > 0` in 226 of 2,157 minutes, during bootstrap and `currency-settings` bursts. Pool size /
+  fan-out (fix 5) is not needed.
+- **The slow SQL reads invoice history:** `invoice_items` (22), `invoice_currency_amounts` (21), `invoice_tenders` (16),
+  buying-invoice child tables (18). customers / suppliers / party-balances / currency-settings return 0–17 kb
+  after reading every invoice of the tenant (cause and fix: [PERF-BAL-1](perf-party-balances.md)).
+- **Event loop:** besides bootstrap, stalls of 2.6–4.9 s line up with customers / suppliers calls or a 641 kb
+  catalog response (e.g. 09:30 and 06:00 on 11-29, 11:54 on 11-30), so one heavy tenant does block the others.
+  At 11-29 06:00 the hourly `cleanExpiredTokens` cron run was skipped (`missed execution`); it catches up next hour.
+- **Cache:** `products:list` 151 hits / 435 misses (~26 %); other lists ~30 %. Redis calls take ~5–30 ms
+  (Frankfurt move is live). The TTL is not in the log; raise 60 → 600 next (fix 3).
+- **Duplicates:** 10 same-user / same-second `selling-invoices` pairs (dashboard KPI + chart, known, not a bug).
+- **Memory:** RSS 134–215 MB, heap 41–114 MB over both days, back down after each peak. No leak.
+- **Errors:** no 5xx, no `23505`, `40P01` or timeouts. Three 422 "Exchange rates changed" on `POST selling-invoices`
+  (11-29 15:06, same user, 40 s apart): the snapshot rule working; check that the UI tells the user to reload.
+  70 `GET products/catalog 401`: the catalog poll fires with an expired token just before a refresh (low).
+- **Not answered:** history counts (query not run on prod yet); many slow-query lines are cut off before `from`,
+  so their table is unknown.
+
+### Fix tickets
+
+0. **[PERF-BOOT-1](perf-bootstrap-refresh.md)** — stop the 14-min full offline download (fixed in code, deploy first).
+1. bound selling / buying invoices — both ~1 s median now; keep as [INV-PAGE-1](later-tickets.md).
+2. **[PERF-BAL-1](perf-party-balances.md)** — party balances and currency delete check without the full history
+   (step 1 in code; steps 2–3 next).
+3. Redis TTL 60 → 600 (Deploy log row, then compare `cache:` hits).
+4. catalog payload (641 kb, 99 calls in 13 h) — after PERF-BAL-1.
+5. pool size — not needed (see above).
 
 ## Removal checklist (after the analysis)
 

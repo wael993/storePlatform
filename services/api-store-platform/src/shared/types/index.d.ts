@@ -442,6 +442,7 @@ export type SyncBootstrapResponse = {
 	buyingInvoiceNumberBlockEnd?: number
 	serverTime: string
 	offlineRetentionDays?: number
+	warehouseScopeKey?: string
 }
 
 export type CategoryRequestBody = {

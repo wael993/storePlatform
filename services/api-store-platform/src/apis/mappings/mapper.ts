@@ -38,34 +38,6 @@ export const filterProductRelatedActions = (
 				action.productName === product.name),
 	)
 
-export const groupInvoicesByPartyId = (
-	invoices: unknown[],
-	field: 'customerId' | 'supplierId',
-): Map<string, Array<Record<string, unknown>>> => {
-	const grouped = new Map<string, Array<Record<string, unknown>>>()
-
-	for (const invoice of invoices) {
-		if (!invoice || typeof invoice !== 'object' || Array.isArray(invoice)) {
-			continue
-		}
-
-		const record = invoice as Record<string, unknown>
-		const partyId = String(record[field] ?? '')
-
-		if (!partyId) continue
-
-		const existing = grouped.get(partyId)
-
-		if (existing) {
-			existing.push(record)
-		} else {
-			grouped.set(partyId, [record])
-		}
-	}
-
-	return grouped
-}
-
 const samePartyId = (
 	value: string | undefined,
 	partyId: string,

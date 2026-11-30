@@ -139,3 +139,21 @@ Scope: page on the server and move the Type and Status filters there with it (a 
 make the page count and the browser-side filters wrong). Smaller first step, if a month gets slow:
 bound the buying read to the period in SQL like selling (`issuedAtRangeToLoad`). Check first that
 nothing reads the buying `summary` (`totalPayable` is over all loaded invoices) from a dated request.
+
+## USER-WH-1 — Every non-owner user has at least one warehouse
+
+**Rule (owner 2026-11-30):** owners and the super admin are unrestricted; every other user must have at least one
+warehouse. Today the server lets a non-owner end up with none, which the app reads as "no warehouse access"
+(`getAllowedWarehouseIds` → `[]`, `shared/warehouseAccess.ts`):
+
+1. Edit user: `tenantUserActions.ts` accepts an empty `warehouseIds` (owner unticks all).
+2. Invite before any warehouse exists: the owner's invitee gets "all tenant warehouses" = `[]`
+   (`apis/tenant/api.controller.ts`, invite).
+3. Owner → other role: only `role` changes; `warehouseIds` stays missing.
+
+Scope: refuse all three with a `BusinessLogicError` and a new `errorCode` (`shared/errorCodes.ts`), messages in
+en / ar / de; the user form says why. A one-off read-only query on production lists non-owners that already have no
+warehouse, so the owner can assign one. Tests: one per refusal.
+
+Already safe without it: the offline copy stores an empty warehouse scope (`warehouseScopeKey` `''`) and does not
+re-download on every pull (PERF-BOOT-1, `refreshOfflineDataOnLogin.dexie.test.ts`).

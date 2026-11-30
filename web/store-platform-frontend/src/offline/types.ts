@@ -111,6 +111,8 @@ export interface BootstrapPayload {
 	buyingInvoiceNumberBlockEnd?: number
 	serverTime: string
 	offlineRetentionDays?: number
+	/** Warehouses this copy covers ('all' for owners); see `hasWarehouseScopeChanged`. */
+	warehouseScopeKey?: string
 }
 
 export interface SyncChangesPayload {
@@ -134,6 +136,7 @@ export interface SyncChangesPayload {
 	userSettings?: UserSettings
 	frontendResources?: FrontendResources[]
 	serverTime: string
+	warehouseScopeKey?: string
 }
 
 export interface SyncPushResult {

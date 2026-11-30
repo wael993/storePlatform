@@ -217,6 +217,29 @@ export const bootstrapOfflineData = async (tenantId: string): Promise<void> => {
 	}
 }
 
+/** Tenant to download everything for, or null while changes wait in the outbox (a full download would drop them). */
+const tenantReadyForFullDownload = async (): Promise<string | null> => {
+	const tenantId =
+		(await getSyncMeta(SYNC_META_KEYS.sessionTenantId)) ||
+		(await getSyncMeta(SYNC_META_KEYS.tenantId))
+	const pending =
+		(await getPendingOutboxCount()) + (await getProcessingOutboxCount())
+
+	return tenantId && pending === 0 ? tenantId : null
+}
+
+/**
+ * The user's warehouses differ from the ones the local copy was downloaded for (an admin changed
+ * them). A copy from before the key existed counts as changed, so it is downloaded once more.
+ */
+const hasWarehouseScopeChanged = async (
+	scopeKey: unknown,
+): Promise<boolean> => {
+	if (typeof scopeKey !== 'string') return false
+
+	return (await getSyncMeta(SYNC_META_KEYS.warehouseScopeKey)) !== scopeKey
+}
+
 export const pullSyncChanges = async (): Promise<void> => {
 	if (!getIsNetworkOnline()) return
 
@@ -241,13 +264,9 @@ export const pullSyncChanges = async (): Promise<void> => {
 	// Bootstrap refuses while the outbox has items (incl. failed ones); lastSyncedAt stays old,
 	// so the next pull asks again. Until then the user must see that this device is stale.
 	if (payload.resetRequired) {
-		const tenantId =
-			(await getSyncMeta(SYNC_META_KEYS.sessionTenantId)) ||
-			(await getSyncMeta(SYNC_META_KEYS.tenantId))
-		const pending =
-			(await getPendingOutboxCount()) + (await getProcessingOutboxCount())
+		const tenantId = await tenantReadyForFullDownload()
 
-		if (!tenantId || pending > 0) {
+		if (!tenantId) {
 			emit({ restoreResetPending: true })
 
 			return
@@ -257,6 +276,18 @@ export const pullSyncChanges = async (): Promise<void> => {
 		emit({ restoreResetPending: false })
 
 		return
+	}
+
+	// Change pulls cannot add or remove whole warehouses, so a new warehouse scope re-downloads all.
+	// With waiting changes this pull still applies; the next one asks again once they are sent.
+	if (await hasWarehouseScopeChanged(payload.warehouseScopeKey)) {
+		const tenantId = await tenantReadyForFullDownload()
+
+		if (tenantId) {
+			await bootstrapOfflineData(tenantId)
+
+			return
+		}
 	}
 
 	await applySyncChanges(payload)
@@ -469,6 +500,13 @@ export const maybeRefreshOfflineData = async (
 	if (!isOfflineEnabledForTenant(tenantId)) return
 	if (getWorkMode() === 'offline') return
 	if (!(await isOfflineCapable())) return
+
+	// The copy already exists: fetch only what changed (a full download is ~7 MB for a big tenant).
+	// The pull itself re-downloads everything when the server says a restore replaced the data.
+	if (await getSyncMeta(SYNC_META_KEYS.lastSyncedAt)) {
+		await pullSyncChanges()
+		return
+	}
 
 	await bootstrapOfflineData(tenantId)
 }

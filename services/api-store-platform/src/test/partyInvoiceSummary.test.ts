@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
 import ProductController from '../apis/api.controller'
-import { groupInvoicesByPartyId } from '../apis/mappings/mapper'
 import { DailyActionType, InvoiceStatus } from '../shared/globalEnums'
 import {
 	normalizeOpeningBalances,
@@ -185,15 +184,5 @@ describe('party invoice balances', () => {
 				currencies,
 			),
 		).toThrow('duplicated')
-	})
-
-	it('groups an invoice under the id stored on it', () => {
-		const grouped = groupInvoicesByPartyId(
-			[{ customerId: 'sup-1', amount: 10 }, { amount: 5 }, null],
-			'customerId',
-		)
-
-		expect(grouped.get('sup-1')).toHaveLength(1)
-		expect(grouped.has('')).toBe(false)
 	})
 })

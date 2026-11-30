@@ -109,6 +109,7 @@ import {
 	requireWarehouseId,
 	warehouseAclFilter,
 	warehouseFilter,
+	warehouseScopeKey,
 } from '../shared/warehouseAccess'
 import { groupWarehouseTransferMovings } from '../shared/warehouseTransfer'
 import { StockMoving } from '../models/StockMovings'
@@ -249,7 +250,10 @@ import {
 	tenantMaySignIn,
 } from '../shared/subscription/persist'
 import { getPrimaryInvoiceCurrencyAmounts } from '../shared/invoiceCurrency'
-import { mapInvoiceFiltersToUiStatus } from '../shared/constants'
+import {
+	BALANCE_EXCLUDED_INVOICE_STATUSES,
+	mapInvoiceFiltersToUiStatus,
+} from '../shared/constants'
 import { type InvoiceNumberPrefix } from '../shared/invoiceNumbering'
 import type { Workbook } from 'exceljs'
 import { generateDailyActionsExcel } from '../shared/files/excel'
@@ -3323,13 +3327,8 @@ export default class ProductController {
 
 		for (const invoice of invoices) {
 			const status = String(invoice.status ?? InvoiceStatus.CONFIRMED)
-			const excluded: string[] = [
-				InvoiceStatus.DRAFT,
-				InvoiceStatus.CANCELLED,
-				InvoiceStatus.VOID,
-			]
 
-			if (excluded.includes(status)) continue
+			if (BALANCE_EXCLUDED_INVOICE_STATUSES.includes(status)) continue
 
 			const { grandTotal, paidAmount } =
 				getPrimaryInvoiceCurrencyAmounts(invoice)
@@ -3390,13 +3389,8 @@ export default class ProductController {
 
 		for (const invoice of invoices) {
 			const status = String(invoice.status ?? InvoiceStatus.CONFIRMED)
-			const excluded: string[] = [
-				InvoiceStatus.DRAFT,
-				InvoiceStatus.CANCELLED,
-				InvoiceStatus.VOID,
-			]
 
-			if (excluded.includes(status)) continue
+			if (BALANCE_EXCLUDED_INVOICE_STATUSES.includes(status)) continue
 
 			const { grandTotal, paidAmount } =
 				getPrimaryInvoiceCurrencyAmounts(invoice)
@@ -5810,25 +5804,8 @@ export default class ProductController {
 		])
 
 		const tenantContext = getTenantContext(requestContext)
-		const userSettings = await pgFindOne(UserSettings, tenantContext.tenantId, {
-			userId: requestContext.userId,
-		})
-
-		const currencySettings = await pgFindOne(
-			CurrencySettings,
-			tenantContext.tenantId,
-			{
-				tenantId: tenantContext.tenantId,
-			},
-		)
-
-		const invoiceSettings = await pgFindOne(
-			InvoiceSettings,
-			tenantContext.tenantId,
-			{
-				tenantId: tenantContext.tenantId,
-			},
-		)
+		const { userSettings, currencySettings, invoiceSettings } =
+			await this.loadSyncSettings(requestContext)
 
 		const nextInvoiceNumberBlock =
 			await this.allocateOfflineInvoiceBlock(requestContext)
@@ -5905,6 +5882,7 @@ export default class ProductController {
 				nextBuyingInvoiceNumberBlock.buyingInvoiceNumberBlockEnd,
 			serverTime: new Date().toISOString(),
 			offlineRetentionDays: config.offlineSyncRetentionDays,
+			warehouseScopeKey: warehouseScopeKey(requestContext),
 		}
 	}
 
@@ -6030,6 +6008,21 @@ export default class ProductController {
 		const segments = path.split('/')
 
 		return segments.length > 1 ? segments[segments.length - 1] : ''
+	}
+
+	/** One row each; the device's local copy needs today's rates and invoice rules after every pull. */
+	private async loadSyncSettings(requestContext: RequestContext) {
+		const { tenantId } = getTenantContext(requestContext)
+
+		const [userSettings, currencySettings, invoiceSettings] = await Promise.all(
+			[
+				pgFindOne(UserSettings, tenantId, { userId: requestContext.userId }),
+				pgFindOne(CurrencySettings, tenantId, { tenantId }),
+				pgFindOne(InvoiceSettings, tenantId, { tenantId }),
+			],
+		)
+
+		return { userSettings, currencySettings, invoiceSettings }
 	}
 
 	public async getSyncChanges(
@@ -6165,6 +6158,7 @@ export default class ProductController {
 			requestContext,
 			this.getTenantId(requestContext),
 		)
+		const settings = await this.loadSyncSettings(requestContext)
 
 		return {
 			products: filterByAccessibleProductIds(
@@ -6195,6 +6189,16 @@ export default class ProductController {
 			buyingInvoices: buyingInvoices as unknown as Array<
 				Record<string, unknown>
 			>,
+			userSettings: (settings.userSettings ?? undefined) as
+				| Record<string, unknown>
+				| undefined,
+			currencySettings: (settings.currencySettings ?? undefined) as
+				| Record<string, unknown>
+				| undefined,
+			invoiceSettings: (settings.invoiceSettings ?? undefined) as
+				| Record<string, unknown>
+				| undefined,
+			warehouseScopeKey: warehouseScopeKey(requestContext),
 			serverTime: new Date().toISOString(),
 		}
 	}

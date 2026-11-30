@@ -148,6 +148,7 @@ export const SYNC_META_KEYS = {
 	catalogScope: 'catalogScope',
 	productNotifications: 'productNotifications',
 	productNotificationDigest: 'productNotificationDigest',
+	warehouseScopeKey: 'warehouseScopeKey',
 } as const
 
 export const getSyncMeta = async (key: string): Promise<string | null> => {

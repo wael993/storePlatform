@@ -32,6 +32,8 @@ and [password reset](backlog/reset-pass.md) (in clarification — do not build t
 | RIVO | [reference/report-ai.md](reference/report-ai.md) | RA-BUG-1, 3, 4 (still UTC), 5 (still mismatches), 6, 7 + build-next list. RA-BUG-2 is intended |
 | Permissions | [permissions-refactor.md](backlog/permissions-refactor.md) | PERM-1 session capabilities |
 | Performance | [perf-diagnostics.md](backlog/perf-diagnostics.md) | PERF-DIAG-1 temporary request-speed logging: deploy, collect 3–4 days, analyse, remove |
+| Performance | [perf-bootstrap-refresh.md](backlog/perf-bootstrap-refresh.md) | PERF-BOOT-1 full offline download repeated on every token refresh (fixed in code, deploy + confirm) |
+| Performance | [perf-party-balances.md](backlog/perf-party-balances.md) | PERF-BAL-1 customer / supplier balances and currency delete check without loading the whole invoice history |
 | Auth | [rate-limit.md](backlog/rate-limit.md) | AUTH-RATE-1 login rate limit (Redis, real client IP) |
 | Auth | [reset-pass.md](backlog/reset-pass.md) | Password reset via Superadmin — in clarification, architecture not accepted |
 | Demo | [demo-tenant.md](backlog/demo-tenant.md) | Self-service demo tenants (not started; spec predates Postgres) |

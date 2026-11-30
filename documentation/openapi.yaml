@@ -7028,6 +7028,7 @@ paths:
       tags:
         - Sync
       summary: Offline sync bootstrap snapshot
+      description: "Everything the device stores for offline work, scoped to the caller's warehouses. `warehouseScopeKey` names that scope ('all' for owners, else the sorted warehouse ids); the device downloads everything again when a later `sync/changes` returns a different key."
       operationId: getApiDataSyncBootstrap
       security:
         - bearerAuth: []
@@ -7059,7 +7060,7 @@ paths:
       tags:
         - Sync
       summary: Offline sync changes since timestamp
-      description: "Returns `{ resetRequired: true, serverTime }` instead of changes when a backup restore started or finished after `since`; the client then downloads everything again (only with an empty outbox)."
+      description: "Records changed after `since`, plus the current `userSettings`, `currencySettings` and `invoiceSettings` on every call (single rows, no change stamp; omitted when the row does not exist). Also returns `warehouseScopeKey` (see `sync/bootstrap`): a different key than the device stored means the user's warehouses changed, so the device downloads everything again once its outbox is empty. The web app calls this on login when the device already has an offline copy, instead of `sync/bootstrap`. Returns `{ resetRequired: true, serverTime }` instead of changes when a backup restore started or finished after `since`; the client then downloads everything again (only with an empty outbox)."
       operationId: getApiDataSyncChanges
       security:
         - bearerAuth: []

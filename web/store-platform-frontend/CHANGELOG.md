@@ -16,7 +16,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - 80 mm receipt printing, a shop default of A4 or receipt, and print after save on a new selling invoice
 - Review list for changes waiting to sync, including the error on a failed change
 - Desktop uses the side menu, with one icon per page
-- Dashboard charts for sales by category, sales by month, and sales and profit for the last 7 days
+- Dashboard charts for sales by category, sales by month, and sales and profit for the last 7, 30, or 90 days
 - Today's Actions: pick a period (today, current month, last month, or a custom From–To) and filter by several types and statuses
 - Product movements link the invoice or transfer number, which opens it in view mode
 - Advertisements: the super admin sends a popup that every user sees until they click "I have seen"
@@ -28,11 +28,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - A draft, held, or cancelled invoice prints with a large Draft or Cancelled mark, on A4 and on the receipt
 - Dashboard and cash history open on the business day (Amman time)
 - Friendlier subscription renewal messages, with payment by shamCash QR code
+- A failed invoice save explains why: invalid data (such as a quantity or price), a server error, or a data conflict
+- A new invoice opens faster: the next invoice number no longer loads the full invoice history
+- The projects list is not loaded when the shop's Projects page is off
+- Dashboard best-seller quantities are formatted like prices
 
 ### Fixed
 
 - The super admin no longer gets a 403 on every page from warehouse and permission requests
 - The product card no longer pushes its bottom off the screen, so the movement list can scroll
+- Several requests or tabs refreshing the session at the same time no longer log the user out
+- The offline copy is no longer downloaded again on every session refresh (every 14 minutes); logging in pulls only what changed, a setting changed offline is not overwritten before it is sent, and a change to the user's warehouses downloads the offline copy again
 
 ## [1.2.0] - 2026-11-20
 

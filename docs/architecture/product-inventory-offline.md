@@ -688,7 +688,8 @@ is the one switch for selling-invoice oversell, online and offline.
   atomic inventory gate still blocks concurrent oversell. The cashier cannot
   confirm-and-continue.
 
-The same document is bootstrapped into Dexie `syncMeta` (`invoiceSettings`)
+The same document is bootstrapped into Dexie `syncMeta` (`invoiceSettings`),
+refreshed by every `sync/changes` pull (with `currencySettings` and `userSettings`),
 and patched through `PATCH invoice-settings`. Warehouse transfers ignore this
 flag and stay stock-gated.
 
