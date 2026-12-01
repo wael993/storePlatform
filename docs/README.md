@@ -35,6 +35,7 @@ and [password reset](backlog/reset-pass.md) (in clarification — do not build t
 | Performance | [perf-bootstrap-refresh.md](backlog/perf-bootstrap-refresh.md) | PERF-BOOT-1 full offline download repeated on every token refresh (fixed in code, deploy + confirm) |
 | Performance | [perf-party-balances.md](backlog/perf-party-balances.md) | PERF-BAL-1 customer / supplier balances and currency delete check without loading the whole invoice history |
 | Auth | [rate-limit.md](backlog/rate-limit.md) | AUTH-RATE-1 login rate limit (Redis, real client IP) |
+| Security | [security-audit.md](backlog/security-audit.md) | SA-1…11 audit leads (2026-12-01), each to reproduce then fix; SA-1/2/3/4/5 first |
 | Auth | [reset-pass.md](backlog/reset-pass.md) | Password reset via Superadmin — in clarification, architecture not accepted |
 | Demo | [demo-tenant.md](backlog/demo-tenant.md) | Self-service demo tenants (not started; spec predates Postgres) |
 
