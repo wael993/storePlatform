@@ -18,6 +18,7 @@ import { RoutePaths } from '../shared/routes'
 import NoInternetBanner from './NoInternetBanner'
 import OfflineSyncBanner from './OfflineSyncBanner'
 import SubscriptionRenewalBanner from './SubscriptionRenewalBanner'
+import { DemoBanner, DemoGuideModal, useDemoGuide } from './DemoShop'
 import { getOfflineState } from '../offline/syncService'
 import ProductImportGate from './productImport/ProductImportGate'
 import AdvertisementPopup from './newsroom/AdvertisementPopup'
@@ -34,6 +35,9 @@ const TenantLayout = () => {
 
 	useTenantRouteGuard(user?.accessiblePages)
 	useProductCatalogSync()
+
+	const demo = user?.demo ?? null
+	const demoGuide = useDemoGuide(user?.tenantId, Boolean(demo))
 
 	const [showImportProducts, setShowImportProducts] = useState(false)
 	const [importWizardSignal, setImportWizardSignal] = useState(0)
@@ -155,13 +159,26 @@ const TenantLayout = () => {
 					isSettingsVisible={isSettingsVisible}
 					showImportProducts={showImportProducts}
 					onImportProducts={() => setImportWizardSignal(value => value + 1)}
+					onDemoBadgeClick={demo ? demoGuide.open : undefined}
 				/>
 				<ProductImportGate
 					onLaterChange={setShowImportProducts}
 					openWizardSignal={importWizardSignal}
 				/>
 				<AdvertisementPopup />
-				<SubscriptionRenewalBanner />
+				{/* a demo never renews: its own banner replaces the renewal one */}
+				{demo ? (
+					<DemoBanner endsOn={demo.endsOn} />
+				) : (
+					<SubscriptionRenewalBanner />
+				)}
+				{demo ? (
+					<DemoGuideModal
+						isOpen={demoGuide.isOpen}
+						onClose={demoGuide.close}
+						shopType={demo.shopType}
+					/>
+				) : null}
 				<NoInternetBanner />
 				<OfflineSyncBanner />
 				<Box

@@ -1826,9 +1826,67 @@
 			"STOCK_COUNT_EXPECTED_CHANGED": "Der Bestand dieses Produkts hat sich geändert, während das Formular offen war (Verkauf oder Einkauf). Erwartet zeigt jetzt die neue Zahl. Prüfen Sie die Menge und speichern Sie erneut."
 		}
 	},
+	"demo": {
+		"badge": "Demo",
+		"banner": "Testdaten. Dieser Shop wird gelöscht, wenn die Testphase am {{date}} endet. Wenn Sie abonnieren, erhalten Sie einen neuen leeren Shop ohne diese Daten. Geben Sie keine echten Produkte oder Kunden ein.",
+		"guide": {
+			"title": "Willkommen in Ihrem Demo-Shop",
+			"shopType": "Diese Demo ist als {{shopType}} eingerichtet. Probieren Sie diese fünf Schritte:",
+			"stepDashboard": "Öffnen Sie die Verkaufsliste und lesen Sie die Beispielverkäufe, dann den Kassenstand im Dashboard.",
+			"stepProduct": "Öffnen Sie ein Produkt und lesen Sie Preis und Bestand.",
+			"stepSale": "Machen Sie einen Barverkauf.",
+			"stepCheck": "Prüfen Sie, dass der Bestand gesunken und die Kasse gestiegen ist.",
+			"stepCustomer": "Öffnen Sie einen Kunden und lesen Sie, was er schuldet.",
+			"start": "Los geht's"
+		}
+	},
+	"demoTenants": {
+		"title": "Demo-Shops",
+		"description": "Legen Sie einen Shop mit Beispieldaten an, den ein Interessent testen kann. Er endet am Enddatum und wird von Ihnen gelöscht.",
+		"shopName": "Shop-Name",
+		"shopCode": "Shop-Code",
+		"loginPreview": "Login: {{email}}",
+		"passwordHint": "Wird nach dem Anlegen erneut angezeigt, damit Sie es kopieren können.",
+		"shopType": "Shop-Typ",
+		"endsOn": "Enddatum",
+		"create": "Demo-Shop anlegen",
+		"createFailed": "Der Demo-Shop konnte nicht angelegt werden.",
+		"createdTitle": "{{name}} ist bereit",
+		"copy": "Für WhatsApp kopieren",
+		"copied": "Kopiert",
+		"whatsAppMessage": "Login für den Demo-Shop\nE-Mail: {{email}}\nPasswort: {{password}}\nDie Demo endet am {{date}}. Alle Daten darin sind Testdaten und werden gelöscht.",
+		"listTitle": "Demo-Shops",
+		"login": "Login",
+		"daysLeftTitle": "Verbleibende Tage",
+		"daysLeft": "noch {{count}} Tage",
+		"ended": "Beendet",
+		"empty": "Noch keine Demo-Shops.",
+		"delete": "Demo löschen",
+		"deleteTitle": "Demo-Shop löschen",
+		"deleteExplanation": "Damit werden {{name}} und alle Daten gelöscht. Geben Sie zur Bestätigung den Shop-Namen ein.",
+		"deleteFailed": "Der Demo-Shop konnte nicht gelöscht werden.",
+		"validation": {
+			"nameRequired": "Shop-Name ist erforderlich.",
+			"shopCode": "3 bis 30 Zeichen: a–z, 0–9 und -.",
+			"endsOnAfterToday": "Das Enddatum muss nach heute liegen."
+		},
+		"shopTypes": {
+			"clothing": "Bekleidungsgeschäft",
+			"smoking": "Raucherbedarf",
+			"electronics": "Elektronikgeschäft",
+			"cosmetics": "Kosmetikgeschäft",
+			"minimarket": "Minimarkt",
+			"phones": "Handys und Zubehör"
+		}
+	},
 	"apiErrors": {
 		"FIELD_IN_NOT_VALID_FORMAT": "Einige eingegebene Daten sind ungültig, zum Beispiel eine Menge oder ein Preis. Bitte prüfen und erneut versuchen.",
 		"INTERNAL_SERVER_ERROR": "Auf dem Server ist ein Fehler aufgetreten. Bitte prüfen, ob gespeichert wurde, bevor Sie es erneut versuchen.",
-		"DATA_CONFLICT": "Das steht im Konflikt mit vorhandenen oder gerade geänderten Daten. Bitte neu laden und erneut versuchen."
+		"DATA_CONFLICT": "Das steht im Konflikt mit vorhandenen oder gerade geänderten Daten. Bitte neu laden und erneut versuchen.",
+		"DEMO_TENANT_NOT_ALLOWED": "Das ist in einem Demo-Shop nicht verfügbar. Eine Demo kann nicht verlängert werden und hat keinen Offline-Modus, keine Rechnungs-KI und kein Backup.",
+		"DEMO_DOMAIN_RESERVED": "Domains mit der Endung .demo sind nur für Demo-Shops. Verwenden Sie die echte Domain des Shops.",
+		"DEMO_SHOP_CODE_TAKEN": "Dieser Shop-Code wird bereits von einem anderen Shop verwendet. Wählen Sie einen anderen Code.",
+		"NOT_A_DEMO_TENANT": "Dieser Shop ist keine Demo und kann daher nicht auf der Demo-Seite gelöscht werden.",
+		"DEMO_TRIAL_ENDED": "Diese Demo ist beendet. Sie können sie noch ansehen, aber nichts mehr hinzufügen oder ändern."
 	}
 }

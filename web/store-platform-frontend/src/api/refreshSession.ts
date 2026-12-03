@@ -7,6 +7,7 @@ export interface RefreshedSession {
 	tenantName?: string
 	accessiblePages?: string[]
 	offlineEnabled?: boolean
+	demo?: DemoSession | null
 }
 
 const REFRESH_LOCK_NAME = 'store-platform-session-refresh'

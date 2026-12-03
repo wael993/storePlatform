@@ -38,6 +38,7 @@ const authSlice = createSlice({
 				accessToken?: string
 				accessiblePages?: string[]
 				tenantName?: string
+				demo?: DemoSession | null
 			}>,
 		) => {
 			if (action.payload.accessToken) {
@@ -51,6 +52,11 @@ const authSlice = createSlice({
 
 				if (action.payload.tenantName) {
 					state.user.tenantName = action.payload.tenantName
+				}
+
+				// null is meaningful: the shop is no longer a demo
+				if (action.payload.demo !== undefined) {
+					state.user.demo = action.payload.demo
 				}
 			}
 		},

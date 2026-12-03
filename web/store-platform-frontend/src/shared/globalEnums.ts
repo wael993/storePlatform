@@ -82,6 +82,7 @@ export enum BreadCrumbItem {
 	ADD_NEW_TENANT = 'addNewTenant',
 	TENANTS_LIST = 'tenantsList',
 	RENEWAL_REQUESTS = 'renewalRequests',
+	DEMO_TENANTS = 'demoTenants',
 	NEWSROOM = 'newsroom',
 	NEWSROOM_RELEASE_NOTES = 'newsroomReleaseNotes',
 	NEWSROOM_RELEASE_NOTE_EDITOR = 'newsroomReleaseNoteEditor',

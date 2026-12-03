@@ -1,5 +1,7 @@
 import { defineModel, Model, Schema } from '../db/modelSchema'
 import {
+	DEMO_SHOP_TYPE,
+	DemoShopType,
 	TENANT_STATUS,
 	TenantStatus,
 } from '../shared/constants/tenant.constants'
@@ -28,6 +30,9 @@ export interface ITenant {
 	status: TenantStatus
 	accessiblePages: TenantAccessiblePage[]
 	offlineEnabled: boolean
+	/** A trial shop with sample data; never renewed, deleted by the superadmin. */
+	isDemo?: boolean
+	shopType?: DemoShopType
 	invoiceAi?: InvoiceAiUsageState
 	productImport?: {
 		status: 'NOT_STARTED' | 'IN_PROGRESS' | 'SKIPPED' | 'COMPLETED'
@@ -82,6 +87,14 @@ const tenantSchema = new Schema(
 		offlineEnabled: {
 			type: Boolean,
 			default: true,
+		},
+		isDemo: {
+			type: Boolean,
+			default: false,
+		},
+		shopType: {
+			type: String,
+			enum: Object.values(DEMO_SHOP_TYPE),
 		},
 		invoiceAi: {
 			monthlyLimit: { type: Number, min: 1, max: MAX_INVOICE_AI_MONTHLY_LIMIT },

@@ -94,6 +94,32 @@ const cloneSubscription = (
 	updatedAt: new Date(subscription.updatedAt),
 })
 
+/** The business day `days` calendar days after today, as `YYYY-MM-DD`. */
+export const businessDayAfter = (
+	now: Date,
+	days: number,
+	timeZone: string,
+): string => addCalendarDays(businessDayKey(now, timeZone), days)
+
+/**
+ * A subscription that ends on a chosen business day and is never renewed: demo
+ * tenants (docs/backlog/demo-tenant.md). The daily tick expires it like any other.
+ */
+export const createSubscriptionEndingOn = (
+	endsOn: string,
+	now: Date,
+	config: SubscriptionLifecycleConfig,
+): TenantSubscription => ({
+	startDate: utcMidnightFromCalendarDate(businessDayKey(now, config.timeZone)),
+	renewalDate: utcMidnightFromCalendarDate(endsOn),
+	status: SUBSCRIPTION_STATUS.ACTIVE,
+	renewalEnabled: false,
+	lastRenewalDate: null,
+	notifiedForDate: null,
+	createdAt: now,
+	updatedAt: now,
+})
+
 export const createSubscription = (
 	registeredAt: Date,
 	now: Date,

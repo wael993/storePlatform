@@ -2014,6 +2014,27 @@ const getQuery = (
 			invalidatesTags: ['tenants'],
 		}),
 
+		getDemoTenants: builder.query<DemoTenantSummary[], void>({
+			query: () => ({ url: 'tenants/demos' }),
+			providesTags: ['tenants'],
+		}),
+
+		createDemoTenant: builder.mutation<
+			CreateDemoTenantResponse,
+			CreateDemoTenantRequest
+		>({
+			query: body => ({ url: 'tenants/demos', method: 'POST', body }),
+			invalidatesTags: ['tenants'],
+		}),
+
+		deleteDemoTenant: builder.mutation<void, string>({
+			query: tenantId => ({
+				url: `tenants/demos/${tenantId}`,
+				method: 'DELETE',
+			}),
+			invalidatesTags: ['tenants'],
+		}),
+
 		getSubscription: builder.query<SubscriptionResponse, void>({
 			query: () => ({
 				url: 'subscription',
@@ -3472,6 +3493,9 @@ export const {
 	usePutRoleSeeMutation,
 	useUpdateTenantMutation,
 	useDeleteTenantMutation,
+	useGetDemoTenantsQuery,
+	useCreateDemoTenantMutation,
+	useDeleteDemoTenantMutation,
 	useGetSubscriptionQuery,
 	useGetSubscriptionPaymentInfoQuery,
 	useCreateRenewalRequestMutation,

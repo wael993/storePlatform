@@ -1,574 +1,272 @@
-# Revo Demo Tenant System — Jira tickets
+# Demo tenants — superadmin creates, prospect tests, then delete
 
-> Not started. Written before the Postgres switch: the "Current state" section still describes
-> MongoDB / ObjectId. Re-check it against `src/db/*` before picking up a ticket.
+**Status:** steps 1–6 done 2026-12-01 (full tenant wipe `src/db/repos/tenants.ts`; `isDemo`/`shopType`
++ migration 0010 + demo guards; six fixtures + `seedDemoShop`; `POST /tenants/demos`,
+`DELETE /tenants/demos/:tenantId`; demo page `DemoTenantsPage.tsx` + `GET /tenants/demos`; `demo` on login/refresh, `DemoShop.tsx` badge/banner/guide). Docs: `docs/reference/demo-tenants.md`, `docs/elearning/17-demo-shop.md`. Open: eLearning link in the guide (no hosted PDF URL). Replaces the old self-service QR spec (that file assumed Mongo
+and a public landing page). Owner 2026-12-01.
 
-**Project:** Revo  
-**Feature:** Self-Service Demo Accounts  
-**Technology:** Node.js, Express.js, MongoDB  
-**Priority:** High  
-**Target duration:** 7 days per demo tenant
+A shop owner gets a paper flyer and writes on WhatsApp. The superadmin creates a demo
+shop of the right type, already filled with sample data, and sends the login. The owner
+uses it only to try the app. When the date ends, writes lock. If they pay, the superadmin
+deletes the demo and creates a **new empty shop** on the existing Add tenant page.
 
-Epic for self-service demo accounts: prospect scans a QR code, picks a business
-activity, gets an isolated tenant with sample data and login credentials, uses
-Revo for seven days, then access expires and data is cleaned up safely.
+WhatsApp and the flyer are outside the app. There is no public signup.
 
-Paste tickets into Jira as written. Adjust keys (`DEMO-*`) to your project
-prefix if needed.
+## Summary
 
----
+Superadmin opens a demo shop by typing the shop name, a short shop code, and a password,
+choosing a shop type, and confirming the end date (prefilled to 7 days ahead). The server
+builds the login from the shop code (`owner@<code>.demo`). The owner logs into a shop
+that already has products, sales, stock, and cash, and the screen tells them this data
+is a test and will be deleted.
 
-## Epic
+## Type
 
-### DEMO-EPIC-01 — Self-Service Demo Tenant Provisioning
+Feature
 
-**Title:** Self-service demo tenant provisioning (QR → activity → credentials → 7 days → cleanup)
+## Docs read
 
-**Goal**
+- `docs/reference/business-day.md` — the end date is a business day (Asia/Amman)
+- `docs/reference/warehouse.md` — one warehouse in each demo, offline off
+- `docs/reference/cash-accounts.md`, `docs/reference/total-profit.md` — sample numbers must agree
+- `docs/architecture/product-inventory-offline.md` — demos are online only
 
-Enable prospective customers to create an independent, fully populated Revo demo
-account by scanning a QR code, selecting their business activity, and receiving
-login credentials valid for seven days — without sales-team assistance and
-without shared demo accounts.
+## Current / expected behavior
 
-**Business value**
+**Today.** Add tenant (`pages/AddNewTenant.tsx`) creates an empty paying shop. The owner
+email domain must equal the tenant domain; `domain` and `name` are unique on the tenant
+table. `deleteTenant` removes only users, refresh tokens, products, projects, invoices,
+inventory, reports, renewal requests, and the tenant. Customers, suppliers, warehouses,
+cash, stock movements, and the other tenant tables stay behind as orphans.
 
-- Let prospects experience Revo without assistance from the sales team
-- Increase trust by allowing customers to explore the actual application
-- Provide a business-specific demo with realistic sample data
-- Eliminate shared demo accounts and daily manual data resets
-- Convert demo users into paying customers
+**Expected.** A separate demo page. The superadmin fills:
 
-**Success metrics**
-
-- Visitor selects a supported activity and creates a demo account
-- Every demo tenant has a unique `tenantId` and isolated sample data
-- Credentials work across supported devices
-- Access expires after seven days (server-enforced)
-- Cleanup removes only that demo tenant’s data
-- No demo operation modifies real customer data
-
-**Out of scope (unless product asks later)**
-
-- Unlimited / paid trial extensions beyond seven days (unless product defines a separate flow)
-- Cloning real customer tenants as templates
-- Daily reset of a single shared demo account (replaced by per-visitor tenants + cleanup)
-- Building a separate product UI beyond the demo landing + existing Revo app
-
----
-
-## Idea (product intent)
-
-1. Prospect scans a QR code → public demo landing page.
-2. Selects a business activity (e.g. clothing, phones, grocery).
-3. System creates a new demo tenant, clones template data, creates a demo user.
-4. Credentials are shown once; prospect logs into Revo.
-5. After seven days → access denied; scheduled job cleans up that tenant only.
-
-**Target flow**
-
-```
-QR Code
-  → Select Business Activity
-  → Create Demo Tenant
-  → Clone Template Data
-  → Create Demo User
-  → Display Credentials
-  → Access Revo for 7 Days
-  → Expire and Clean Up Demo Data
-```
-
----
-
-## Current state
-
-- Revo uses Node.js, Express.js, and MongoDB.
-- Separate `dev` and `production` databases.
-- Multiple tenants share collections; logical isolation via `tenantId`.
-- Relationships between documents use `ObjectId`.
-- Relevant collections for tenant data are known.
-- An automated or scripted data-reset mechanism exists.
-- Self-service demo accounts (QR → activity → private tenant) are **not** implemented yet.
-
----
-
-## Target architecture (fit to modular monolith)
-
-| Piece | Responsibility |
+| Field | Rule |
 | --- | --- |
-| Public landing (Web) | QR entry, activity selection, loading / credentials / error UI |
-| Demo provisioning API | Validate activity; create tenant; clone template; create user; return credentials |
-| Tenant / Identity | Demo metadata (`isDemo`, status, `expiresAt`); demo user under new `tenantId` |
-| Template inventory | Per-activity clean template tenants (source data, never mutated by clones) |
-| Auth | Existing login; enforce demo expiration on login **and** authenticated APIs |
-| Cleanup job | Find expired demos; delete tenant-owned docs by exact `tenantId`; mark deleted |
-| Security | Rate-limit public create; never trust client `tenantId`; protect real tenants |
+| Shop name | Required. Stored as `<name> (<code>)`. Tenant names are unique (`addTenant`); the code is unique, so two demos both named “Ahmad” work, and the real shop's name is free later. |
+| Shop code | Required. `a–z`, `0–9`, `-`, 3–30 characters. Prefilled from the shop name when the name has Latin letters; the superadmin types it for an Arabic name. Unique among demos. |
+| Password | Required. Same rules as Add tenant (8 characters, one lowercase letter, one number). The superadmin types it, so they save it before Create. The API never returns it and there is no password reset yet (`reset-pass.md`): a lost demo password = delete the demo and create it again. |
+| Shop type | Required. One of the six below. |
+| End date | A date. Prefilled to **7 calendar days** after today (Asia/Amman). The superadmin can change it before saving. |
 
-### Demo tenant metadata (minimal)
+From the shop code the server writes:
 
-```
-Tenant (or demo metadata side-doc)
-  - tenantId
-  - isDemo: true
-  - demoActivity: string        // allowlisted key
-  - status: provisioning | active | expired | cleanup_pending | deleted
-  - createdAt
-  - expiresAt                   // server-generated, +7 days on success
-```
+- tenant domain `<code>.demo`
+- owner email `owner@<code>.demo`
+- owner first name `Demo`, last name `Owner` (the user model requires both, 3–30 characters)
 
-### Lifecycle (allowed shape)
+The email domain equals the tenant domain, so the existing Add tenant rule still holds and
+both unique columns are filled. `validator.isEmail` (used by `validateEmail`) and the
+tenant `domain` pattern both accept `.demo` (checked 2026-12-01). `.demo` is not a real
+top-level domain: no mail can ever reach anyone, and no real tenant can use it (Add tenant
+refuses a domain ending in `.demo`).
+The demo never uses the prospect's Gmail or phone, so the later paid shop is free to use
+any real email.
 
-```
-provisioning → active → expired → cleanup_pending → deleted
-                 ↘ (provisioning failure → deleted / never active)
-```
+The server stores the end date as `subscription.renewalDate` (start date = today). No
+second expiry clock. After that date the existing expired-subscription rule blocks writes;
+an expired tenant can still log in and read (`api.controller.ts`, `tenantMaySignIn`).
+The daily tick only marks a subscription expired; it never moves `renewalDate`.
+**Renewal is refused for a demo** (server), and the UI hides both the renew button and
+`SubscriptionRenewalBanner`: a 7-day demo sits inside the 30-day warning window
+(`config.subscription.warningDays`) the whole time, so without this the banner would tell
+the prospect to renew. A demo never becomes the paid shop. The superadmin deletes the demo by hand. Nothing is deleted
+on a timer.
 
-Document exact transitions in DEMO-01. Real customer tenants must never enter
-this lifecycle or cleanup selection.
+Offline is off. Invoice AI and backup are off. `patchTenant` refuses to turn any of them
+on for a demo.
 
----
+## Shop types
+
+| Key | Label |
+| --- | --- |
+| `clothing` | Clothing shop |
+| `smoking` | Smoking accessories shop |
+| `electronics` | Electronics shop |
+| `cosmetics` | Cosmetics shop |
+| `minimarket` | Mini market |
+| `phones` | Mobile phones and accessories |
+
+More types (shoes, household, perfume, stationery, auto parts) wait until an owner asks.
+No pharmacy, gold, restaurant, or “other”.
+
+## Sample data: fixtures, not template tenants
+
+Each type has one **fixture in the API code** (`src/apis/tenant/demoFixtures.ts`, no
+template tenant in the database): 22 products (Arabic name + English `latinName`, USD
+prices), one supplier. Shared by all types: one warehouse, USD (`$`) primary and SYP
+(`ليرة سورية`, 15000 per USD, same as `seed-app-tenant.ts`) secondary, two
+customers, and the same four sales (three cash, one credit to the first customer).
+
+`seedDemoShop` (`src/apis/tenant/demoShop.ts`) runs the fixture **through the existing
+controllers** as the owner, in this order (proven in step 3):
+
+1. `postWarehouse` — also creates the three cash accounts.
+2. `applyCurrencySettingsUpdate` with USD primary and SYP secondary — also creates the currency rows.
+   Invoice currency rows come from `buildInvoiceCurrencyAmounts` (USD + SYP at today's rate); cash posts in USD.
+3. `postUnit` `قطعة` (PCS): the products page disables "Add product" until the shop has a
+   primary currency, a warehouse and a unit (`ProductsPage.tsx`).
+   `postProduct` for each product with that unit and quantity 0 (opening stock writes no
+   stock movement).
+4. `postSupplier`, `postCustomer` ×2.
+5. One `postBuyingInvoice` **on supplier credit** for all products: stock and average cost
+   come in with real purchase movements. Cash would fail: a new drawer is empty and may
+   not go negative. So the shop owes the supplier the purchase total.
+6. `postInvoice` for the four sales: cash goes into Daily cash (USD only), the credit sale
+   is what the first customer owes (the second owes 0), COGS comes from the purchase cost.
+   Verified per shop type in `demoShop.pg.test.ts` through the customer list, supplier list
+   and dashboard balances, with the owner's real SEE set.
+
+Stock, cash, and profit then agree on their own, because the same code that runs for a real
+shop computes them. No id remapping, no copy engine, nothing to hide from delete.
+The owner context needs exactly one warehouse in scope, and the tenant must already have
+`DEMO_ACCESSIBLE_PAGES` (otherwise SEE refuses suppliers, customers, and invoices).
+
+Rationale: copying template rows would need new ids on every foreign key (products in
+invoices, stock movements, the cash ledger) and six hand-balanced ledgers. Replaying
+through the real paths is less code and cannot drift from the real rules.
+
+## What the demo user sees
+
+Online only, on every page, until the shop is deleted:
+
+- A **Demo** badge immediately to the right of the logo in the top bar. Clicking it opens the guide again.
+- A banner that cannot be closed, in en / ar / de:
+
+  “Test data. This shop is deleted when the trial ends on {date}. If you subscribe, you get a new empty shop with none of this data. Do not enter your real products or customers.”
+
+- A guide modal the first time they log in (remembered in the browser). One line names
+  the shop type. Then the same five steps for every type:
+
+  1. Open the sales list and read the sample sales, then the cash balance.
+
+  (Not “today’s sales”: the samples are posted on the create day, so from day 2 the
+  dashboard's today is empty.)
+  2. Open a product and read its price and stock.
+  3. Make one cash sale.
+  4. Check that the stock went down and the cash went up.
+  5. Open a customer and read what they owe.
+
+  The eLearning PDFs are a link under those steps, not the modal itself.
+
+Paying customers never see the badge, the banner, or the guide.
+
+## Superadmin list
+
+On the demo page, each row shows shop type, shop name, login email, end date, and days
+left. Delete asks the superadmin to confirm the shop name. The demo endpoint deletes only
+a tenant marked demo; a paying tenant and the superadmin tenant are refused there.
+
+## Full tenant wipe (all tenants, not only demos)
+
+`deleteTenant` today leaves orphan rows (see Current behavior). This ticket replaces its
+hand-written model list with **one wipe for every tenant delete**, demo or paying:
+
+- The list of tables is built from the schema: every table with a `tenant_id` column
+  (`src/db/schema`), deleted children first so foreign keys do not block. A new table is
+  covered without touching the wipe.
+- Then the tenant's catalog cache is dropped.
+- One `inTransaction()`. A failed delete leaves the tenant and all its rows in place.
+- The existing guards stay: superadmin only, `getTenantPermissions(...).canDelete`.
+- Database rows only. A paying shop's backup files on Drive are **not** deleted by this
+  ticket. Demos never turn backup on, so they have none.
+
+The demo endpoint is that wipe plus the `isDemo` check.
+
+## Non-goals
+
+- Public QR page, self-service create, or creating a tenant from WhatsApp.
+- Turning the demo into the paid shop, or renewing a demo.
+- A scheduled cleanup job. The superadmin deletes.
+- Sending the password by email (`.demo` addresses receive nothing).
+- A password reset for demos. Delete and recreate; the general reset is `reset-pass.md`.
+- Deleting Drive backup files on tenant delete.
+- Offline on a demo.
+- Editing fixtures from the UI.
+
+## Trace (happy path)
+
+Demo page → `POST` create-demo (superadmin) → one transaction: create tenant (`isDemo`,
+`shopType`, `<code>.demo`, `offlineEnabled: false`, `DEMO_ACCESSIBLE_PAGES`,
+`subscription.renewalDate` = end date) and owner `Demo Owner`, `owner@<code>.demo`, typed
+password → `seedDemoShop` (on a throw: `deleteTenantRows`, return the error) → success box shows the email (the password stays
+in the form) → owner logs in → badge, demo banner, guide (no renewal banner) → on the end date, writes return the existing subscription-expired 403 →
+superadmin Delete → every row for that `tenantId` is gone.
+
+## Layers touched
+
+UI (new demo page, top-bar badge, banner, guide, hide renew button and renewal banner for demos) · apiStore · API ·
+OpenAPI · `docs/reference` when it ships · i18n en/ar/de. No offline entity.
+
+## Permissions
+
+SEE: superadmin only for create and delete. The demo owner is a normal owner of that
+tenant. Pages: `DEMO_ACCESSIBLE_PAGES` = every configurable page except Invoice AI, Backup,
+and Stock count (the default pages have no customers or sales, which the guide needs). Warehouse: the one
+warehouse in the fixture. Offline: no.
+
+## Contract
+
+`POST /api/data/tenants/demos`
+
+Request: `{ name, shopCode, password, shopType, endsOn }` — `endsOn` is `YYYY-MM-DD`.
+Omitted `endsOn` means today + 7 calendar days (Asia/Amman).
+
+Response: `{ tenantId, name, email, shopType, endsOn }`. The password is not echoed; the
+form still holds it for the success box. It is stored hashed.
+
+`DELETE /api/data/tenants/demos/:tenantId` — 204. Refuses a tenant that is not a demo.
+
+`DELETE` of a paying tenant (existing endpoint) — same contract, now removes every tenant row.
+
+Login and `GET` session include `isDemo`, `shopType`, and `endsOn` so the web can show
+the badge and the date. Sync does not apply (offline is off).
+
+## Failure scenarios
+
+1. Double-click on Create → the second request hits the unique domain and is refused; one demo, one owner.
+2. Shop code already used → refused, nothing created. Same shop name with a different code → allowed.
+3. Shop name has no Latin letters and no code typed → refused with a field error.
+4. Fixture replay fails halfway → create calls `deleteTenantRows` on the new tenant in the
+   same request and returns the error; no tenant is left behind. (Each controller opens its
+   own transaction, so one outer transaction is not possible.)
+5. Demo delete of a paying tenant id → refused, no rows removed.
+6. End date is today or in the past → refused.
+7. End date arrives → sales and other writes 403; the demo rows are still there until Delete.
+8. Demo owner presses renew → refused; the button is hidden anyway.
+9. Owner enters real products anyway → those rows are deleted with the demo. The banner said so.
+10. Add tenant with a domain ending in `.demo` → refused.
+11. Superadmin loses the password → delete the demo and create it again.
 
 ## Implementation order
 
-```
-DEMO-01 → DEMO-02
-       → DEMO-03 → DEMO-04
-       → DEMO-06 + DEMO-08 (parallel after create works)
-       → DEMO-07
-       → DEMO-09
-       → DEMO-05   (public landing last — after security + integrity pass)
-```
-
-| Order | Ticket | Priority |
-| --- | --- | --- |
-| 1 | DEMO-01 — Define environment and lifecycle | Highest |
-| 2 | DEMO-02 — Prepare demo templates | High |
-| 3 | DEMO-03 — Automated tenant creation | Highest |
-| 4 | DEMO-04 — Demo user and credentials | High |
-| 5 | DEMO-06 — Seven-day expiration | Highest |
-| 6 | DEMO-08 — Tenant isolation and security | Highest |
-| 7 | DEMO-07 — Expired tenant cleanup | High |
-| 8 | DEMO-09 — Data integrity and testing | High |
-| 9 | DEMO-05 — QR code and landing page | High |
-
-**Note:** After DEMO-01 and DEMO-02, some work can run in parallel. **Do not**
-enable public demo creation until DEMO-08 and DEMO-09 pass.
-
----
-
-## Tickets
-
-### DEMO-01 — Define demo environment and tenant lifecycle
-
-**Type:** Story  
-**Priority:** Highest  
-**Labels:** demo, tenant, architecture, security  
-**Blocks:** DEMO-02, DEMO-03, DEMO-07
-
-#### Current state
-
-Revo has separate `dev` and `production` databases. The target database for
-public demo tenants is not yet finalized.
-
-#### Goal
-
-Establish a clear and safe lifecycle for demo tenants **before** automated
-provisioning — so creation and cleanup cannot touch real customers.
-
-#### Work
-
-- Decide: dedicated demo environment **or** production DB with strict isolation.
-- Define lifecycle statuses: `provisioning`, `active`, `expired`,
-  `cleanup_pending`, `deleted` (+ allowed transitions).
-- Store demo metadata: `isDemo`, `demoActivity`, `createdAt`, `expiresAt`, `status`.
-- Document how demo tenants are distinguished from real customers.
-- Reuse existing tenant architecture wherever possible.
-
-#### Acceptance
-
-- [ ] Demo environment / DB strategy documented and approved
-- [ ] Demo tenants distinguishable from real customer tenants
-- [ ] Lifecycle states and transitions defined
-- [ ] Real customer tenants cannot be selected for demo cleanup
-- [ ] Design reuses existing tenant model where possible
-
-#### Out of scope
-
-Implementing clone / cleanup jobs; landing page UI.
-
----
-
-### DEMO-02 — Prepare business-specific demo templates
-
-**Type:** Story  
-**Priority:** High  
-**Labels:** demo, templates, data  
-**Depends on:** DEMO-01  
-**Blocks:** DEMO-03
-
-#### Current state
-
-Multiple business tenants exist. Ready-to-use demo templates per activity are
-not confirmed.
-
-#### Goal
-
-Give prospects an immediately useful, business-specific Revo experience with
-no manual data entry — via stable templates that can be cloned repeatedly.
-
-#### Work
-
-- Prepare a clean template tenant per initial activity, e.g.:
-  - Clothing stores
-  - Mobile phones and accessories
-  - Grocery stores
-- Populate with realistic **fictional** data: products, customers, suppliers,
-  invoices, inventory movements, cash transactions, and other app-required records.
-- Ensure sample data yields meaningful sales, stock, and profit reports.
-- Exclude real customer data, credentials, and confidential information.
-- Document collections and dependencies required by each template.
-
-#### Acceptance
-
-- [ ] Each supported activity has a verified template
-- [ ] All required collections are populated
-- [ ] Sample invoices, inventory, balances, and reports are consistent
-- [ ] Templates remain unchanged when new demo tenants are created
-- [ ] Template data can be cloned repeatedly
-
-#### Out of scope
-
-Clone service implementation (DEMO-03); public landing UI.
-
----
-
-### DEMO-03 — Implement automated demo tenant creation
-
-**Type:** Story  
-**Priority:** Highest  
-**Labels:** demo, provisioning, backend, mongodb  
-**Depends on:** DEMO-01, DEMO-02  
-**Blocks:** DEMO-04, DEMO-05
-
-#### Current state
-
-Tenant data lives in shared MongoDB collections, isolated by `tenantId`. Related
-documents use `ObjectId` references.
-
-#### Goal
-
-Automatically create an independent demo tenant with complete sample data using
-the existing multi-tenant architecture — safely under concurrency and failure.
-
-#### Work
-
-- Central service, e.g. `createDemoTenant(activity)`.
-- Validate activity against an allowlist.
-- Generate unique `tenantId` on the server.
-- Create demo tenant with `provisioning` status.
-- Clone required documents from the selected template.
-- Replace source `tenantId` with the new id.
-- Preserve / remap `ObjectId` references to cloned docs.
-- Handle unique indexes and tenant-specific identifiers correctly.
-- Activate only after successful provisioning + validation.
-- Partial failure must **not** leave an accessible incomplete tenant.
-- Safe against duplicate requests and concurrent execution.
-
-#### Acceptance
-
-- [ ] Successful request creates a unique demo tenant
-- [ ] All cloned tenant-owned documents use the new `tenantId`
-- [ ] Internal references point to the correct cloned documents
-- [ ] Source template is never modified by a clone
-- [ ] A second creation produces an independent dataset
-- [ ] Failed provisioning does not expose a partial tenant
-- [ ] Duplicate requests do not unintentionally create multiple tenants
-- [ ] Real customer data remains unchanged
-
-#### Out of scope
-
-Demo user credentials UI (DEMO-04 / DEMO-05); expiration enforcement (DEMO-06).
-
----
-
-### DEMO-04 — Create demo user and generate login credentials
-
-**Type:** Story  
-**Priority:** High  
-**Labels:** demo, auth, user  
-**Depends on:** DEMO-03  
-**Blocks:** DEMO-05
-
-#### Current state
-
-Revo supports tenant-specific users and passwords. Automated demo-user creation
-and credential delivery for this flow are not implemented.
-
-#### Goal
-
-Give every prospect their own login into their demo tenant — no shared
-credentials, no access to other tenants.
-
-#### Work
-
-- Create a dedicated demo user per demo tenant (`tenantId` bound correctly).
-- Reuse existing authentication and approved password hashing.
-- Never expose password hashes or system secrets.
-- Return credentials only after successful provisioning.
-- Avoid collisions on globally unique usernames / unique account fields.
-- Ensure credentials cannot grant access to another tenant.
-
-#### Acceptance
-
-- [ ] Each successfully provisioned demo tenant has a valid demo user
-- [ ] User is associated with the correct tenant
-- [ ] Credentials work through the existing login flow
-- [ ] Credentials are not returned when provisioning fails
-- [ ] Passwords never stored in plaintext
-- [ ] User cannot access another tenant’s data
-
-#### Out of scope
-
-QR landing page; expiration UX copy (DEMO-06).
-
----
-
-### DEMO-05 — Implement QR code entry and business activity selection
-
-**Type:** Story  
-**Priority:** High  
-**Labels:** demo, frontend, landing, ux  
-**Depends on:** DEMO-03, DEMO-04, DEMO-08, DEMO-09  
-**Note:** Ship publicly only after security + integrity tickets pass.
-
-#### Current state
-
-Proposed journey starts with a QR code. Self-service landing and automated
-creation UX are not implemented.
-
-#### Goal
-
-Reduce friction so prospects start Revo with minimal effort and no sales-team help.
-
-#### Work
-
-- Public landing page reachable via QR code.
-- Show supported business activities; submit selection to protected backend.
-- Clear loading state during provisioning.
-- Show login credentials + instructions on success.
-- Helpful errors on failure (no internal stack traces / secrets).
-- CTA to contact Revo or subscribe.
-- Responsive: mobile, tablet, desktop.
-
-#### Acceptance
-
-- [ ] QR opens the demo landing page
-- [ ] Visitors can select an available activity
-- [ ] Success → credentials screen
-- [ ] Failure → helpful message; no internal error leakage
-- [ ] Works on supported screen sizes
-- [ ] Does not expose template credentials or sensitive config
-
-#### Out of scope
-
-In-app onboarding tours inside Revo; sales CRM integration.
-
----
-
-### DEMO-06 — Enforce demo expiration after seven days
-
-**Type:** Story  
-**Priority:** Highest  
-**Labels:** demo, auth, expiration  
-**Depends on:** DEMO-01, DEMO-03  
-**Parallel with:** DEMO-08 (after create works)
-
-#### Current state
-
-Proposed duration is seven days. Centralized expiration enforcement is not
-confirmed as implemented.
-
-#### Goal
-
-Automatically enforce the seven-day demo window without manual account management —
-including blocking expired sessions on the API, not only in the UI.
-
-#### Work
-
-- Server-generated `expiresAt` = successful creation + 7 days.
-- Validate expiration on login.
-- Enforce on authenticated API requests (tokens/sessions cannot bypass).
-- Clear expired-demo message + contact / subscribe CTA.
-- Block expired demo users from protected functionality.
-- Use a consistent server-side time source.
-
-#### Acceptance
-
-- [ ] Every demo tenant has a valid server-generated expiration timestamp
-- [ ] Access denied after expiration
-- [ ] Expired sessions cannot hit protected API endpoints
-- [ ] Real customer tenants unaffected
-- [ ] Frontend shows appropriate expired-demo message
-
-#### Out of scope
-
-Cleanup deletion of documents (DEMO-07); extending demos.
-
----
-
-### DEMO-07 — Implement safe cleanup of expired demo tenants
-
-**Type:** Story  
-**Priority:** High  
-**Labels:** demo, cleanup, ops, mongodb  
-**Depends on:** DEMO-01, DEMO-03, DEMO-06  
-**Blocks:** DEMO-09 (cleanup cases)
-
-#### Current state
-
-A scripted / automated data-reset mechanism exists. Design replaces shared-account
-daily resets with cleanup of **expired per-visitor** demo tenants.
-
-#### Goal
-
-Automatically remove expired demo data while protecting production customers,
-templates, and DB consistency.
-
-#### Work
-
-- Scheduled job for expired demo tenants.
-- Select candidates via explicit demo status + expiration metadata only.
-- Delete tenant-owned documents in every approved collection by exact `tenantId`.
-- Never delete real customers or templates.
-- Handle dependent / related collections safely.
-- Idempotent retries; log results/failures without passwords/secrets.
-- Mark `deleted` only after cleanup verified.
-- Do **not** rely solely on MongoDB TTL indexes for related documents.
-
-#### Acceptance
-
-- [ ] Expired demos detected by the scheduled job
-- [ ] All intended tenant-owned documents removed
-- [ ] Templates and real customers unchanged
-- [ ] Re-running cleanup does not cause unintended deletions
-- [ ] Failed cleanup logged and retryable
-- [ ] Cleanup covers every collection in the approved demo data inventory
-
-#### Out of scope
-
-Public landing; changing real-tenant backup policy.
-
----
-
-### DEMO-08 — Verify tenant isolation and demo security
-
-**Type:** Story  
-**Priority:** Highest  
-**Labels:** demo, security, tenant-isolation  
-**Depends on:** DEMO-03, DEMO-04  
-**Parallel with:** DEMO-06  
-**Blocks:** public enablement of DEMO-05
-
-#### Current state
-
-Isolation is via `tenantId` on shared collections. Enforcement across all routes
-must be verified before public demo rollout.
-
-#### Goal
-
-Let prospects explore freely inside their demo tenant while protecting customer
-data and system integrity.
-
-#### Work
-
-- Verify tenant-scoped DB ops use the **authenticated** tenant id.
-- Never trust client-supplied `tenantId` for access control.
-- Prevent cross-tenant read/write/delete (invoices, details, products, inventory,
-  cash, reports, and other tenant-owned collections).
-- Block demo users from admin / system secrets.
-- Rate-limit public demo creation.
-- Validate activity input and other user-supplied values.
-- Confirm demo ops cannot affect real customers.
-- Review globally shared resources that do not follow the standard tenant model.
-
-#### Acceptance
-
-- [ ] Cross-tenant access tests pass
-- [ ] Foreign tenant identifiers rejected
-- [ ] Demo users cannot access privileged system operations
-- [ ] Public create protected against basic abuse
-- [ ] No demo request can modify a real customer tenant
-- [ ] Security review covers relevant API routes and DB operations
-
-#### Out of scope
-
-Full pen-test of unrelated product areas; building a separate auth stack.
-
----
-
-### DEMO-09 — Validate data integrity and end-to-end demo flow
-
-**Type:** Story / Test  
-**Priority:** High  
-**Labels:** demo, qa, e2e, integrity  
-**Depends on:** DEMO-03, DEMO-04, DEMO-06, DEMO-07, DEMO-08  
-**Blocks:** public enablement of DEMO-05
-
-#### Current state
-
-Cloning spans many collections with `ObjectId` relationships. End-to-end
-validation of the full process is not yet implemented.
-
-#### Goal
-
-Prove demo tenants are complete, internally consistent, independent, and safe
-before public release.
-
-#### Work
-
-- Automated tests for template cloning and reference remapping.
-- Validate invoice totals, stock quantities, cash balances, profit reports.
-- Concurrent demo creation tests.
-- Simulate mid-clone failures and verify recovery / no partial exposure.
-- Test expiration enforcement and cleanup.
-- Verify independence of two tenants from the same template.
-- Full journey: QR → activity → credentials → login → expire.
-
-#### Acceptance
-
-- [ ] Cloned tenant passes data-integrity checks
-- [ ] Business transactions work correctly in the demo
-- [ ] Changes in one tenant do not affect another or the template
-- [ ] Failed provisioning and cleanup handled safely
-- [ ] Expired tenants cannot access protected functionality
-- [ ] End-to-end flow passes on supported devices
-
-#### Out of scope
-
-Load testing at marketing-campaign scale (track separately if needed).
-
----
-
-## Definition of done (whole epic)
-
-The feature is complete when a prospect can:
-
-1. Scan the QR code  
-2. Choose a business activity  
-3. Receive a dedicated demo tenant with realistic sample data  
-4. Log in from a supported device  
-5. Use Revo within that tenant for **seven days**  
-6. Lose access after expiration  
-7. Have cleanup run safely **without** affecting real customer data  
-
----
-
-## Nice-to-have (later — not required for epic DoD)
-
-| Idea | Notes |
-| --- | --- |
-| Demo extension / sales-granted extra days | Separate product decision |
-| Analytics on create / login / convert | Funnel metrics |
-| More business-activity templates | After initial three are stable |
-| Admin UI to manage templates | Ops may start with seed/scripts |
-| Captcha on public create | In addition to rate limits if abuse appears |
+1. Full tenant wipe from the schema, used by the existing `deleteTenant`. Test it on a paying tenant first.
+2. Mark a tenant as demo (`isDemo`, `shopType`), refuse renewal and offline/Invoice AI/backup for demos, refuse `.demo` in Add tenant.
+3. One fixture (`clothing`) replayed through the write paths; prove the numbers agree. Then the other five.
+4. Create and delete demo API.
+5. Superadmin page: the form (name, code, password, type, end date default +7) and the list.
+6. Badge, banner, and guide for demo logins only.
+
+## Test plan
+
+- Create with the end date left as default stores renewal 7 days out; a typed date is the one stored.
+- Two demos with different codes both succeed, even with the same shop name; the same code twice is refused.
+- Email and domain are `owner@<code>.demo` / `<code>.demo`; the name is `<name> (<code>)`; the owner is `Demo Owner`.
+- The create response contains no password.
+- Each fixture: dashboard sales, cash balance, stock of one product, and one customer's balance match the fixture's expected numbers.
+- Deleting a paying tenant now also removes its customers, cash-ledger rows, and stock movements; another tenant's rows are untouched.
+- A table with `tenant_id` that is missing from the wipe fails a test (schema-driven list check).
+- Demo delete of a non-demo id fails.
+- Renewal request on a demo fails.
+- A demo login renders the badge and the end date and no renewal banner; a paying login does not render the badge.
+
+## Acceptance criteria
+
+- [ ] Superadmin sets shop name, shop code, password, shop type, and end date; the date starts at 7 days ahead and can be changed
+- [ ] The login is `owner@<code>.demo`; the shop is filled from that type's fixture and the owner can log in
+- [ ] Demo login shows the badge, the banner with the end date, and the five-step guide (en, ar, de)
+- [ ] A paying shop shows none of those
+- [ ] A demo never shows the renewal banner or the renew button
+- [ ] After the end date, writes are blocked, the data is still there, and renewal is refused
+- [ ] Any tenant delete removes every row for that tenant; demo delete refuses a paying shop
+- [ ] `documentation/openapi.yaml` and `docs/reference` updated when this ships

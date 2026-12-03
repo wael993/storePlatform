@@ -64,14 +64,28 @@ export default class ActivityAuthorization {
 			)
 
 			if (requiredPages || blockedWhileExpired) {
-				const { accessiblePages, subscriptionExpired, restoreInProgress } =
-					await this.productController.getTenantRequestAccess(user.tenantId)
+				const {
+					accessiblePages,
+					subscriptionExpired,
+					restoreInProgress,
+					isDemo,
+				} = await this.productController.getTenantRequestAccess(user.tenantId)
 
 				// every write is blocked while a backup restore replaces tenant data
 				if (restoreInProgress && blockedWhileExpired) {
 					response.status(423).json({
 						message: 'A backup restore is running. Try again in a few minutes.',
 						errorCode: ERROR_CODES.BUSINESS_LOGIC.BACKUP_RESTORE_IN_PROGRESS,
+					})
+
+					return
+				}
+
+				// a demo cannot renew: say it ended instead of asking to renew
+				if (subscriptionExpired && blockedWhileExpired && isDemo) {
+					response.status(403).json({
+						message: 'This demo has ended. It can only be read now.',
+						errorCode: ERROR_CODES.AUTHORIZATION.DEMO_TRIAL_ENDED,
 					})
 
 					return

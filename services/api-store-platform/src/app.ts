@@ -103,6 +103,14 @@ export const createApp = () => {
 	)
 
 	productController.setBuyingInvoiceController(buyingInvoiceController)
+	tenantController.setDemoShopControllers({
+		productController,
+		settingController,
+		customerController,
+		supplierController,
+		buyingInvoiceController,
+		sellingInvoiceController,
+	})
 
 	const employeeController = new EmployeeController()
 	const employeeRoutes = new EmployeeRoutes(

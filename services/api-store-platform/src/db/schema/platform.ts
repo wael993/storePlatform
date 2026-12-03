@@ -25,6 +25,8 @@ export const tenants = platform.table('tenants', {
 		.notNull()
 		.default(sql`'{}'`),
 	offlineEnabled: boolean().notNull().default(true),
+	isDemo: boolean().notNull().default(false),
+	shopType: text(), // demo tenants only (DEMO_SHOP_TYPE)
 	invoiceAiMonthlyLimit: integer(),
 	invoiceAiActivatedAt: tz(),
 	invoiceAiPeriodStart: tz(),

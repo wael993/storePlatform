@@ -101,6 +101,14 @@ export const applySubscriptionRenewal = async (
 	now = new Date(),
 	expectedRenewalDate?: Date,
 ): Promise<{ tenant: ITenant; view: SubscriptionView }> => {
+	// a paying customer gets a new empty shop; the demo's end date never moves
+	if (tenant.isDemo) {
+		throw new BusinessLogicError(
+			ERROR_CODES.BUSINESS_LOGIC.DEMO_TENANT_NOT_ALLOWED,
+			'A demo tenant cannot be renewed.',
+		)
+	}
+
 	const synced = await syncTenantSubscription(tenant, now)
 	const current = synced.tenant.subscription
 

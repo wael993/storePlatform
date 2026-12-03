@@ -13,6 +13,7 @@ import SuperAdminLayout from './components/SuperAdminLayout'
 import TenantLayout from './components/TenantLayout'
 import TenantsList from './pages/TenantsList'
 import RenewalRequestsPage from './pages/RenewalRequestsPage'
+import DemoTenantsPage from './pages/DemoTenantsPage'
 import NewsroomPage from './pages/NewsroomPage'
 import NewsroomReleaseNotesPage from './pages/NewsroomReleaseNotesPage'
 import NewsroomReleaseNoteEditorPage from './pages/NewsroomReleaseNoteEditorPage'
@@ -293,6 +294,10 @@ const App = () => {
 								<Route
 									path={RoutePaths.RENEWAL_REQUESTS}
 									element={<RenewalRequestsPage />}
+								/>
+								<Route
+									path={RoutePaths.DEMO_TENANTS}
+									element={<DemoTenantsPage />}
 								/>
 							</>
 						)}

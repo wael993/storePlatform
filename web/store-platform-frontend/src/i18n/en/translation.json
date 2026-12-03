@@ -1826,9 +1826,67 @@
 			"STOCK_COUNT_EXPECTED_CHANGED": "Stock for this product changed while the form was open (a sale or purchase). Expected now shows the new number. Check the count and save again."
 		}
 	},
+	"demo": {
+		"badge": "Demo",
+		"banner": "Test data. This shop is deleted when the trial ends on {{date}}. If you subscribe, you get a new empty shop with none of this data. Do not enter your real products or customers.",
+		"guide": {
+			"title": "Welcome to your demo shop",
+			"shopType": "This demo is set up as a {{shopType}}. Try these five steps:",
+			"stepDashboard": "Open the sales list and read the sample sales, then the cash balance on the dashboard.",
+			"stepProduct": "Open a product and read its price and stock.",
+			"stepSale": "Make one cash sale.",
+			"stepCheck": "Check that the stock went down and the cash went up.",
+			"stepCustomer": "Open a customer and read what they owe.",
+			"start": "Start"
+		}
+	},
+	"demoTenants": {
+		"title": "Demo shops",
+		"description": "Create a shop with sample data for a prospect to try. It ends on the end date and is deleted by you.",
+		"shopName": "Shop name",
+		"shopCode": "Shop code",
+		"loginPreview": "Login: {{email}}",
+		"passwordHint": "Shown again after create, so you can copy it.",
+		"shopType": "Shop type",
+		"endsOn": "End date",
+		"create": "Create demo shop",
+		"createFailed": "The demo shop could not be created.",
+		"createdTitle": "{{name}} is ready",
+		"copy": "Copy for WhatsApp",
+		"copied": "Copied",
+		"whatsAppMessage": "Demo shop login\nEmail: {{email}}\nPassword: {{password}}\nThe demo ends on {{date}}. All data in it is test data and will be deleted.",
+		"listTitle": "Demo shops",
+		"login": "Login",
+		"daysLeftTitle": "Days left",
+		"daysLeft": "{{count}} days left",
+		"ended": "Ended",
+		"empty": "No demo shops yet.",
+		"delete": "Delete demo",
+		"deleteTitle": "Delete demo shop",
+		"deleteExplanation": "This deletes {{name}} and all of its data. Type the shop name to confirm.",
+		"deleteFailed": "The demo shop could not be deleted.",
+		"validation": {
+			"nameRequired": "Shop name is required.",
+			"shopCode": "3 to 30 characters: a–z, 0–9 and -.",
+			"endsOnAfterToday": "The end date must be after today."
+		},
+		"shopTypes": {
+			"clothing": "Clothing shop",
+			"smoking": "Smoking accessories shop",
+			"electronics": "Electronics shop",
+			"cosmetics": "Cosmetics shop",
+			"minimarket": "Mini market",
+			"phones": "Mobile phones and accessories"
+		}
+	},
 	"apiErrors": {
 		"FIELD_IN_NOT_VALID_FORMAT": "Some of the entered data is not valid, for example a quantity or a price. Please check it and try again.",
 		"INTERNAL_SERVER_ERROR": "Something went wrong on the server. Please check whether it was saved before trying again.",
-		"DATA_CONFLICT": "This conflicts with data that already exists or was just changed. Reload and try again."
+		"DATA_CONFLICT": "This conflicts with data that already exists or was just changed. Reload and try again.",
+		"DEMO_TENANT_NOT_ALLOWED": "This is not available in a demo shop. A demo cannot be renewed and has no offline mode, Invoice AI, or backup.",
+		"DEMO_DOMAIN_RESERVED": "Domains ending in .demo are only for demo shops. Use the shop's real domain.",
+		"DEMO_SHOP_CODE_TAKEN": "This shop code is already used by another shop. Choose another code.",
+		"NOT_A_DEMO_TENANT": "This shop is not a demo, so it cannot be deleted from the demo page.",
+		"DEMO_TRIAL_ENDED": "This demo has ended. You can still look at it, but you can no longer add or change anything."
 	}
 }

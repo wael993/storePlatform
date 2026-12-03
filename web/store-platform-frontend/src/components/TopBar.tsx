@@ -35,6 +35,7 @@ import AddQuickNewEntryModal from './AddQuickNewEntryModal.tsx'
 import { config } from '../config'
 import { useOfflineSync } from '../shared/hooks/useOfflineSync'
 import { useUser } from '../shared/hooks/useUser'
+import { DemoBadge } from './DemoShop'
 import { useWarehouseScope } from '../shared/hooks/useWarehouseScope'
 import { AsDragGripIcon } from '../shared/icons/DragGrip'
 import { StoreIcon } from '../shared/icons/Store'
@@ -68,6 +69,8 @@ interface TopBarProps {
 	isSettingsVisible?: boolean
 	showImportProducts?: boolean
 	onImportProducts?: () => void
+	/** Set only for a demo shop: shows the Demo badge, which opens the guide. */
+	onDemoBadgeClick?: () => void
 }
 
 const styles = {
@@ -221,6 +224,7 @@ const TopBar = ({
 	isSettingsVisible = false,
 	showImportProducts = false,
 	onImportProducts,
+	onDemoBadgeClick,
 }: TopBarProps) => {
 	const location = useLocation()
 	const navigate = useNavigate()
@@ -302,9 +306,10 @@ const TopBar = ({
 		subscriptionData?.latestRequest?.status === 'rejected'
 			? subscriptionData.latestRequest
 			: null
-	const showSubscriptionWarning = Boolean(
-		subscription && (subscription.warning || subscription.expired),
-	)
+	// a demo sits in the warning window all trial and cannot renew; DemoBanner shows its end date
+	const showSubscriptionWarning =
+		!user?.demo &&
+		Boolean(subscription && (subscription.warning || subscription.expired))
 	const { data: notifications } = useGetProductNotificationsQuery(undefined, {
 		skip: !seeNotifications,
 	})
@@ -384,6 +389,7 @@ const TopBar = ({
 							objectFit="contain"
 							flexShrink={0}
 						/>
+						{onDemoBadgeClick ? <DemoBadge onClick={onDemoBadgeClick} /> : null}
 						{/* <Text
 							fontSize={{ base: 'md', md: 'xl' }}
 							fontWeight="semibold"

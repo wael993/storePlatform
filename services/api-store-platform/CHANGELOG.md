@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+### Added
+
+- Demo shops for the super admin: create a shop of a chosen type already filled with sample products, one purchase, and four sales, then list and delete those shops
+- A demo ends on a date (7 days unless another date is set). After that the owner can still sign in and look, and every write is refused
+- Login and session refresh say whether the shop is a demo, its type, and its end date
+
+### Changed
+
+- A demo cannot request or apply a renewal, turn offline on, or open Invoice AI, Backup, or Stock count
+- Deleting a tenant removes every row that belongs to it, in one transaction
+
 ## [1.3.0] - 2026-11-25
 
 ### Added

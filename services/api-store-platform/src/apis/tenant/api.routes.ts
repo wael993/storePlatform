@@ -5,6 +5,7 @@ import ActivityAuthorization from '../api.authorize'
 import { handleError } from '../../middleware/errorHandler'
 import {
 	AddTenantRequestBody,
+	CreateDemoTenantRequestBody,
 	HttpError,
 	InviteTenantUserRequestBody,
 	RequestContext,
@@ -179,6 +180,24 @@ export default class TenantRoutes {
 			.post(
 				this.authorizationValidator.bind(this),
 				this.rejectTenantRenewalRequest.bind(this),
+			)
+
+		app
+			.route(`${baseRoute}/tenants/demos`)
+			.get(
+				this.authorizationValidator.bind(this),
+				this.listDemoTenants.bind(this),
+			)
+			.post(
+				this.authorizationValidator.bind(this),
+				this.createDemoTenant.bind(this),
+			)
+
+		app
+			.route(`${baseRoute}/tenants/demos/:tenantId`)
+			.delete(
+				this.authorizationValidator.bind(this),
+				this.deleteDemoTenant.bind(this),
 			)
 
 		app
@@ -511,6 +530,58 @@ export default class TenantRoutes {
 			)
 
 			response.status(200).json(resp)
+		} catch (error: unknown) {
+			this.handleRouteError(error, 400, response)
+		}
+	}
+
+	private async listDemoTenants(
+		request: TenantHttpRequest,
+		response: express.Response,
+	): Promise<void> {
+		const requestContext = this.getRequestContext(request)
+
+		try {
+			const resp = await this.tenantController.listDemoTenants(requestContext)
+
+			response.status(200).json(resp)
+		} catch (error: unknown) {
+			this.handleRouteError(error, 409, response)
+		}
+	}
+
+	private async createDemoTenant(
+		request: TenantHttpRequest,
+		response: express.Response,
+	): Promise<void> {
+		const requestBody: CreateDemoTenantRequestBody = request.body
+		const requestContext = this.getRequestContext(request)
+
+		try {
+			const resp = await this.tenantController.createDemoTenant(
+				requestBody,
+				requestContext,
+			)
+
+			response.status(201).json(resp)
+		} catch (error: unknown) {
+			this.handleRouteError(error, 409, response)
+		}
+	}
+
+	private async deleteDemoTenant(
+		request: TenantHttpRequest,
+		response: express.Response,
+	): Promise<void> {
+		const requestContext = this.getRequestContext(request)
+
+		try {
+			await this.tenantController.deleteDemoTenant(
+				request.params.tenantId,
+				requestContext,
+			)
+
+			response.status(204).send()
 		} catch (error: unknown) {
 			this.handleRouteError(error, 400, response)
 		}

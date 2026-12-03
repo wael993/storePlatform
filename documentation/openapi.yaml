@@ -3400,7 +3400,10 @@ paths:
               $ref: '#/components/schemas/LoginRequest'
       responses:
         '200':
-          description: Success
+          description: >-
+            Success. Includes `demo`: `{ shopType, endsOn }` (endsOn = YYYY-MM-DD
+            business day) for a demo tenant, `null` otherwise; the web shows the
+            demo badge, banner and guide from it.
           content:
             application/json:
               schema:
@@ -5939,7 +5942,10 @@ paths:
       security: []
       responses:
         '200':
-          description: Success
+          description: >-
+            Success. Includes `demo`: `{ shopType, endsOn }` (endsOn = YYYY-MM-DD
+            business day) for a demo tenant, `null` otherwise; the web shows the
+            demo badge, banner and guide from it.
           content:
             application/json:
               schema:
@@ -7198,6 +7204,139 @@ paths:
           $ref: '#/components/responses/Conflict'
         '500':
           $ref: '#/components/responses/InternalError'
+  /api/data/tenants/demos:
+    get:
+      tags:
+        - Tenants
+      summary: "List demo tenants (super-admin)"
+      description: Demo tenants ending soonest first, with the owner login and days left.
+      operationId: getApiDataTenantsDemos
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    tenantId:
+                      type: string
+                    name:
+                      type: string
+                    email:
+                      type: string
+                    shopType:
+                      type: string
+                    endsOn:
+                      type: string
+                      format: date
+                    remainingDays:
+                      type: integer
+                      description: 0 or less = the demo has ended and writes are blocked.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    post:
+      tags:
+        - Tenants
+      summary: "Create demo tenant with sample data (super-admin)"
+      description: >-
+        Creates a demo tenant (`<shopCode>.demo`, owner `owner@<shopCode>.demo`,
+        name `<name> (<shopCode>)`, offline off, no Invoice AI or Backup) and
+        fills it with the shop type's sample data through the normal write
+        paths. The subscription ends on `endsOn` and cannot be renewed. If the
+        sample data fails, the new tenant is deleted. The password is not
+        returned.
+      operationId: postApiDataTenantsDemos
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, shopCode, password, shopType]
+              properties:
+                name:
+                  type: string
+                shopCode:
+                  type: string
+                  pattern: '^[a-z0-9-]{3,30}$'
+                password:
+                  type: string
+                  description: Same rules as Add tenant.
+                shopType:
+                  type: string
+                  enum: [clothing, smoking, electronics, cosmetics, minimarket, phones]
+                endsOn:
+                  type: string
+                  format: date
+                  description: A business day after today (Asia/Amman). Omitted = today + 7.
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  tenantId:
+                    type: string
+                  name:
+                    type: string
+                  email:
+                    type: string
+                  shopType:
+                    type: string
+                  endsOn:
+                    type: string
+                    format: date
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          description: >-
+            Invalid field (FIELD_IN_NOT_VALID_FORMAT, REQUIRED_FIELD_MISSING,
+            WEAK_PASSWORD) or shop code already used (DEMO_SHOP_CODE_TAKEN).
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/data/tenants/demos/{tenantId}:
+    delete:
+      tags:
+        - Tenants
+      summary: "Delete demo tenant (super-admin)"
+      description: >-
+        Same full delete as `DELETE /api/data/tenants/{id}`, but refuses a
+        tenant that is not a demo (NOT_A_DEMO_TENANT).
+      operationId: deleteApiDataTenantsDemosTenantId
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: tenantId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: No content
+        '422':
+          description: Not a demo tenant, or no such tenant (NOT_A_DEMO_TENANT).
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /api/data/tenants/renewal-requests:
     get:
       tags:
@@ -7414,6 +7553,11 @@ paths:
       tags:
         - Tenants
       summary: Delete tenant
+      description: >-
+        Superadmin only. Deletes every row of the tenant (every table with
+        tenant_id, plus its users' newsroom states) in one transaction, then
+        drops the tenant's Redis cache. A failure keeps all rows. Backup files
+        on the storage provider are not deleted.
       operationId: deleteApiDataTenantsId
       security:
         - bearerAuth: []

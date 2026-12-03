@@ -32,6 +32,7 @@ export const RoutePaths = {
 	ADD_NEW_TENANT: withBasePath('/add-new-tenant'),
 	TENANTS_LIST: withBasePath('/tenants-list'),
 	RENEWAL_REQUESTS: withBasePath('/renewal-requests'),
+	DEMO_TENANTS: withBasePath('/demo-tenants'),
 	NEWSROOM: withBasePath('/newsroom'),
 	NEWSROOM_ITEM: withBasePath('/newsroom/:releaseNoteId'),
 	NEWSROOM_RELEASE_NOTES: withBasePath('/newsroom/release-notes'),
@@ -74,6 +75,7 @@ export const fullPaths = {
 	ADD_NEW_TENANT: RoutePaths.ADD_NEW_TENANT,
 	TENANTS_LIST: RoutePaths.TENANTS_LIST,
 	RENEWAL_REQUESTS: RoutePaths.RENEWAL_REQUESTS,
+	DEMO_TENANTS: RoutePaths.DEMO_TENANTS,
 	NEWSROOM: RoutePaths.NEWSROOM,
 	NEWSROOM_RELEASE_NOTES: RoutePaths.NEWSROOM_RELEASE_NOTES,
 	NEWSROOM_RELEASE_NOTE_NEW: RoutePaths.NEWSROOM_RELEASE_NOTE_NEW,
@@ -106,6 +108,7 @@ export const routeLabelKeys = {
 	ADD_NEW_TENANT: 'navigation.addTenant',
 	TENANTS_LIST: 'tenants.title',
 	RENEWAL_REQUESTS: 'tenants.renewalRequests',
+	DEMO_TENANTS: 'demoTenants.title',
 	NEWSROOM: 'newsroom.title',
 	NEWSROOM_RELEASE_NOTES: 'newsroom.releaseNotes',
 	NEWSROOM_RELEASE_NOTE_NEW: 'newsroom.createNew',
@@ -133,6 +136,7 @@ export const getRouteLabel = (path: string, fallback = '') => {
 		[RoutePaths.ADD_NEW_TENANT]: routeLabelKeys.ADD_NEW_TENANT,
 		[RoutePaths.TENANTS_LIST]: routeLabelKeys.TENANTS_LIST,
 		[RoutePaths.RENEWAL_REQUESTS]: routeLabelKeys.RENEWAL_REQUESTS,
+		[RoutePaths.DEMO_TENANTS]: routeLabelKeys.DEMO_TENANTS,
 		[RoutePaths.NEWSROOM]: routeLabelKeys.NEWSROOM,
 		[RoutePaths.NEWSROOM_RELEASE_NOTES]: routeLabelKeys.NEWSROOM_RELEASE_NOTES,
 		[RoutePaths.NEWSROOM_SETTINGS]: routeLabelKeys.NEWSROOM_SETTINGS,
@@ -461,6 +465,20 @@ export const generateBreadcrumbs = (params?: BreadcrumbParams) => {
 			isCurrentPage: true,
 		},
 	]
+	const demoTenants: BreadcrumbItem[] = [
+		{
+			id: 'store-platform',
+			name: t(routeLabelKeys.STORE_PLATFORM),
+			href: fullPaths.ADD_NEW_TENANT,
+			isCurrentPage: false,
+		},
+		{
+			id: 'demo-tenants',
+			name: t(routeLabelKeys.DEMO_TENANTS),
+			href: fullPaths.DEMO_TENANTS,
+			isCurrentPage: true,
+		},
+	]
 	const newsroom: BreadcrumbItem[] = [
 		{
 			id: 'newsroom',
@@ -617,6 +635,7 @@ export const generateBreadcrumbs = (params?: BreadcrumbParams) => {
 		addNewTenant,
 		tenantsList,
 		renewalRequests,
+		demoTenants,
 		newsroom,
 		newsroomReleaseNotes,
 		newsroomReleaseNoteEditor,

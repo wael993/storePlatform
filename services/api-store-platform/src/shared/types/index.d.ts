@@ -591,6 +591,31 @@ export type AddTenantResponse = {
 	tenantDomain: string
 	ownerUserId: string
 }
+export type CreateDemoTenantRequestBody = {
+	name: string
+	shopCode: string
+	password: string
+	shopType: string
+	/** `YYYY-MM-DD`, a business day after today; omitted = today + DEMO_TRIAL_DAYS. */
+	endsOn?: string
+}
+export type DemoTenantSummary = {
+	tenantId: string
+	name: string
+	email: string
+	shopType: string
+	endsOn: string
+	/** Business days until `endsOn`; 0 or less = writes are blocked. */
+	remainingDays: number
+}
+/** No password: the superadmin typed it and keeps it from the form. */
+export type CreateDemoTenantResponse = {
+	tenantId: string
+	name: string
+	email: string
+	shopType: string
+	endsOn: string
+}
 export type TenantSummary = {
 	tenantId: string
 	name: string

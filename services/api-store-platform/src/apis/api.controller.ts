@@ -246,9 +246,11 @@ import {
 } from '../shared/deleteBlock'
 import { redisCache } from '../shared/cache/redisCache'
 import {
+	getSubscriptionConfig,
 	syncTenantSubscription,
 	tenantMaySignIn,
 } from '../shared/subscription/persist'
+import { DemoSession, demoSessionOf } from './tenant/demoShop'
 import { getPrimaryInvoiceCurrencyAmounts } from '../shared/invoiceCurrency'
 import {
 	BALANCE_EXCLUDED_INVOICE_STATUSES,
@@ -718,6 +720,10 @@ export default class ProductController {
 		return tenant.offlineEnabled !== false
 	}
 
+	private resolveDemoForAuth(tenant: ITenant): DemoSession | null {
+		return demoSessionOf(tenant, getSubscriptionConfig().timeZone)
+	}
+
 	private async ensureOfflineEnabledForSync(
 		requestContext: RequestContext,
 	): Promise<void> {
@@ -736,6 +742,7 @@ export default class ProductController {
 		accessiblePages: TenantAccessiblePage[]
 		subscriptionExpired: boolean
 		restoreInProgress: boolean
+		isDemo: boolean
 	}> {
 		const tenant = await pgFindOne<ITenant>(Tenant, tenantId)
 
@@ -761,6 +768,7 @@ export default class ProductController {
 			accessiblePages: resolveAccessiblePagesForTenant(synced),
 			subscriptionExpired,
 			restoreInProgress: isRestoreLockLive(tenant.backupRestoreHeartbeatAt),
+			isDemo: tenant.isDemo === true,
 		}
 	}
 
@@ -929,6 +937,7 @@ export default class ProductController {
 			lastName: user.user.lastName,
 			accessiblePages: this.resolveAccessiblePagesForAuth(tenant),
 			offlineEnabled: this.resolveOfflineEnabledForAuth(tenant),
+			demo: this.resolveDemoForAuth(tenant),
 			see: [...(await getSeeSet(user.tenantId, user.role))],
 		}
 	}
@@ -1040,6 +1049,7 @@ export default class ProductController {
 			role: user.role,
 			accessiblePages: this.resolveAccessiblePagesForAuth(tenant),
 			offlineEnabled: this.resolveOfflineEnabledForAuth(tenant),
+			demo: this.resolveDemoForAuth(tenant),
 			see: [...(await getSeeSet(user.tenantId, user.role))],
 		}
 	}

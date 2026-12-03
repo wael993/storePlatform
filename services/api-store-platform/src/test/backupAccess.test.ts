@@ -24,6 +24,7 @@ const authorize = async (method: string, restoreInProgress: boolean) => {
 			accessiblePages: ['PRODUCTS', 'BACKUP'],
 			subscriptionExpired: false,
 			restoreInProgress,
+			isDemo: false,
 		}),
 	} as unknown as ProductController
 	const response = {

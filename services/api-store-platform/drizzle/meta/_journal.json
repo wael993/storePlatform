@@ -71,6 +71,13 @@
       "when": 1795526615960,
       "tag": "0009_newsroom_advertisements",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796149895938,
+      "tag": "0010_demo_tenant",
+      "breakpoints": true
     }
   ]
 }

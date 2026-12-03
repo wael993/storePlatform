@@ -78,6 +78,12 @@ const SuperAdminLayout = () => {
 					path: RoutePaths.RENEWAL_REQUESTS,
 				}
 			: null,
+		isTenantsListEnabled && isTenantTenantsListEnabled
+			? {
+					label: t(routeLabelKeys.DEMO_TENANTS),
+					path: RoutePaths.DEMO_TENANTS,
+				}
+			: null,
 	].filter(Boolean) as { label: string; path: string }[]
 	const newsroomLinks = [
 		{

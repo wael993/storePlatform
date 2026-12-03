@@ -96,6 +96,7 @@ export function useSilentRefresh() {
 							accessToken: session.accessToken,
 							accessiblePages: session.accessiblePages,
 							tenantName: session.tenantName,
+							demo: session.demo,
 						}),
 					)
 				} else if (await shouldLogoutOnRefreshFailure(options)) {

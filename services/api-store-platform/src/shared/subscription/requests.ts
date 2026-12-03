@@ -141,6 +141,13 @@ export const createRenewalRequest = async (
 		)
 	}
 
+	if (synced.isDemo) {
+		throw new BusinessLogicError(
+			ERROR_CODES.BUSINESS_LOGIC.DEMO_TENANT_NOT_ALLOWED,
+			'A demo tenant cannot be renewed.',
+		)
+	}
+
 	if (!view.warning && !view.expired) {
 		throw new BusinessLogicError(
 			ERROR_CODES.BUSINESS_LOGIC.GENERAL_BUSINESS_LOGIC_ERROR,

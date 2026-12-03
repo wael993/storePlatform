@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+### Added
+
+- Demo shops page for the super admin: create a filled shop, copy the login for WhatsApp, and see how many days are left
+- A demo shop shows a Demo badge, a banner that the data is for testing and the shop is deleted when the trial ends, and a five-step guide on the first login
+
+### Changed
+
+- A demo shop does not show the subscription renewal warning
+
 ## [1.3.0] - 2026-11-25
 
 ### Added

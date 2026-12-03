@@ -37,7 +37,7 @@ and [password reset](backlog/reset-pass.md) (in clarification — do not build t
 | Auth | [rate-limit.md](backlog/rate-limit.md) | AUTH-RATE-1 login rate limit (Redis, real client IP) |
 | Security | [security-audit.md](backlog/security-audit.md) | SA-1…11 audit leads (2026-12-01), each to reproduce then fix; SA-1/2/3/4/5 first |
 | Auth | [reset-pass.md](backlog/reset-pass.md) | Password reset via Superadmin — in clarification, architecture not accepted |
-| Demo | [demo-tenant.md](backlog/demo-tenant.md) | Self-service demo tenants (not started; spec predates Postgres) |
+| Demo | [demo-tenant.md](backlog/demo-tenant.md) | Superadmin demo shop: name, email, password, type, end date (default +7). Badge, banner, full delete. Not the old QR spec |
 
 ## Reference (shipped — read before changing)
 
@@ -59,6 +59,7 @@ and [password reset](backlog/reset-pass.md) (in clarification — do not build t
 | [web-app-update.md](reference/web-app-update.md) | Stale client after deploy (nginx + shell reload) |
 | [business-day.md](reference/business-day.md) | Business time zone (`BUSINESS_TIME_ZONE`, default Asia/Amman): what a day filter / "today" means |
 | [advertisements.md](reference/advertisements.md) | Superadmin advertisement popup: one live, "I have seen" per user, show again, stop |
+| [demo-tenants.md](reference/demo-tenants.md) | Superadmin demo shops: `<code>.demo` login, sample data via real write paths, no renew/offline, badge/banner/guide, full tenant delete |
 
 ## Architecture
 
