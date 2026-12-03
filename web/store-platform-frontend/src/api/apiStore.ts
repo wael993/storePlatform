@@ -528,8 +528,24 @@ export interface ProductPaginationParams {
 	offset?: number
 }
 
-/** `GET /categories/product-counts` row; `categoryId: null` = products without a category. */
-export type CategoryProductCount = { categoryId: string | null; count: number }
+/** The master lists shown as tabs on the Classifications page. */
+export type ClassificationResource = 'categories' | 'brands'
+
+/** `groupId: null` = products without a category / brand. */
+export type ProductGroupCount = { groupId: string | null; count: number }
+
+type ProductCountsResponse = {
+	data: Array<{
+		categoryId?: string | null
+		brandId?: string | null
+		count: number
+	}>
+}
+
+const BULK_DELETE_BODY_KEY: Record<ClassificationResource, string> = {
+	categories: 'categoryIds',
+	brands: 'brandIds',
+}
 
 export interface ProductsResponse {
 	products: Product[]
@@ -1130,12 +1146,18 @@ const getQuery = (
 			providesTags: ['categories'],
 		}),
 
-		// counted over the products this user may see; follows product and category changes
-		getCategoryProductCounts: builder.query<CategoryProductCount[], void>({
-			query: () => ({ url: 'categories/product-counts' }),
-			transformResponse: (response: { data: CategoryProductCount[] }) =>
-				response.data,
-			providesTags: ['products', 'categories'],
+		// counted over the products this user may see; follows product and list changes
+		getProductCounts: builder.query<
+			ProductGroupCount[],
+			ClassificationResource
+		>({
+			query: resource => ({ url: `${resource}/product-counts` }),
+			transformResponse: (response: ProductCountsResponse) =>
+				response.data.map(row => ({
+					groupId: row.categoryId ?? row.brandId ?? null,
+					count: row.count,
+				})),
+			providesTags: (_result, _error, resource) => ['products', resource],
 		}),
 
 		createCategory: builder.mutation<
@@ -1150,39 +1172,39 @@ const getQuery = (
 			invalidatesTags: ['categories'],
 		}),
 
-		renameCategory: builder.mutation<
+		renameClassification: builder.mutation<
 			void,
-			{ categoryId: string; name: string }
+			{ resource: ClassificationResource; id: string; name: string }
 		>({
-			query: ({ categoryId, name }) => ({
-				url: `categories/${categoryId}/name`,
+			query: ({ resource, id, name }) => ({
+				url: `${resource}/${id}/name`,
 				method: 'PATCH',
 				body: { name },
 			}),
-			invalidatesTags: ['categories'],
+			invalidatesTags: (_result, _error, { resource }) => [resource],
 		}),
 
-		deleteCategory: builder.mutation<void, string>({
-			query: categoryId => ({
-				url: `categories/${categoryId}`,
+		deleteClassification: builder.mutation<
+			void,
+			{ resource: ClassificationResource; id: string }
+		>({
+			query: ({ resource, id }) => ({
+				url: `${resource}/${id}`,
 				method: 'DELETE',
 			}),
-			invalidatesTags: ['categories'],
+			invalidatesTags: (_result, _error, { resource }) => [resource],
 		}),
 
-		bulkDeleteCategories: builder.mutation<
-			{
-				deleted: string[]
-				blocked: Array<{ categoryId: string; reason: string }>
-			},
-			string[]
+		bulkDeleteClassifications: builder.mutation<
+			{ deleted: string[]; blocked: Array<{ reason: string }> },
+			{ resource: ClassificationResource; ids: string[] }
 		>({
-			query: categoryIds => ({
-				url: 'categories/bulk-delete',
+			query: ({ resource, ids }) => ({
+				url: `${resource}/bulk-delete`,
 				method: 'POST',
-				body: { categoryIds },
+				body: { [BULK_DELETE_BODY_KEY[resource]]: ids },
 			}),
-			invalidatesTags: ['categories'],
+			invalidatesTags: (_result, _error, { resource }) => [resource],
 		}),
 
 		createBrand: builder.mutation<
@@ -3420,13 +3442,13 @@ export const {
 	useRenameCustomerMutation,
 	useRenameSupplierMutation,
 	useRenamePartnerMutation,
-	useRenameCategoryMutation,
+	useRenameClassificationMutation,
 	useRenameProjectMutation,
 	useGetCategoriesQuery,
-	useGetCategoryProductCountsQuery,
+	useGetProductCountsQuery,
 	useCreateCategoryMutation,
-	useDeleteCategoryMutation,
-	useBulkDeleteCategoriesMutation,
+	useDeleteClassificationMutation,
+	useBulkDeleteClassificationsMutation,
 	useCreateBrandMutation,
 	useCreateShelfMutation,
 	useCreateWarehouseMutation,

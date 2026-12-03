@@ -36,8 +36,9 @@ import SupplierPage from './components/supplier/SupplierPage'
 import CustomerPage from './components/customer/CustomerPage'
 import PartnerPage from './components/partner/PartnerPage'
 import CustomerModal from './components/customer/CustomerModal'
-import CategoryPage from './components/category/CategoryPage'
-import CategoryProductsPage from './components/category/CategoryProductsPage'
+import ClassificationPage from './components/classification/ClassificationPage'
+import ClassificationProductsPage from './components/classification/ClassificationProductsPage'
+import { CATEGORY_KIND } from './components/classification/classificationKinds'
 import SupplierModal from './components/supplier/SupplierModal'
 import PartnerModal from './components/partner/PartnerModal'
 import ProductModal from './components/product/ProductModal'
@@ -216,14 +217,16 @@ const App = () => {
 								<>
 									<Route
 										path={RoutePaths.CATEGORIES}
-										element={<CategoryPage targetType={TargetType.CATEGORY} />}
+										element={<ClassificationPage kind={CATEGORY_KIND} />}
 									/>
 									{isProductsEnabled &&
 										isTenantProductsEnabled &&
 										canSee(SEE.products) && (
 											<Route
 												path={RoutePaths.SINGLE_CATEGORY}
-												element={<CategoryProductsPage />}
+												element={
+													<ClassificationProductsPage kind={CATEGORY_KIND} />
+												}
 											>
 												<Route
 													path=":productId"

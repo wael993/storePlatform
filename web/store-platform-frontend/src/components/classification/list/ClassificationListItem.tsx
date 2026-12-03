@@ -9,17 +9,21 @@ import {
 import { useTranslation } from 'react-i18next'
 import ConfirmationDialog from '../../ConfirmationDialog'
 import {
-	useDeleteCategoryMutation,
-	useRenameCategoryMutation,
+	useDeleteClassificationMutation,
+	useRenameClassificationMutation,
 } from '../../../api/apiStore'
 import useCustomToast from '../../common/CustomToast'
 import { useSee } from '../../../shared/hooks/useSee'
 import { SEE } from '../../../shared/seeFlags'
+import type {
+	ClassificationKind,
+	ClassificationRow,
+} from '../classificationKinds'
 import {
 	deleteErrorDescription,
 	useMasterDelete,
 } from '../../../shared/deleteBlock'
-import { CATEGORY_LIST_WIDTHS_MAP_IN_REM } from '../../list/shared/constants'
+import { CLASSIFICATION_LIST_WIDTHS_MAP_IN_REM } from '../../list/shared/constants'
 import { hoverFocusActiveButtonStyles } from '../../../theme/styles'
 import { listStyles } from '../../../shared/styles'
 import { formatDate } from '../../../shared/dateUtils'
@@ -27,7 +31,7 @@ import EditableNameCell from '../../list/EditableNameCell'
 import OptionsPopover from '../../modals/OptionsPopover'
 import NotificationCircle from '../../NotificationCircle'
 import StateCircle from '../../StateCircle'
-import CategoryProductCountLink from '../CategoryProductCountLink'
+import ClassificationProductCountLink from '../ClassificationProductCountLink'
 
 const styles = {
 	tableRow: {
@@ -68,11 +72,11 @@ const styles = {
 		...listStyles.tableCellText,
 	},
 	rightStickyContainer: {
-		width: `${CATEGORY_LIST_WIDTHS_MAP_IN_REM.STICKY_RIGHT}rem`,
+		width: `${CLASSIFICATION_LIST_WIDTHS_MAP_IN_REM.STICKY_RIGHT}rem`,
 		position: 'sticky',
 		right: '0',
 		zIndex: '1',
-		background: `linear-gradient(to right, transparent 0rem, transparent 0rem, #FFFFFF 7rem, #FFFFFF 2rem, #FFFFFF ${CATEGORY_LIST_WIDTHS_MAP_IN_REM.STICKY_RIGHT}rem)`,
+		background: `linear-gradient(to right, transparent 0rem, transparent 0rem, #FFFFFF 7rem, #FFFFFF 2rem, #FFFFFF ${CLASSIFICATION_LIST_WIDTHS_MAP_IN_REM.STICKY_RIGHT}rem)`,
 	},
 	topSectionMenu: {
 		boxSize: 7,
@@ -96,36 +100,38 @@ const styles = {
 	},
 } satisfies StylesObject
 
-interface CategoryListItemProps {
-	category: Category
+interface ClassificationListItemProps {
+	kind: ClassificationKind
+	row: ClassificationRow
 	onSelect: (id: string) => void
 	isSelected: boolean
 	isHovered: boolean
 	isLoading: boolean
 }
 
-const CategoryListItem = ({
-	category,
+const ClassificationListItem = ({
+	kind,
+	row,
 	onSelect,
 	isSelected,
 	isHovered,
 	isLoading,
-}: CategoryListItemProps) => {
+}: ClassificationListItemProps) => {
 	const { t } = useTranslation()
 	const { canSee } = useSee()
-	const canDelete = canSee(SEE.categoriesDelete)
+	const canDelete = canSee(kind.seeDelete)
 	const showCheckbox = canDelete
 	const showToast = useCustomToast()
-	const { deleteDisabled, deleteTooltip } = useMasterDelete(category)
+	const { deleteDisabled, deleteTooltip } = useMasterDelete(row)
 	const {
 		isOpen: isDeleteOpen,
 		onOpen: onDeleteOpen,
 		onClose: onDeleteClose,
 	} = useDisclosure()
-	const [deleteCategory, { isLoading: isDeleting }] =
-		useDeleteCategoryMutation()
-	const [renameCategory, { isLoading: isRenaming }] =
-		useRenameCategoryMutation()
+	const [deleteRow, { isLoading: isDeleting }] =
+		useDeleteClassificationMutation()
+	const [renameRow, { isLoading: isRenaming }] =
+		useRenameClassificationMutation()
 
 	return (
 		<>
@@ -146,7 +152,7 @@ const CategoryListItem = ({
 							backgroundColor: isHovered ? '#F4F4F4' : '#FFFFFF',
 						}}
 						onClick={e => {
-							onSelect(category.categoryId)
+							onSelect(row.id)
 
 							e.stopPropagation()
 						}}
@@ -167,13 +173,14 @@ const CategoryListItem = ({
 				<Flex sx={styles.cellContentWrapper}>
 					<Skeleton isLoaded={!isLoading} width="100%">
 						<EditableNameCell
-							name={category.name}
-							ariaLabel={t('category.list.name')}
-							canEdit={canSee(SEE.categoriesAdd)}
+							name={row.name}
+							ariaLabel={t(kind.texts.name)}
+							canEdit={canSee(kind.seeAdd)}
 							isSaving={isRenaming}
 							onRename={name =>
-								renameCategory({
-									categoryId: category.categoryId,
+								renameRow({
+									resource: kind.resource,
+									id: row.id,
 									name,
 								}).unwrap()
 							}
@@ -185,7 +192,7 @@ const CategoryListItem = ({
 				<Flex sx={styles.cellContentWrapper}>
 					<Skeleton isLoaded={!isLoading}>
 						<Text sx={{ ...styles.text, fontWeight: 500 }}>
-							{category.description ?? '-'}
+							{row.description ?? '-'}
 						</Text>
 					</Skeleton>
 				</Flex>
@@ -194,7 +201,7 @@ const CategoryListItem = ({
 			{canSee(SEE.products) && (
 				<Td sx={styles.tableRow}>
 					<Flex sx={styles.cellContentWrapper}>
-						<CategoryProductCountLink categoryId={category.categoryId} />
+						<ClassificationProductCountLink kind={kind} id={row.id} />
 					</Flex>
 				</Td>
 			)}
@@ -209,14 +216,10 @@ const CategoryListItem = ({
 				>
 					<Skeleton isLoaded={!isLoading}>
 						<Text sx={styles.text}>
-							{category.createdAt
-								? formatDate(new Date(category.createdAt))
-								: ''}
+							{row.createdAt ? formatDate(new Date(row.createdAt)) : ''}
 						</Text>
 						<Text sx={styles.text}>
-							{category.createdAt
-								? formatDate(new Date(category.createdAt))
-								: ''}
+							{row.createdAt ? formatDate(new Date(row.createdAt)) : ''}
 						</Text>
 					</Skeleton>
 				</Flex>
@@ -228,7 +231,7 @@ const CategoryListItem = ({
 					<Flex sx={styles.cellContentWrapperSticky}>
 						<Skeleton isLoaded={!isLoading}>
 							<NotificationCircle
-								productId={category.categoryId}
+								productId={row.id}
 								showIfNoChanges={true}
 								customStyles={{
 									animationCircle: { width: '1.5rem', height: '1.5rem' },
@@ -249,7 +252,7 @@ const CategoryListItem = ({
 							{canDelete ? (
 								<OptionsPopover
 									onDelete={onDeleteOpen}
-									deleteLabel={t('category.deleteCategory')}
+									deleteLabel={t(kind.texts.delete)}
 									deleteDisabled={deleteDisabled}
 									deleteTooltip={deleteTooltip}
 								/>
@@ -259,17 +262,17 @@ const CategoryListItem = ({
 				</Flex>
 			</Td>
 			<ConfirmationDialog
-				header={t('category.deleteCategory')}
-				body={t('category.deleteCategoryConfirm')}
+				header={t(kind.texts.delete)}
+				body={t(kind.texts.deleteConfirm)}
 				isOpen={isDeleteOpen}
 				onClose={onDeleteClose}
 				onConfirm={async () => {
 					try {
-						await deleteCategory(category.categoryId).unwrap()
+						await deleteRow({ resource: kind.resource, id: row.id }).unwrap()
 						onDeleteClose()
 						showToast({
 							status: 'success',
-							description: t('category.deleteCategorySuccess'),
+							description: t(kind.texts.deleteSuccess),
 						})
 					} catch (error) {
 						const err = error as { data?: { message?: string } }
@@ -279,7 +282,7 @@ const CategoryListItem = ({
 							description: deleteErrorDescription(
 								t,
 								err.data?.message,
-								t('category.deleteCategoryError'),
+								t(kind.texts.deleteError),
 							),
 						})
 					}
@@ -292,4 +295,4 @@ const CategoryListItem = ({
 	)
 }
 
-export default CategoryListItem
+export default ClassificationListItem

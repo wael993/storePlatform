@@ -16,10 +16,7 @@ import {
 } from '../../shared/deleteBlock'
 import { ensureTenantAccess, getTenantContext } from '../../shared/tenant'
 import { loadAccessibleProductIds } from '../../shared/warehouseAccess'
-import {
-	type CategoryProductCount,
-	countProductsByCategory,
-} from '../../db/repos/products'
+import { countProductsByField } from '../../db/repos/products'
 import { resolveSyncClientId } from '../../shared/uuid'
 import {
 	CategoriesResponse,
@@ -53,7 +50,7 @@ export default class CategoryController {
 	 */
 	public async getCategoryProductCounts(
 		requestContext: RequestContext,
-	): Promise<{ data: CategoryProductCount[] }> {
+	): Promise<{ data: Array<{ categoryId: string | null; count: number }> }> {
 		await ensureTenantAccess(requestContext, COLLECTION_NAMES.CATEGORIES)
 		await ensureTenantAccess(requestContext, COLLECTION_NAMES.PRODUCTS)
 		const { tenantId } = getTenantContext(requestContext)
@@ -62,8 +59,17 @@ export default class CategoryController {
 			tenantId,
 		)
 
+		const counts = await countProductsByField({
+			tenantId,
+			productIds: accessibleProductIds,
+			field: 'categoryId',
+		})
+
 		return {
-			data: await countProductsByCategory(tenantId, accessibleProductIds),
+			data: counts.map(({ groupId, count }) => ({
+				categoryId: groupId,
+				count,
+			})),
 		}
 	}
 

@@ -8,6 +8,7 @@ const showToast = vi.fn()
 
 vi.mock('../api/apiStore', () => ({
 	useBulkEditProductsMutation: () => [bulkEdit, { isLoading: false }],
+	useCreateCategoryMutation: () => [vi.fn(), { isLoading: false }],
 	useGetCategoriesQuery: () => ({
 		data: [
 			{ categoryId: 'drinks', name: 'Drinks' },
@@ -40,7 +41,8 @@ vi.mock('../components/DropdownLabel', () => ({
 	),
 }))
 
-import MoveToCategoryModal from '../components/product/MoveToCategoryModal'
+import MoveToClassificationModal from '../components/classification/MoveToClassificationModal'
+import { CATEGORY_KIND } from '../components/classification/classificationKinds'
 
 const products = [
 	{ productId: 'tea', name: 'Tea' },
@@ -50,11 +52,12 @@ const products = [
 const renderModal = (onClose = vi.fn()) => {
 	render(
 		<ChakraProvider>
-			<MoveToCategoryModal
+			<MoveToClassificationModal
+				kind={CATEGORY_KIND}
 				isOpen
 				onClose={onClose}
 				selectedProducts={products}
-				currentCategoryId="drinks"
+				currentId="drinks"
 			/>
 		</ChakraProvider>,
 	)

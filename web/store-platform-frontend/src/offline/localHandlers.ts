@@ -16,7 +16,6 @@ import {
 	type ProductNotificationsResponse,
 	type ProductNotificationDigestResponse,
 	PARTY_LIST_VIEW_NAMES,
-	type CategoryProductCount,
 } from '../api/apiStore'
 import { readOfflineCashBalances } from './offlineCashBalances'
 import { getWorkMode } from './workMode'
@@ -54,8 +53,8 @@ import {
 	listIssuedDayRange,
 	splitPartyBalances,
 	toBusinessDayKey,
-	hasNoCategory,
-	NO_CATEGORY_FILTER_VALUE,
+	isBlankId,
+	NO_VALUE_FILTER,
 } from 'store-domain'
 import { config } from '../config'
 import { countCreatedInRange } from '../components/dashboard/overviewKpis'
@@ -370,28 +369,30 @@ const buildSellingInvoicesSummary = async (
 	}
 }
 
-/** Same as the server's `GET /categories/product-counts`: null = no category. */
-const countProductsByCategory = (
+/** Same as the server's `GET /categories|brands/product-counts`: null = none. */
+const countProductsByField = (
 	products: Product[],
-): CategoryProductCount[] => {
-	const countsByCategory = new Map<string | null, number>()
+	field: 'categoryId' | 'brandId',
+): Array<{ groupId: string | null; count: number }> => {
+	const countsByGroup = new Map<string | null, number>()
 
 	for (const product of products) {
-		const categoryId = hasNoCategory(product.categoryId)
-			? null
-			: (product.categoryId ?? null)
+		const groupId = isBlankId(product[field]) ? null : (product[field] ?? null)
 
-		countsByCategory.set(
-			categoryId,
-			(countsByCategory.get(categoryId) ?? 0) + 1,
-		)
+		countsByGroup.set(groupId, (countsByGroup.get(groupId) ?? 0) + 1)
 	}
 
-	return [...countsByCategory].map(([categoryId, count]) => ({
-		categoryId,
-		count,
-	}))
+	return [...countsByGroup].map(([groupId, count]) => ({ groupId, count }))
 }
+
+/** `?category=` / `?brand=`: one of the ids, or no value at all when `NO_VALUE_FILTER` is asked for. */
+const matchesIdFilter = (
+	filterValues: string[],
+	id: string | undefined,
+	legacyName?: string,
+): boolean =>
+	(filterValues.includes(NO_VALUE_FILTER) && isBlankId(id)) ||
+	filterValues.includes(id ?? legacyName ?? '')
 
 const filterProducts = (
 	products: Product[],
@@ -416,16 +417,13 @@ const filterProducts = (
 
 	const brandFilter = params.get('brand')?.split(',').filter(Boolean)
 	if (brandFilter?.length) {
-		filtered = filtered.filter(p => brandFilter.includes(p.brandId ?? ''))
+		filtered = filtered.filter(p => matchesIdFilter(brandFilter, p.brandId))
 	}
 
 	const categoryFilter = params.get('category')?.split(',').filter(Boolean)
 	if (categoryFilter?.length) {
-		const includesNoCategory = categoryFilter.includes(NO_CATEGORY_FILTER_VALUE)
-		filtered = filtered.filter(
-			p =>
-				(includesNoCategory && hasNoCategory(p.categoryId)) ||
-				categoryFilter.includes(p.categoryId ?? p.categoryName ?? ''),
+		filtered = filtered.filter(p =>
+			matchesIdFilter(categoryFilter, p.categoryId, p.categoryName),
 		)
 	}
 
@@ -1119,6 +1117,7 @@ const handleGenericMutation = async (
 		'supplier',
 		'partner',
 		'category',
+		'brand',
 		'expense',
 	])
 
@@ -2422,11 +2421,19 @@ export const handleOfflineQuery = async (
 				return { data: { data: partners, totalCount: partners.length } }
 			}
 
-			if (path === 'categories/product-counts') {
+			// before the `brands/:id` branch below, which would read "product-counts" as an id
+			if (
+				path === 'categories/product-counts' ||
+				path === 'brands/product-counts'
+			) {
+				const field = path.startsWith('brands') ? 'brandId' : 'categoryId'
 				const products = await filterProductsByWarehouseStock(
 					await offlineDb.products.toArray(),
 				)
-				return { data: { data: countProductsByCategory(products) } }
+				const data = countProductsByField(products, field).map(
+					({ groupId, count }) => ({ [field]: groupId, count }),
+				)
+				return { data: { data } }
 			}
 
 			if (path === 'categories') {
@@ -2843,7 +2850,9 @@ export const isOfflineCapableEndpoint = (url: string): boolean => {
 	// movement history lives only on the server; the products/:id handler would answer with the product
 	if (/^products\/[^/]+\/movements$/.test(path)) return false
 	// Renames are online-only; offline they would be queued as an opening-balance update.
-	if (/^(customers|suppliers|partners|categories)\/[^/]+\/name$/.test(path)) {
+	if (
+		/^(customers|suppliers|partners|categories|brands)\/[^/]+\/name$/.test(path)
+	) {
 		return false
 	}
 	if (path.startsWith('buying-invoices/extract')) return false

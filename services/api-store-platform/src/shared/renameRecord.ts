@@ -8,7 +8,7 @@ import type { RequestContext } from './types'
 
 interface RenameRecordInput {
 	model: Model
-	idField: 'customerId' | 'supplierId' | 'partnerId' | 'categoryId'
+	idField: 'customerId' | 'supplierId' | 'partnerId' | 'categoryId' | 'brandId'
 	id: string
 	name: unknown
 	requestContext: RequestContext
@@ -18,7 +18,7 @@ const escapeRegex = (value: string): string =>
 	value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
 /**
- * Renames one master record (customer, supplier, partner, category).
+ * Renames one master record (customer, supplier, partner, category, brand).
  * Invoices and daily actions keep the name they snapshotted at create.
  * The caller checks the SEE permission first.
  */

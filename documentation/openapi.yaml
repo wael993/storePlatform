@@ -173,6 +173,138 @@ paths:
           $ref: '#/components/responses/Conflict'
         '500':
           $ref: '#/components/responses/InternalError'
+  /api/data/brands/product-counts:
+    get:
+      tags:
+        - MasterData
+      summary: Product count per brand
+      description: >-
+        Same as `GET /categories/product-counts`, per brand: counted over the products the caller may see,
+        `brandId: null` = products without a brand (missing or blank). Not cached.
+      operationId: getApiDataBrandsProduct-counts
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: x-warehouse-scope
+          in: header
+          required: false
+          description: "Comma-separated warehouse ids (working scope)"
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        brandId:
+                          type: string
+                          nullable: true
+                        count:
+                          type: integer
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/data/brands/bulk-delete:
+    post:
+      tags:
+        - MasterData
+      summary: Bulk delete brands
+      description: >-
+        Partial success. A brand any product of the shop uses stays and comes back in `blocked`
+        (`reason: products`). Online only. Needs the `brands.delete` permission.
+      operationId: postApiDataBrandsBulk-delete
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: x-warehouse-scope
+          in: header
+          required: false
+          description: "Comma-separated warehouse ids (working scope)"
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - brandIds
+              properties:
+                brandIds:
+                  type: array
+                  items:
+                    type: string
+      responses:
+        '200':
+          description: "`{ deleted: string[], blocked: [{ brandId, reason }] }`"
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/data/brands/{id}/name:
+    patch:
+      tags:
+        - MasterData
+      summary: Rename brand
+      description: >-
+        Online only. Trims the name and refuses an empty name or one another
+        brand of the tenant already uses (case-insensitive). Products show the
+        new name at once (they store only `brandId`). Needs the `brands.add` permission.
+      operationId: patchApiDataBrandsIdName
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Brand id
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - name
+              properties:
+                name:
+                  type: string
+      responses:
+        '204':
+          description: Renamed
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /api/data/brands/{id}:
     get:
       tags:
@@ -202,6 +334,40 @@ paths:
               schema:
                 type: object
                 additionalProperties: true
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    delete:
+      tags:
+        - MasterData
+      summary: Delete brand
+      description: >-
+        Refused (409, message `products`) while any product of the shop uses the brand. Online only.
+        Needs the `brands.delete` permission.
+      operationId: deleteApiDataBrandsId
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Brand id
+          schema:
+            type: string
+        - name: x-warehouse-scope
+          in: header
+          required: false
+          description: "Comma-separated warehouse ids (working scope)"
+          schema:
+            type: string
+      responses:
+        '204':
+          description: No content
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -5211,7 +5377,7 @@ paths:
         - name: brand
           in: query
           required: false
-          description: "Comma-separated brand ids"
+          description: "Comma-separated brand ids. `__none__` = products without a brand"
           schema:
             type: string
         - name: state

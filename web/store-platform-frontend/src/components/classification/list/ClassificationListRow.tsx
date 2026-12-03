@@ -1,22 +1,28 @@
 import { Tr } from '@chakra-ui/react'
 import { useState } from 'react'
-import CategoryListItem from './CategoryListItem'
+import ClassificationListItem from './ClassificationListItem'
+import type {
+	ClassificationKind,
+	ClassificationRow,
+} from '../classificationKinds'
 
-interface CategoryListRowProps {
-	category: Category
+interface ClassificationListRowProps {
+	kind: ClassificationKind
+	row: ClassificationRow
 	onSelect: (id: string) => void
 	tableRowProps: Record<string, unknown>
 	isSelected: boolean
 	isLoading: boolean
 }
 
-const CategoryListRow = ({
-	category,
+const ClassificationListRow = ({
+	kind,
+	row,
 	onSelect,
 	tableRowProps,
 	isSelected,
 	isLoading,
-}: CategoryListRowProps) => {
+}: ClassificationListRowProps) => {
 	const [isHovered, setIsHovered] = useState(false)
 	const styles: StylesObject = {
 		row: {
@@ -31,9 +37,10 @@ const CategoryListRow = ({
 			onMouseEnter={() => setIsHovered(true)}
 			onMouseLeave={() => setIsHovered(false)}
 		>
-			<CategoryListItem
-				key={category.categoryId}
-				category={category}
+			<ClassificationListItem
+				key={row.id}
+				kind={kind}
+				row={row}
 				onSelect={onSelect}
 				isSelected={isSelected}
 				isHovered={isHovered}
@@ -43,4 +50,4 @@ const CategoryListRow = ({
 	)
 }
 
-export default CategoryListRow
+export default ClassificationListRow

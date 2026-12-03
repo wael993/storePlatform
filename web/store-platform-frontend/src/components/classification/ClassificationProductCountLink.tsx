@@ -1,28 +1,30 @@
 import { Link, Skeleton } from '@chakra-ui/react'
 import { Link as RouterLink } from 'react-router-dom'
-import { NO_CATEGORY_FILTER_VALUE } from 'store-domain'
-import { useGetCategoryProductCountsQuery } from '../../api/apiStore'
+import { NO_VALUE_FILTER } from 'store-domain'
+import { useGetProductCountsQuery } from '../../api/apiStore'
 import { useSee } from '../../shared/hooks/useSee'
 import { useUser } from '../../shared/hooks/useUser'
-import { buildRoutePath } from '../../shared/routes'
 import { SEE } from '../../shared/seeFlags'
 import { getEnabledActions, getTenantActions } from '../../shared/utils'
+import type { ClassificationKind } from './classificationKinds'
 
-interface CategoryProductCountLinkProps {
-	/** A category id, or NO_CATEGORY_FILTER_VALUE for products without one. */
-	categoryId: string
+interface ClassificationProductCountLinkProps {
+	kind: ClassificationKind
+	/** A category / brand id, or NO_VALUE_FILTER for products without one. */
+	id: string
 	/** Text before the count, e.g. "No category". */
 	label?: string
 }
 
 /**
- * "12 products" linking to the category's product list. Hidden when the user cannot open products,
+ * "12" linking to the entry's product list. Hidden when the user cannot open products,
  * using the same rule as the products routes in App.tsx.
  */
-const CategoryProductCountLink = ({
-	categoryId,
+const ClassificationProductCountLink = ({
+	kind,
+	id,
 	label,
-}: CategoryProductCountLinkProps) => {
+}: ClassificationProductCountLinkProps) => {
 	const { canSee } = useSee()
 	const { user } = useUser()
 	const canOpenProducts =
@@ -30,20 +32,15 @@ const CategoryProductCountLink = ({
 		getTenantActions(user?.accessiblePages).isTenantProductsEnabled &&
 		canSee(SEE.products)
 
-	// every row calls this; RTK Query sends one request and shares the result
-	const { productCount, isLoading } = useGetCategoryProductCountsQuery(
-		undefined,
-		{
-			skip: !canOpenProducts,
-			selectFromResult: ({ data, isLoading }) => ({
-				isLoading,
-				productCount:
-					data?.find(
-						row => (row.categoryId ?? NO_CATEGORY_FILTER_VALUE) === categoryId,
-					)?.count ?? 0,
-			}),
-		},
-	)
+	// every row calls this; RTK Query sends one request per list and shares the result
+	const { productCount, isLoading } = useGetProductCountsQuery(kind.resource, {
+		skip: !canOpenProducts,
+		selectFromResult: ({ data, isLoading }) => ({
+			isLoading,
+			productCount:
+				data?.find(row => (row.groupId ?? NO_VALUE_FILTER) === id)?.count ?? 0,
+		}),
+	})
 
 	if (!canOpenProducts) return null
 
@@ -51,7 +48,7 @@ const CategoryProductCountLink = ({
 		<Skeleton isLoaded={!isLoading}>
 			<Link
 				as={RouterLink}
-				to={buildRoutePath.categoryById(categoryId)}
+				to={kind.routeById(id)}
 				color="blue.600"
 				fontSize="sm"
 				fontWeight={500}
@@ -63,4 +60,4 @@ const CategoryProductCountLink = ({
 	)
 }
 
-export default CategoryProductCountLink
+export default ClassificationProductCountLink

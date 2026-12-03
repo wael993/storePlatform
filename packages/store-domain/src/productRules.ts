@@ -1,10 +1,10 @@
 export const PRODUCT_NAME_MAX_LENGTH = 100
 
 /**
- * `GET /products?category=` value for products without a category. Category ids are generated ids,
- * so this value never collides with a real one.
+ * `GET /products?category=` / `?brand=` value for products without one. Category and brand ids are
+ * generated ids, so this value never collides with a real one.
  */
-export const NO_CATEGORY_FILTER_VALUE = '__none__'
+export const NO_VALUE_FILTER = '__none__'
 
-export const hasNoCategory = (categoryId?: string | null): boolean =>
-	!categoryId?.trim()
+/** Missing, empty or only spaces: the product has no category (or brand). */
+export const isBlankId = (id?: string | null): boolean => !id?.trim()

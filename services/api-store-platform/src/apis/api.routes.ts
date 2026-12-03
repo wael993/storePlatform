@@ -405,9 +405,35 @@ export default class StoreRoutes extends PlatformValidator {
 			.get(this.authorizationValidator.bind(this), this.getBrands.bind(this))
 			.post(this.authorizationValidator.bind(this), this.postBrand.bind(this))
 
+		// before `brands/:id`, which would read these as an id
+		app
+			.route(`${baseRoute}/brands/product-counts`)
+			.get(
+				this.authorizationValidator.bind(this),
+				this.getBrandProductCounts.bind(this),
+			)
+
+		app
+			.route(`${baseRoute}/brands/bulk-delete`)
+			.post(
+				this.authorizationValidator.bind(this),
+				this.bulkDeleteBrands.bind(this),
+			)
+
+		app
+			.route(`${baseRoute}/brands/:id/name`)
+			.patch(
+				this.authorizationValidator.bind(this),
+				this.patchBrandName.bind(this),
+			)
+
 		app
 			.route(`${baseRoute}/brands/:id`)
 			.get(this.authorizationValidator.bind(this), this.getBrand.bind(this))
+			.delete(
+				this.authorizationValidator.bind(this),
+				this.deleteBrand.bind(this),
+			)
 
 		app
 			.route(`${baseRoute}/shelves`)
@@ -928,6 +954,91 @@ export default class StoreRoutes extends PlatformValidator {
 			response.status(200).json(resp)
 		} catch (error: any) {
 			handleError(error, 409, response)
+		}
+	}
+
+	private handleBrandRouteError(
+		error: unknown,
+		response: express.Response,
+	): void {
+		handleError(
+			isHandleableError(error)
+				? error
+				: {
+						httpStatus: 409,
+						message: 'Unknown error',
+						errorCode: ERROR_CODES.GLOBAL.GLOBAL_UNKNOWN_ERROR,
+					},
+			409,
+			response,
+		)
+	}
+
+	private async getBrandProductCounts(
+		request: express.Request,
+		response: express.Response,
+	): Promise<void> {
+		try {
+			const resp = await this.productController.getBrandProductCounts(
+				this.getRequestContext(request),
+			)
+
+			response.status(200).json(resp)
+		} catch (error: unknown) {
+			this.handleBrandRouteError(error, response)
+		}
+	}
+
+	private async patchBrandName(
+		request: express.Request,
+		response: express.Response,
+	): Promise<void> {
+		try {
+			await this.productController.renameBrand(
+				request.params.id,
+				request.body?.name,
+				this.getRequestContext(request),
+			)
+
+			response.status(204).send()
+		} catch (error: unknown) {
+			this.handleBrandRouteError(error, response)
+		}
+	}
+
+	private async deleteBrand(
+		request: express.Request,
+		response: express.Response,
+	): Promise<void> {
+		try {
+			await this.productController.deleteBrand(
+				request.params.id,
+				this.getRequestContext(request),
+			)
+
+			response.status(204).send()
+		} catch (error: unknown) {
+			this.handleBrandRouteError(error, response)
+		}
+	}
+
+	private async bulkDeleteBrands(
+		request: express.Request,
+		response: express.Response,
+	): Promise<void> {
+		const brandIds: unknown[] = Array.isArray(request.body?.brandIds)
+			? request.body.brandIds
+			: []
+
+		try {
+			const resp = await this.productController.bulkDeleteBrands(
+				brandIds.filter((id): id is string => typeof id === 'string'),
+				this.getRequestContext(request),
+			)
+
+			response.status(200).json(resp)
+		} catch (error: unknown) {
+			this.handleBrandRouteError(error, response)
 		}
 	}
 

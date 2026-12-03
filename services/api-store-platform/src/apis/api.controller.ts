@@ -44,7 +44,7 @@ import {
 	businessDayEnd,
 	businessDayStart,
 	isDayKey,
-	NO_CATEGORY_FILTER_VALUE,
+	NO_VALUE_FILTER,
 } from '../shared/store-domain'
 import {
 	BusinessLogicError,
@@ -240,9 +240,12 @@ import {
 	findProductDeleteBlocks,
 } from '../shared/productImport/service'
 import {
+	DeleteBlockReason,
 	findExpenseDeleteBlocks,
 	stampDeleteAvailability,
 } from '../shared/deleteBlock'
+import { renameRecord } from '../shared/renameRecord'
+import { countProductsByField, findUsedGroupIds } from '../db/repos/products'
 import { redisCache } from '../shared/cache/redisCache'
 import {
 	getSubscriptionConfig,
@@ -556,6 +559,24 @@ export default class ProductController {
 
 	private escapeRegex(value: string): string {
 		return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+	}
+
+	/** `field` is one of `values`; `NO_VALUE_FILTER` among them also matches products without the field. */
+	private buildIdFilterClause(
+		field: 'categoryId' | 'brandId',
+		values?: string[],
+	): Record<string, unknown> | null {
+		const includesNone = values?.includes(NO_VALUE_FILTER) ?? false
+		const regexList = this.buildCaseInsensitiveRegexList(
+			values?.filter(value => value !== NO_VALUE_FILTER),
+		)
+		const alternatives = [
+			...(regexList.length > 0 ? [{ [field]: { $in: regexList } }] : []),
+			// same rule as isBlankId: missing, empty or only spaces
+			...(includesNone ? [{ [field]: null }, { [field]: /^\s*$/ }] : []),
+		]
+
+		return alternatives.length > 0 ? { $or: alternatives } : null
 	}
 
 	private buildCaseInsensitiveRegexList(values?: string[]): RegExp[] {
@@ -1121,14 +1142,6 @@ export default class ProductController {
 		const supplierRegexList = this.buildCaseInsensitiveRegexList(
 			filters.supplier,
 		)
-		const brandRegexList = this.buildCaseInsensitiveRegexList(filters.brand)
-		const includesNoCategory =
-			filters.category?.includes(NO_CATEGORY_FILTER_VALUE) ?? false
-		const categoryRegexList = this.buildCaseInsensitiveRegexList(
-			filters.category?.filter(
-				category => category !== NO_CATEGORY_FILTER_VALUE,
-			),
-		)
 		const statuses = (filters.state ?? [])
 			.map(state => state.trim())
 			.filter(Boolean)
@@ -1147,24 +1160,11 @@ export default class ProductController {
 			})
 		}
 
-		if (brandRegexList.length > 0) {
-			productQueryClauses.push({
-				brandId: { $in: brandRegexList },
-			})
-		}
-
-		if (categoryRegexList.length > 0 || includesNoCategory) {
-			productQueryClauses.push({
-				$or: [
-					...(categoryRegexList.length > 0
-						? [{ categoryId: { $in: categoryRegexList } }]
-						: []),
-					// same rule as hasNoCategory: missing, empty or only spaces
-					...(includesNoCategory
-						? [{ categoryId: null }, { categoryId: /^\s*$/ }]
-						: []),
-				],
-			})
+		for (const idFilter of [
+			this.buildIdFilterClause('brandId', filters.brand),
+			this.buildIdFilterClause('categoryId', filters.category),
+		]) {
+			if (idFilter) productQueryClauses.push(idFilter)
 		}
 
 		if (statuses.length > 0) {
@@ -5063,7 +5063,18 @@ export default class ProductController {
 			},
 		)
 
-		return response
+		// outside the cache: product writes do not invalidate it
+		return {
+			...response,
+			data: stampDeleteAvailability(
+				response.data,
+				row => row.brandId,
+				await this.findBrandDeleteBlocks(
+					tenantId,
+					response.data.map(row => row.brandId),
+				),
+			),
+		}
 	}
 
 	public async getBrand(
@@ -5077,6 +5088,132 @@ export default class ProductController {
 		}
 
 		return this.mapBrandDocument(brand)
+	}
+
+	/** Same as `getCategoryProductCounts`, per brand (`brandId: null` = no brand). Not cached. */
+	public async getBrandProductCounts(
+		requestContext: RequestContext,
+	): Promise<{ data: Array<{ brandId: string | null; count: number }> }> {
+		await ensureTenantAccess(requestContext, COLLECTION_NAMES.BRANDS)
+		await ensureTenantAccess(requestContext, COLLECTION_NAMES.PRODUCTS)
+		const tenantId = this.getTenantId(requestContext)
+		const counts = await countProductsByField({
+			tenantId,
+			productIds: await loadAccessibleProductIds(requestContext, tenantId),
+			field: 'brandId',
+		})
+
+		return {
+			data: counts.map(({ groupId, count }) => ({ brandId: groupId, count })),
+		}
+	}
+
+	public async renameBrand(
+		brandId: string,
+		name: unknown,
+		requestContext: RequestContext,
+	): Promise<void> {
+		await ensureSeeIds(requestContext, [SEE.brandsAdd])
+		await renameRecord({
+			model: Brand,
+			idField: 'brandId',
+			id: brandId,
+			name,
+			requestContext,
+		})
+	}
+
+	/** A brand any product of the shop uses cannot be deleted (master-data-delete.md). */
+	private async findBrandDeleteBlocks(
+		tenantId: string,
+		brandIds: string[],
+	): Promise<Map<string, string>> {
+		const usedBrandIds = await findUsedGroupIds({
+			tenantId,
+			field: 'brandId',
+			ids: [...new Set(brandIds.filter(Boolean))],
+		})
+
+		return new Map(
+			[...usedBrandIds].map(brandId => [brandId, DeleteBlockReason.products]),
+		)
+	}
+
+	public async deleteBrand(
+		brandId: string,
+		requestContext: RequestContext,
+	): Promise<void> {
+		await ensureSeeIds(requestContext, [SEE.brandsDelete])
+		const tenantId = this.getTenantId(requestContext)
+		const reason = (await this.findBrandDeleteBlocks(tenantId, [brandId])).get(
+			brandId,
+		)
+
+		if (reason) {
+			throw new BusinessLogicError(
+				ERROR_CODES.BUSINESS_LOGIC.GENERAL_BUSINESS_LOGIC_ERROR,
+				reason,
+			)
+		}
+
+		await this.documentController.deleteDocument(
+			{ collectionName: COLLECTION_NAMES.BRANDS, id: brandId },
+			requestContext,
+			Brand,
+		)
+
+		await redisCache.invalidate(tenantId)
+	}
+
+	/** Partial success: used brands stay and come back in `blocked`. */
+	public async bulkDeleteBrands(
+		brandIds: string[],
+		requestContext: RequestContext,
+	): Promise<{
+		deleted: string[]
+		blocked: Array<{ brandId: string; reason: string }>
+	}> {
+		await ensureSeeIds(requestContext, [SEE.brandsDelete])
+		const tenantId = this.getTenantId(requestContext)
+		const ids = [...new Set(brandIds.filter(Boolean))]
+		const blockedById = await this.findBrandDeleteBlocks(tenantId, ids)
+		const deleted: string[] = []
+		const blocked: Array<{ brandId: string; reason: string }> = []
+
+		for (const brandId of ids) {
+			const reason = blockedById.get(brandId)
+
+			if (reason) {
+				blocked.push({ brandId, reason })
+
+				continue
+			}
+
+			try {
+				await this.documentController.deleteDocument(
+					{ collectionName: COLLECTION_NAMES.BRANDS, id: brandId },
+					requestContext,
+					Brand,
+				)
+
+				deleted.push(brandId)
+			} catch (error) {
+				logger.warn('Brand could not be deleted.', {
+					entity: EntityType.DATABASE,
+					tenantId,
+					brandId,
+					error,
+				})
+
+				blocked.push({ brandId, reason: 'Brand could not be deleted.' })
+			}
+		}
+
+		if (deleted.length) {
+			await redisCache.invalidate(tenantId)
+		}
+
+		return { deleted, blocked }
 	}
 
 	public async postBrand(

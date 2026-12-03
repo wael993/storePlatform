@@ -8,7 +8,7 @@ import { adjustInventoryQuantity } from '../db/repos/inventory'
 import { Product } from '../models/Products'
 import DocumentController from '../shared/documents/documentController'
 import { SEE } from '../shared/seeCatalog'
-import { NO_CATEGORY_FILTER_VALUE } from '../shared/store-domain'
+import { NO_VALUE_FILTER } from '../shared/store-domain'
 import type { RequestContext } from '../shared/types'
 import { buildDemoShopControllers } from './demoShopControllers'
 
@@ -132,7 +132,7 @@ describe.skipIf(!enabled)('category products (Postgres)', () => {
 	it('lists products without a category for the no-category filter', async () => {
 		const tenantId = await seedTenant()
 		const result = await productController.getProducts(ownerContext(tenantId), {
-			category: [NO_CATEGORY_FILTER_VALUE],
+			category: [NO_VALUE_FILTER],
 		})
 
 		expect(result.products.map(product => product.productId).sort()).toEqual([

@@ -17,23 +17,18 @@ import {
 	useDisclosure,
 	VStack,
 } from '@chakra-ui/react'
-import React, { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { AddSquareIcon } from '../icons/AddSquare'
 import { useTranslation } from 'react-i18next'
 import { compareLanguage } from '../../shared/utils'
 import { hoverFocusActiveButtonStyles } from '../../theme/styles'
 import { generateBreadcrumbs } from '../../shared/routes'
-import { BreadCrumbItem, TargetType } from '../../shared/globalEnums'
 import CustomBreadcrumb from '../CustomBreadcrumb'
-import CategoryListWithActionBar from './list/CategoryListWithActionBar'
-import CategoryProductCountLink from './CategoryProductCountLink'
-import { NO_CATEGORY_FILTER_VALUE } from 'store-domain'
-import {
-	useCreateCategoryMutation,
-	useGetCategoriesQuery,
-} from '../../api/apiStore'
+import ClassificationListWithActionBar from './list/ClassificationListWithActionBar'
+import ClassificationProductCountLink from './ClassificationProductCountLink'
+import type { ClassificationKind } from './classificationKinds'
+import { NO_VALUE_FILTER } from 'store-domain'
 import { useSee } from '../../shared/hooks/useSee'
-import { SEE } from '../../shared/seeFlags'
 
 const fullWidth = '100%'
 
@@ -78,16 +73,13 @@ const styles = {
 	},
 } satisfies StylesObject
 
-interface CategoryPageProps {
-	targetType: TargetType
-}
-
 type FormData = {
 	name: string
 	description: string
 }
 
-const CategoryPage = (_props: CategoryPageProps) => {
+/** One Classifications tab: the list with add, rename, delete and product counts. */
+const ClassificationPage = ({ kind }: { kind: ClassificationKind }) => {
 	const [formData, setFormData] = useState<FormData>({
 		name: '',
 		description: '',
@@ -98,17 +90,11 @@ const CategoryPage = (_props: CategoryPageProps) => {
 	const { canSee } = useSee()
 	const { isOpen, onOpen, onClose } = useDisclosure()
 
-	const { data: categoriesResponse = [], isLoading: isCategoriesLoading } =
-		useGetCategoriesQuery()
-	const [createCategory, { isLoading: isCategoryLoading }] =
-		useCreateCategoryMutation()
-	const categories = useMemo(
-		() => categoriesResponse ?? [],
-		[categoriesResponse],
-	)
+	const { rows, isLoading: isRowsLoading } = kind.useRows()
+	const [createRow, { isLoading: isCreating }] = kind.useCreate()
 
-	const handlePostNewCategory = async () => {
-		await createCategory({
+	const handleCreate = async () => {
+		await createRow({
 			name: formData.name.trim(),
 			description: formData.description.trim() || undefined,
 		}).unwrap()
@@ -121,7 +107,7 @@ const CategoryPage = (_props: CategoryPageProps) => {
 			<Flex sx={styles.header}>
 				<CustomBreadcrumb
 					marginTop="2rem"
-					items={breadCrumbItems[BreadCrumbItem.CATEGORIES]}
+					items={breadCrumbItems[kind.listBreadcrumb]}
 				/>
 			</Flex>
 
@@ -132,38 +118,40 @@ const CategoryPage = (_props: CategoryPageProps) => {
 				gap={{ base: 3, md: 0 }}
 			>
 				<Heading sx={styles.title} variant={'h5'}>
-					{t('components.pageHeaders.categories')}
+					{t(kind.texts.pageTitle)}
 				</Heading>
-				{canSee(SEE.categoriesAdd) && (
+				{canSee(kind.seeAdd) && (
 					<Button
 						leftIcon={<AddSquareIcon />}
 						onClick={onOpen}
 						sx={styles.addButton}
 						variant="ghost"
 					>
-						<Text sx={styles.addButtonText}>{t('common.addCategory')}</Text>
+						<Text sx={styles.addButtonText}>{t(kind.texts.add)}</Text>
 					</Button>
 				)}
 			</HStack>
 
-			{isCategoriesLoading && <Spinner />}
+			{isRowsLoading && <Spinner />}
 			<Box sx={styles.divider} />
 			<Box paddingX="1rem" paddingY="0.75rem">
-				<CategoryProductCountLink
-					categoryId={NO_CATEGORY_FILTER_VALUE}
-					label={t('category.noCategory')}
+				<ClassificationProductCountLink
+					kind={kind}
+					id={NO_VALUE_FILTER}
+					label={t(kind.texts.none)}
 				/>
 			</Box>
 
-			<CategoryListWithActionBar
-				categories={categories as Category[]}
-				isLoading={isCategoriesLoading}
+			<ClassificationListWithActionBar
+				kind={kind}
+				rows={rows}
+				isLoading={isRowsLoading}
 			/>
 
 			<Modal isOpen={isOpen} onClose={onClose} isCentered size="lg">
 				<ModalOverlay />
 				<ModalContent>
-					<ModalHeader>{t('common.addCategory')}</ModalHeader>
+					<ModalHeader>{t(kind.texts.add)}</ModalHeader>
 					<ModalCloseButton
 						size="lg"
 						sx={{
@@ -175,14 +163,14 @@ const CategoryPage = (_props: CategoryPageProps) => {
 					<ModalBody pb={6}>
 						<VStack align="stretch" spacing={4}>
 							<Input
-								placeholder={t('category.list.name')}
+								placeholder={t(kind.texts.name)}
 								value={formData.name}
 								onChange={event =>
 									setFormData(prev => ({ ...prev, name: event.target.value }))
 								}
 							/>
 							<Textarea
-								placeholder={t('category.list.description')}
+								placeholder={t(kind.texts.description)}
 								value={formData.description}
 								onChange={event =>
 									setFormData(prev => ({
@@ -193,9 +181,9 @@ const CategoryPage = (_props: CategoryPageProps) => {
 							/>
 							<Button
 								colorScheme="blue"
-								isLoading={isCategoryLoading}
+								isLoading={isCreating}
 								isDisabled={!formData.name.trim()}
-								onClick={handlePostNewCategory}
+								onClick={handleCreate}
 							>
 								{t('common.save')}
 							</Button>
@@ -207,4 +195,4 @@ const CategoryPage = (_props: CategoryPageProps) => {
 	)
 }
 
-export default CategoryPage
+export default ClassificationPage

@@ -1,23 +1,29 @@
 import { and, count, eq, inArray } from 'drizzle-orm'
 
 import { getDb, requireTenantId } from '..'
-import { hasNoCategory } from '../../shared/store-domain'
+import { isBlankId } from '../../shared/store-domain'
 import { products } from '../schema'
 
-export type CategoryProductCount = { categoryId: string | null; count: number }
+/** `groupId: null` = products without that field (no category / no brand). */
+export type ProductGroupCount = { groupId: string | null; count: number }
 
 /**
- * Products per category (`categoryId: null` = no category). `productIds` = the products the caller may see
+ * Products per category or brand. `productIds` = the products the caller may see
  * (`loadAccessibleProductIds`); null = all of the tenant's products.
  */
-export const countProductsByCategory = async (
-	tenantId: string,
-	productIds: string[] | null,
-): Promise<CategoryProductCount[]> => {
+export const countProductsByField = async ({
+	tenantId,
+	productIds,
+	field,
+}: {
+	tenantId: string
+	productIds: string[] | null
+	field: 'categoryId' | 'brandId'
+}): Promise<ProductGroupCount[]> => {
 	if (productIds?.length === 0) return []
 
 	const rows = await getDb()
-		.select({ categoryId: products.categoryId, count: count() })
+		.select({ groupId: products[field], count: count() })
 		.from(products)
 		.where(
 			and(
@@ -25,22 +31,49 @@ export const countProductsByCategory = async (
 				productIds ? inArray(products.productId, productIds) : undefined,
 			),
 		)
-		.groupBy(products.categoryId)
+		.groupBy(products[field])
 
-	// null and blank are both "no category": merge them into one row
-	const countsByCategory = new Map<string | null, number>()
+	// null and blank both mean "none": merge them into one row
+	const countsByGroup = new Map<string | null, number>()
 
 	for (const row of rows) {
-		const categoryId = hasNoCategory(row.categoryId) ? null : row.categoryId
+		const groupId = isBlankId(row.groupId) ? null : row.groupId
 
-		countsByCategory.set(
-			categoryId,
-			(countsByCategory.get(categoryId) ?? 0) + row.count,
-		)
+		countsByGroup.set(groupId, (countsByGroup.get(groupId) ?? 0) + row.count)
 	}
 
-	return [...countsByCategory].map(([categoryId, productCount]) => ({
-		categoryId,
+	return [...countsByGroup].map(([groupId, productCount]) => ({
+		groupId,
 		count: productCount,
 	}))
+}
+
+/**
+ * The ids among `ids` that at least one product of the tenant uses in `field`: the delete check for
+ * categories and brands. Shop-wide on purpose (not limited to the caller's warehouses).
+ */
+export const findUsedGroupIds = async ({
+	tenantId,
+	field,
+	ids,
+}: {
+	tenantId: string
+	field: 'categoryId' | 'brandId'
+	ids: string[]
+}): Promise<Set<string>> => {
+	if (ids.length === 0) return new Set()
+
+	const rows = await getDb()
+		.selectDistinct({ groupId: products[field] })
+		.from(products)
+		.where(
+			and(
+				eq(products.tenantId, requireTenantId(tenantId)),
+				inArray(products[field], ids),
+			),
+		)
+
+	return new Set(
+		rows.map(row => row.groupId).filter((id): id is string => Boolean(id)),
+	)
 }

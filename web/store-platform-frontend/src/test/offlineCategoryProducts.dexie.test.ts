@@ -5,7 +5,7 @@ vi.mock('../store/store', () => ({
 	default: { getState: () => ({ frontendResources: { see: [] } }) },
 }))
 
-import { NO_CATEGORY_FILTER_VALUE } from 'store-domain'
+import { NO_VALUE_FILTER } from 'store-domain'
 import { offlineDb, setSyncMeta, SYNC_META_KEYS } from '../offline/db'
 import { handleOfflineQuery } from '../offline/localHandlers'
 import { setWarehouseScopeIds } from '../shared/warehouseScope'
@@ -62,7 +62,7 @@ describe('offline category products', () => {
 		const result = await handleOfflineQuery({
 			url: 'products',
 			method: 'GET',
-			params: { category: [NO_CATEGORY_FILTER_VALUE] },
+			params: { category: [NO_VALUE_FILTER] },
 		})
 
 		if (!('data' in result)) throw new Error('offline products failed')
@@ -72,5 +72,28 @@ describe('offline category products', () => {
 			'bread',
 			'salt',
 		])
+	})
+
+	it('counts brands the same way, and refuses to delete a brand offline without queueing it', async () => {
+		await offlineDb.products.update('tea', { brandId: 'acme' } as never)
+
+		expect(
+			await handleOfflineQuery({ url: 'brands/product-counts', method: 'GET' }),
+		).toEqual({
+			data: {
+				data: expect.arrayContaining([
+					{ brandId: 'acme', count: 1 },
+					{ brandId: null, count: 2 },
+				]),
+			},
+		})
+
+		const deleteResult = await handleOfflineQuery({
+			url: 'brands/acme',
+			method: 'DELETE',
+		})
+
+		expect(deleteResult).toHaveProperty('error')
+		expect(await offlineDb.outbox.count()).toBe(0)
 	})
 })

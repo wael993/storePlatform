@@ -1,10 +1,11 @@
 # Master-data rename
 
-Inline name edit in the customer, supplier, partner, category, and project
+Inline name edit in the customer, supplier, partner, category, brand, and project
 tables (same cell as the product name). Online only. Server is authoritative.
 
 Code: `services/api-store-platform/src/shared/renameRecord.ts`,
-`rename*` in the customer / supplier / partner / category controllers,
+`rename*` in the customer / supplier / partner / category controllers and `renameBrand`
+(`apis/api.controller.ts`),
 `patchProject` for projects, FE `web/.../components/list/EditableNameCell.tsx`.
 
 ---
@@ -17,6 +18,7 @@ Code: `services/api-store-platform/src/shared/renameRecord.ts`,
 | Supplier | `PATCH /api/data/suppliers/:id/name` `{ name }` | `suppliers.add` |
 | Partner | `PATCH /api/data/partners/:id/name` `{ name }` | `partners.add` |
 | Category | `PATCH /api/data/categories/:id/name` `{ name }` | `categories.add` |
+| Brand | `PATCH /api/data/brands/:id/name` `{ name }` | `brands.add` |
 | Project | `PATCH /api/data/projects/:id` `{ name }` (existing) | `projects.add` |
 
 Customer and supplier keep `PATCH /:id` for the opening balance only. A rename

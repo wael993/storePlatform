@@ -21,7 +21,7 @@ export const RoutePaths = {
 	CUSTOMERS: withBasePath('/customers'),
 	SINGLE_CUSTOMER: withBasePath('/customers/:customerId'),
 	CATEGORIES: withBasePath('/categories'),
-	SINGLE_CATEGORY: withBasePath('/categories/:categoryId'),
+	SINGLE_CATEGORY: withBasePath('/categories/:id'),
 	SUPPLIERS: withBasePath('/suppliers'),
 	SINGLE_SUPPLIER: withBasePath('/suppliers/:supplierId'),
 	PARTNERS: withBasePath('/partners'),

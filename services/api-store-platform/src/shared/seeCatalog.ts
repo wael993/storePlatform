@@ -71,6 +71,8 @@ export const SEE = {
 	categories: 'categories',
 	categoriesAdd: 'categories.add',
 	categoriesDelete: 'categories.delete',
+	brandsAdd: 'brands.add',
+	brandsDelete: 'brands.delete',
 	partners: 'partners',
 	partnersAdd: 'partners.add',
 	partnersDelete: 'partners.delete',
@@ -216,7 +218,13 @@ export const SEE_CATALOG: SeeCatalogNode[] = [
 	{
 		id: SEE.categories,
 		tenantPage: TENANT_ACCESSIBLE_PAGE.CATEGORIES,
-		children: [{ id: SEE.categoriesAdd }, { id: SEE.categoriesDelete }],
+		children: [
+			{ id: SEE.categoriesAdd },
+			{ id: SEE.categoriesDelete },
+			// brands are a tab of the same page (Classifications)
+			{ id: SEE.brandsAdd },
+			{ id: SEE.brandsDelete },
+		],
 	},
 	{
 		id: SEE.partners,

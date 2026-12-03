@@ -1,6 +1,6 @@
 # Master-data delete
 
-Hard delete for unused product, customer, supplier, partner, category (and
+Hard delete for unused product, customer, supplier, partner, category, brand (and
 related settings entities). Server is authoritative. Confirm buttons stay
 usable online only.
 
@@ -41,7 +41,9 @@ to i18n `deleteBlock.*`.
 Product guards include invoices, buying invoices, stock movings, and
 `DailyAction.productId`. Customer / supplier guards include invoices and daily
 actions. Expense catalog delete is blocked when a daily action references the
-expense.
+expense. Category and brand delete is blocked while any product of the shop
+uses it (`products`), checked shop-wide, not per warehouse (`findUsedGroupIds`
+in `db/repos/products.ts` for brands).
 
 ---
 

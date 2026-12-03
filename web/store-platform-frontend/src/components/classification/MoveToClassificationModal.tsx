@@ -11,53 +11,49 @@ import {
 } from '@chakra-ui/react'
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import {
-	useBulkEditProductsMutation,
-	useGetCategoriesQuery,
-} from '../../api/apiStore'
+import { useBulkEditProductsMutation } from '../../api/apiStore'
 import DropdownLabel from '../DropdownLabel'
 import useCustomToast from '../common/CustomToast'
 import { getApiErrorMessage } from '../../offline/getApiErrorMessage'
+import type { ClassificationKind } from './classificationKinds'
 
-interface MoveToCategoryModalProps {
+interface MoveToClassificationModalProps {
+	kind: ClassificationKind
 	isOpen: boolean
 	onClose: () => void
 	selectedProducts: Product[]
-	/** The category the products are listed under; not offered as a target. */
-	currentCategoryId: string
+	/** The category / brand the products are listed under; not offered as a target. */
+	currentId: string
 }
 
-/** Moving only changes each product's category, through the same bulk edit as the Products page. */
-const MoveToCategoryModal = ({
+/** Moving only changes each product's category (or brand), through the same bulk edit as the Products page. */
+const MoveToClassificationModal = ({
+	kind,
 	isOpen,
 	onClose,
 	selectedProducts,
-	currentCategoryId,
-}: MoveToCategoryModalProps) => {
+	currentId,
+}: MoveToClassificationModalProps) => {
 	const { t } = useTranslation()
 	const showToast = useCustomToast()
 	const [bulkEdit, { isLoading: isMoving }] = useBulkEditProductsMutation()
-	const [targetCategoryId, setTargetCategoryId] = useState('')
-	const { data: categories = [], isLoading: isCategoriesLoading } =
-		useGetCategoriesQuery(undefined, { skip: !isOpen })
+	const [targetId, setTargetId] = useState('')
+	const { rows, isLoading: isRowsLoading } = kind.useRows()
 
 	useEffect(() => {
-		if (!isOpen) setTargetCategoryId('')
+		if (!isOpen) setTargetId('')
 	}, [isOpen])
 
-	const categoryOptions = useMemo(
+	const targetOptions = useMemo(
 		() =>
-			categories
-				.filter(category => category.categoryId !== currentCategoryId)
-				.map(category => ({
-					value: category.categoryId,
-					label: category.name,
-				})),
-		[categories, currentCategoryId],
+			rows
+				.filter(row => row.id !== currentId)
+				.map(row => ({ value: row.id, label: row.name })),
+		[rows, currentId],
 	)
 
-	const selectedOptions = categoryOptions.filter(
-		option => option.value === targetCategoryId,
+	const selectedOptions = targetOptions.filter(
+		option => option.value === targetId,
 	)
 
 	const productNameById = (productId: string) =>
@@ -68,13 +64,13 @@ const MoveToCategoryModal = ({
 		try {
 			const result = await bulkEdit({
 				productIds: selectedProducts.map(product => product.productId),
-				categoryId: targetCategoryId,
+				[kind.productField]: targetId,
 			}).unwrap()
 
 			if (result.blocked.length) {
 				showToast({
 					status: result.updated.length ? 'warning' : 'error',
-					description: t('category.move.partial', {
+					description: t(kind.texts.movePartial, {
 						count: result.updated.length,
 						blocked: result.blocked
 							.map(item => `${productNameById(item.productId)}: ${item.reason}`)
@@ -84,7 +80,7 @@ const MoveToCategoryModal = ({
 			} else {
 				showToast({
 					status: 'success',
-					description: t('category.move.success', {
+					description: t(kind.texts.moveSuccess, {
 						count: result.updated.length,
 					}),
 				})
@@ -94,7 +90,7 @@ const MoveToCategoryModal = ({
 		} catch (error) {
 			showToast({
 				status: 'error',
-				description: getApiErrorMessage(error, t('category.move.error')),
+				description: getApiErrorMessage(error, t(kind.texts.moveError)),
 			})
 		}
 	}
@@ -103,20 +99,20 @@ const MoveToCategoryModal = ({
 		<Modal isOpen={isOpen} onClose={onClose} isCentered size="md">
 			<ModalOverlay />
 			<ModalContent>
-				<ModalHeader>{t('category.move.title')}</ModalHeader>
+				<ModalHeader>{t(kind.texts.moveTitle)}</ModalHeader>
 				<ModalBody>
 					<Text fontSize="sm" mb={4}>
-						{t('category.move.hint', { count: selectedProducts.length })}
+						{t(kind.texts.moveHint, { count: selectedProducts.length })}
 					</Text>
 					<DropdownLabel
 						isSearchable
 						isSingle
-						label={t('category.move.target')}
-						placeholder={t('category.move.target')}
-						options={categoryOptions}
+						label={t(kind.texts.moveTarget)}
+						placeholder={t(kind.texts.moveTarget)}
+						options={targetOptions}
 						selectedOptions={selectedOptions}
-						onSelect={values => setTargetCategoryId(values[0] ?? '')}
-						isLoading={isCategoriesLoading}
+						onSelect={values => setTargetId(values[0] ?? '')}
+						isLoading={isRowsLoading}
 					/>
 				</ModalBody>
 				<ModalFooter>
@@ -128,9 +124,9 @@ const MoveToCategoryModal = ({
 							colorScheme="blue"
 							onClick={() => void handleMove()}
 							isLoading={isMoving}
-							isDisabled={!targetCategoryId || selectedProducts.length === 0}
+							isDisabled={!targetId || selectedProducts.length === 0}
 						>
-							{t('category.move.confirm')}
+							{t(kind.texts.moveConfirm)}
 						</Button>
 					</Flex>
 				</ModalFooter>
@@ -139,4 +135,4 @@ const MoveToCategoryModal = ({
 	)
 }
 
-export default MoveToCategoryModal
+export default MoveToClassificationModal

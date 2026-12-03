@@ -2,16 +2,16 @@ import { useEffect, useState } from 'react'
 import { Box, Flex, Heading, Spinner } from '@chakra-ui/react'
 import { Outlet, useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { NO_CATEGORY_FILTER_VALUE } from 'store-domain'
-import { useGetCategoriesQuery, useGetProductsQuery } from '../../api/apiStore'
+import { NO_VALUE_FILTER } from 'store-domain'
+import { useGetProductsQuery } from '../../api/apiStore'
 import { useSettings } from '../../shared/context/SettingsContext'
-import { BreadCrumbItem } from '../../shared/globalEnums'
 import { generateBreadcrumbs } from '../../shared/routes'
 import CustomBreadcrumb from '../CustomBreadcrumb'
 import { ListColumnConfigProvider } from '../list/columnConfig/ListColumnConfigProvider'
 import ProductListPager from '../product/ProductListPager'
 import ProductTableWithActionBar from '../product/table/ProductTableWithActionBar'
 import { useProductColumnCatalog } from '../product/table/productColumns'
+import type { ClassificationKind } from './classificationKinds'
 
 const styles = {
 	wrapper: {
@@ -35,26 +35,25 @@ const styles = {
 	},
 } satisfies StylesObject
 
-/** One category's products (or those without a category): the Products table with a fixed category filter. */
-const CategoryProductsPage = () => {
+/** Products of one category / brand (or of none): the Products table with a fixed filter. */
+const ClassificationProductsPage = ({ kind }: { kind: ClassificationKind }) => {
 	const { t } = useTranslation()
-	const { categoryId = '' } = useParams()
+	const { id = '' } = useParams()
 	const { productsPerPage } = useSettings()
 	const [currentPage, setCurrentPage] = useState(0)
 	const productColumnCatalog = useProductColumnCatalog()
 
-	const { data: categories = [] } = useGetCategoriesQuery()
+	const { rows } = kind.useRows()
 	const { data: response, isLoading } = useGetProductsQuery({
-		category: [categoryId],
+		[kind.productFilter]: [id],
 		limit: productsPerPage,
 		offset: currentPage * productsPerPage,
 	})
 
-	const isNoCategory = categoryId === NO_CATEGORY_FILTER_VALUE
-	const categoryName = isNoCategory
-		? t('category.noCategory')
-		: (categories.find(category => category.categoryId === categoryId)?.name ??
-			'')
+	const name =
+		id === NO_VALUE_FILTER
+			? t(kind.texts.none)
+			: (rows.find(row => row.id === id)?.name ?? '')
 	const totalPages = Math.ceil((response?.totalCount ?? 0) / productsPerPage)
 	// moving products away can empty the last page: step back to the new last one
 	useEffect(() => {
@@ -63,8 +62,8 @@ const CategoryProductsPage = () => {
 	}, [currentPage, totalPages])
 
 	const breadCrumbItems = generateBreadcrumbs({
-		id: categoryId,
-		name: categoryName,
+		id,
+		name,
 	})
 
 	return (
@@ -76,11 +75,11 @@ const CategoryProductsPage = () => {
 				<Box paddingX="1rem">
 					<CustomBreadcrumb
 						marginTop="2rem"
-						items={breadCrumbItems[BreadCrumbItem.CATEGORY]}
+						items={breadCrumbItems[kind.entryBreadcrumb]}
 					/>
 				</Box>
 				<Heading sx={styles.title} variant={'h5'}>
-					{categoryName}
+					{name}
 				</Heading>
 
 				{isLoading && <Spinner />}
@@ -89,7 +88,7 @@ const CategoryProductsPage = () => {
 				<ProductTableWithActionBar
 					products={(response?.products ?? []) as Product[]}
 					isLoading={isLoading}
-					moveFromCategoryId={categoryId}
+					moveFrom={{ kind, id }}
 				/>
 
 				{!isLoading && (
@@ -105,4 +104,4 @@ const CategoryProductsPage = () => {
 	)
 }
 
-export default CategoryProductsPage
+export default ClassificationProductsPage

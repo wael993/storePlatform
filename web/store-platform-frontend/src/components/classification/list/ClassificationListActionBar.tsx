@@ -8,15 +8,18 @@ import {
 import { useTranslation } from 'react-i18next'
 import { hoverFocusActiveButtonStyles } from '../../../theme/styles'
 import { useSee } from '../../../shared/hooks/useSee'
-import { SEE } from '../../../shared/seeFlags'
 import ConfirmationDialog from '../../ConfirmationDialog'
-import { useBulkDeleteCategoriesMutation } from '../../../api/apiStore'
+import { useBulkDeleteClassificationsMutation } from '../../../api/apiStore'
 import useCustomToast from '../../common/CustomToast'
 import { AsTrashIcon } from '../../../icons/Trash'
 import {
 	deleteErrorDescription,
 	useMasterBulkDelete,
 } from '../../../shared/deleteBlock'
+import type {
+	ClassificationKind,
+	ClassificationRow,
+} from '../classificationKinds'
 
 const styles = {
 	mainFlexWrapper: {
@@ -48,35 +51,37 @@ const styles = {
 	},
 } satisfies StylesObject
 
-interface CategoryListActionBarProps {
-	selectedCategorys: Category[]
+interface ClassificationListActionBarProps {
+	kind: ClassificationKind
+	selectedRows: ClassificationRow[]
 }
 
-const CategoryListActionBar = ({
-	selectedCategorys,
-}: CategoryListActionBarProps) => {
+const ClassificationListActionBar = ({
+	kind,
+	selectedRows,
+}: ClassificationListActionBarProps) => {
 	const { t } = useTranslation()
 	const { canSee } = useSee()
 	const { isOpen, onOpen, onClose } = useDisclosure()
 	const showToast = useCustomToast()
 	const [bulkDelete, { isLoading: isDeleting }] =
-		useBulkDeleteCategoriesMutation()
-	const canDelete = canSee(SEE.categoriesDelete)
-	const { deleteDisabled, deleteTooltip } =
-		useMasterBulkDelete(selectedCategorys)
+		useBulkDeleteClassificationsMutation()
+	const canDelete = canSee(kind.seeDelete)
+	const { deleteDisabled, deleteTooltip } = useMasterBulkDelete(selectedRows)
 
 	const handleDelete = async () => {
 		try {
-			const result = await bulkDelete(
-				selectedCategorys.map(category => category.categoryId),
-			).unwrap()
+			const result = await bulkDelete({
+				resource: kind.resource,
+				ids: selectedRows.map(row => row.id),
+			}).unwrap()
 
 			onClose()
 
 			if (result.deleted.length) {
 				showToast({
 					status: 'success',
-					description: t('category.deleteSelectedSuccess', {
+					description: t(kind.texts.deleteSelectedSuccess, {
 						count: result.deleted.length,
 					}),
 				})
@@ -88,7 +93,7 @@ const CategoryListActionBar = ({
 					description: deleteErrorDescription(
 						t,
 						result.blocked[0]?.reason,
-						t('category.deleteCategoryError'),
+						t(kind.texts.deleteError),
 					),
 				})
 			}
@@ -100,7 +105,7 @@ const CategoryListActionBar = ({
 				description: deleteErrorDescription(
 					t,
 					err.data?.message,
-					t('category.deleteCategoryError'),
+					t(kind.texts.deleteError),
 				),
 			})
 		}
@@ -109,7 +114,7 @@ const CategoryListActionBar = ({
 	return (
 		<Flex sx={styles.mainFlexWrapper}>
 			<Text sx={styles.text}>
-				{`${selectedCategorys.length} 	${t('common.selected')}`}
+				{`${selectedRows.length} 	${t('common.selected')}`}
 			</Text>
 			<Flex sx={styles.iconWrapper}>
 				{canDelete ? (
@@ -117,7 +122,7 @@ const CategoryListActionBar = ({
 						<span>
 							<IconButton
 								sx={styles.iconButton}
-								aria-label={t('category.deleteSelected')}
+								aria-label={t(kind.texts.deleteSelected)}
 								icon={<AsTrashIcon boxSize={5} />}
 								size="sm"
 								isDisabled={deleteDisabled}
@@ -128,9 +133,9 @@ const CategoryListActionBar = ({
 				) : null}
 			</Flex>
 			<ConfirmationDialog
-				header={t('category.deleteSelected')}
-				body={t('category.deleteSelectedConfirm', {
-					count: selectedCategorys.length,
+				header={t(kind.texts.deleteSelected)}
+				body={t(kind.texts.deleteSelectedConfirm, {
+					count: selectedRows.length,
 				})}
 				isOpen={isOpen}
 				onClose={onClose}
@@ -143,4 +148,4 @@ const CategoryListActionBar = ({
 	)
 }
 
-export default CategoryListActionBar
+export default ClassificationListActionBar

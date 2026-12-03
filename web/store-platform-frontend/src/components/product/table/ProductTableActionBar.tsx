@@ -22,7 +22,8 @@ import {
 } from '../../../shared/deleteBlock'
 import { AsEditIcon } from '../../icons/Edit'
 import BulkEditModal from '../BulkEditModal'
-import MoveToCategoryModal from '../MoveToCategoryModal'
+import MoveToClassificationModal from '../../classification/MoveToClassificationModal'
+import type { ClassificationKind } from '../../classification/classificationKinds'
 
 const styles = {
 	mainFlexWrapper: {
@@ -54,17 +55,20 @@ const styles = {
 	},
 } satisfies StylesObject
 
+/** The category / brand whose products are listed. */
+export type MoveFrom = { kind: ClassificationKind; id: string }
+
 interface ProductTableActionBarProps {
 	selectedProducts: Product[]
 	onMovementProducts: (products: Product[]) => void
-	/** Set on a category page: shows "Move to category…" for the products listed under it. */
-	moveFromCategoryId?: string
+	/** Set on a category / brand page: shows "Move to …" for the products listed under it. */
+	moveFrom?: MoveFrom
 }
 
 const ProductTableActionBar = ({
 	selectedProducts,
 	onMovementProducts,
-	moveFromCategoryId,
+	moveFrom,
 }: ProductTableActionBarProps) => {
 	const { t } = useTranslation()
 	const {
@@ -83,9 +87,9 @@ const ProductTableActionBar = ({
 		onClose: onCloseBulkEditModal,
 	} = useDisclosure()
 	const {
-		isOpen: isMoveToCategoryOpen,
-		onOpen: onOpenMoveToCategory,
-		onClose: onCloseMoveToCategory,
+		isOpen: isMoveOpen,
+		onOpen: onOpenMove,
+		onClose: onCloseMove,
 	} = useDisclosure()
 	const showToast = useCustomToast()
 	const [bulkDelete, { isLoading: isDeleting }] =
@@ -147,14 +151,14 @@ const ProductTableActionBar = ({
 			</Text>
 
 			<Flex sx={styles.iconWrapper}>
-				{canBulkEdit && moveFromCategoryId !== undefined ? (
+				{canBulkEdit && moveFrom ? (
 					<Button
 						size="sm"
 						sx={styles.iconButton}
 						isDisabled={!selectedProducts.length}
-						onClick={onOpenMoveToCategory}
+						onClick={onOpenMove}
 					>
-						{t('category.move.action')}
+						{t(moveFrom.kind.texts.moveAction)}
 					</Button>
 				) : null}
 				{canBulkEdit ? (
@@ -223,12 +227,13 @@ const ProductTableActionBar = ({
 				}
 				operationalWarehouseId={operationalWarehouseId ?? undefined}
 			/>
-			{moveFromCategoryId !== undefined ? (
-				<MoveToCategoryModal
-					isOpen={isMoveToCategoryOpen}
-					onClose={onCloseMoveToCategory}
+			{moveFrom ? (
+				<MoveToClassificationModal
+					kind={moveFrom.kind}
+					isOpen={isMoveOpen}
+					onClose={onCloseMove}
 					selectedProducts={selectedProducts}
-					currentCategoryId={moveFromCategoryId}
+					currentId={moveFrom.id}
 				/>
 			) : null}
 		</Flex>

@@ -45,8 +45,8 @@ export {
 	type WarehouseStock,
 } from './inventoryQuantity'
 export {
-	hasNoCategory,
-	NO_CATEGORY_FILTER_VALUE,
+	isBlankId,
+	NO_VALUE_FILTER,
 	PRODUCT_NAME_MAX_LENGTH,
 } from './productRules'
 export {
