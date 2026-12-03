@@ -21,6 +21,13 @@ export const RoutePaths = {
 	CUSTOMERS: withBasePath('/customers'),
 	SINGLE_CUSTOMER: withBasePath('/customers/:customerId'),
 	CATEGORIES: withBasePath('/categories'),
+	SINGLE_CATEGORY: withBasePath('/categories/:id'),
+	BRANDS: withBasePath('/brands'),
+	SINGLE_BRAND: withBasePath('/brands/:id'),
+	UNITS: withBasePath('/units'),
+	SINGLE_UNIT: withBasePath('/units/:id'),
+	EXPENSE_TYPES: withBasePath('/expense-types'),
+	SINGLE_EXPENSE_TYPE: withBasePath('/expense-types/:id'),
 	SUPPLIERS: withBasePath('/suppliers'),
 	SINGLE_SUPPLIER: withBasePath('/suppliers/:supplierId'),
 	PARTNERS: withBasePath('/partners'),
@@ -32,6 +39,7 @@ export const RoutePaths = {
 	ADD_NEW_TENANT: withBasePath('/add-new-tenant'),
 	TENANTS_LIST: withBasePath('/tenants-list'),
 	RENEWAL_REQUESTS: withBasePath('/renewal-requests'),
+	DEMO_TENANTS: withBasePath('/demo-tenants'),
 	NEWSROOM: withBasePath('/newsroom'),
 	NEWSROOM_ITEM: withBasePath('/newsroom/:releaseNoteId'),
 	NEWSROOM_RELEASE_NOTES: withBasePath('/newsroom/release-notes'),
@@ -45,6 +53,12 @@ export const RoutePaths = {
 
 export const buildRoutePath = {
 	productById: (productId: string) => withBasePath(`/products/${productId}`),
+	categoryById: (categoryId: string) =>
+		withBasePath(`/categories/${categoryId}`),
+	brandById: (brandId: string) => withBasePath(`/brands/${brandId}`),
+	unitById: (unitId: string) => withBasePath(`/units/${unitId}`),
+	expenseTypeById: (expenseId: string) =>
+		withBasePath(`/expense-types/${expenseId}`),
 	customerById: (customerId: string) =>
 		withBasePath(`/customers/${customerId}`),
 	projectById: (projectId: string) => withBasePath(`/projects/${projectId}`),
@@ -67,6 +81,9 @@ export const fullPaths = {
 	PROJECTS: RoutePaths.PROJECTS,
 	CUSTOMERS: RoutePaths.CUSTOMERS,
 	CATEGORIES: RoutePaths.CATEGORIES,
+	BRANDS: RoutePaths.BRANDS,
+	UNITS: RoutePaths.UNITS,
+	EXPENSE_TYPES: RoutePaths.EXPENSE_TYPES,
 	SUPPLIERS: RoutePaths.SUPPLIERS,
 	PARTNERS: RoutePaths.PARTNERS,
 	USERS: RoutePaths.USERS,
@@ -74,6 +91,7 @@ export const fullPaths = {
 	ADD_NEW_TENANT: RoutePaths.ADD_NEW_TENANT,
 	TENANTS_LIST: RoutePaths.TENANTS_LIST,
 	RENEWAL_REQUESTS: RoutePaths.RENEWAL_REQUESTS,
+	DEMO_TENANTS: RoutePaths.DEMO_TENANTS,
 	NEWSROOM: RoutePaths.NEWSROOM,
 	NEWSROOM_RELEASE_NOTES: RoutePaths.NEWSROOM_RELEASE_NOTES,
 	NEWSROOM_RELEASE_NOTE_NEW: RoutePaths.NEWSROOM_RELEASE_NOTE_NEW,
@@ -94,7 +112,8 @@ export const routeLabelKeys = {
 	PROJECTS: 'components.pageHeaders.projects',
 	CUSTOMERS: 'components.pageHeaders.customers',
 	CUSTOMER: 'components.pageHeaders.customer',
-	CATEGORIES: 'components.pageHeaders.categories',
+	// the page holds the Categories and Brands tabs
+	CATEGORIES: 'components.pageHeaders.classifications',
 	SUPPLIERS: 'components.pageHeaders.suppliers',
 	SUPPLIER: 'components.pageHeaders.supplier',
 	PARTNERS: 'components.pageHeaders.partners',
@@ -106,6 +125,7 @@ export const routeLabelKeys = {
 	ADD_NEW_TENANT: 'navigation.addTenant',
 	TENANTS_LIST: 'tenants.title',
 	RENEWAL_REQUESTS: 'tenants.renewalRequests',
+	DEMO_TENANTS: 'demoTenants.title',
 	NEWSROOM: 'newsroom.title',
 	NEWSROOM_RELEASE_NOTES: 'newsroom.releaseNotes',
 	NEWSROOM_RELEASE_NOTE_NEW: 'newsroom.createNew',
@@ -125,6 +145,9 @@ export const getRouteLabel = (path: string, fallback = '') => {
 		[RoutePaths.PROJECTS]: routeLabelKeys.PROJECTS,
 		[RoutePaths.CUSTOMERS]: routeLabelKeys.CUSTOMERS,
 		[RoutePaths.CATEGORIES]: routeLabelKeys.CATEGORIES,
+		[RoutePaths.BRANDS]: routeLabelKeys.CATEGORIES,
+		[RoutePaths.UNITS]: routeLabelKeys.CATEGORIES,
+		[RoutePaths.EXPENSE_TYPES]: routeLabelKeys.CATEGORIES,
 		[RoutePaths.SUPPLIERS]: routeLabelKeys.SUPPLIERS,
 		[RoutePaths.PARTNERS]: routeLabelKeys.PARTNERS,
 		[RoutePaths.USERS]: routeLabelKeys.USERS,
@@ -133,6 +156,7 @@ export const getRouteLabel = (path: string, fallback = '') => {
 		[RoutePaths.ADD_NEW_TENANT]: routeLabelKeys.ADD_NEW_TENANT,
 		[RoutePaths.TENANTS_LIST]: routeLabelKeys.TENANTS_LIST,
 		[RoutePaths.RENEWAL_REQUESTS]: routeLabelKeys.RENEWAL_REQUESTS,
+		[RoutePaths.DEMO_TENANTS]: routeLabelKeys.DEMO_TENANTS,
 		[RoutePaths.NEWSROOM]: routeLabelKeys.NEWSROOM,
 		[RoutePaths.NEWSROOM_RELEASE_NOTES]: routeLabelKeys.NEWSROOM_RELEASE_NOTES,
 		[RoutePaths.NEWSROOM_SETTINGS]: routeLabelKeys.NEWSROOM_SETTINGS,
@@ -461,6 +485,20 @@ export const generateBreadcrumbs = (params?: BreadcrumbParams) => {
 			isCurrentPage: true,
 		},
 	]
+	const demoTenants: BreadcrumbItem[] = [
+		{
+			id: 'store-platform',
+			name: t(routeLabelKeys.STORE_PLATFORM),
+			href: fullPaths.ADD_NEW_TENANT,
+			isCurrentPage: false,
+		},
+		{
+			id: 'demo-tenants',
+			name: t(routeLabelKeys.DEMO_TENANTS),
+			href: fullPaths.DEMO_TENANTS,
+			isCurrentPage: true,
+		},
+	]
 	const newsroom: BreadcrumbItem[] = [
 		{
 			id: 'newsroom',
@@ -524,6 +562,128 @@ export const generateBreadcrumbs = (params?: BreadcrumbParams) => {
 			id: 'newsroom-settings',
 			name: t(routeLabelKeys.NEWSROOM_SETTINGS),
 			href: fullPaths.NEWSROOM_SETTINGS,
+			isCurrentPage: true,
+		},
+	]
+	const category: BreadcrumbItem[] = [
+		{
+			id: 'store-platform',
+			name: t(routeLabelKeys.STORE_PLATFORM),
+			href: fullPaths.ROOT,
+			isCurrentPage: false,
+		},
+		{
+			id: 'categories',
+			name: t(routeLabelKeys.CATEGORIES),
+			href: fullPaths.CATEGORIES,
+			isCurrentPage: false,
+		},
+		{
+			id: 'category',
+			name: name ?? '',
+			href: id ? buildRoutePath.categoryById(id) : '',
+			isCurrentPage: true,
+		},
+	]
+	const brands: BreadcrumbItem[] = [
+		{
+			id: 'store-platform',
+			name: t(routeLabelKeys.STORE_PLATFORM),
+			href: fullPaths.ROOT,
+			isCurrentPage: false,
+		},
+		{
+			id: 'brands',
+			name: t(routeLabelKeys.CATEGORIES),
+			href: fullPaths.BRANDS,
+			isCurrentPage: true,
+		},
+	]
+	const brand: BreadcrumbItem[] = [
+		{
+			id: 'store-platform',
+			name: t(routeLabelKeys.STORE_PLATFORM),
+			href: fullPaths.ROOT,
+			isCurrentPage: false,
+		},
+		{
+			id: 'brands',
+			name: t(routeLabelKeys.CATEGORIES),
+			href: fullPaths.BRANDS,
+			isCurrentPage: false,
+		},
+		{
+			id: 'brand',
+			name: name ?? '',
+			href: id ? buildRoutePath.brandById(id) : '',
+			isCurrentPage: true,
+		},
+	]
+	const units: BreadcrumbItem[] = [
+		{
+			id: 'store-platform',
+			name: t(routeLabelKeys.STORE_PLATFORM),
+			href: fullPaths.ROOT,
+			isCurrentPage: false,
+		},
+		{
+			id: 'units',
+			name: t(routeLabelKeys.CATEGORIES),
+			href: fullPaths.UNITS,
+			isCurrentPage: true,
+		},
+	]
+	const unit: BreadcrumbItem[] = [
+		{
+			id: 'store-platform',
+			name: t(routeLabelKeys.STORE_PLATFORM),
+			href: fullPaths.ROOT,
+			isCurrentPage: false,
+		},
+		{
+			id: 'units',
+			name: t(routeLabelKeys.CATEGORIES),
+			href: fullPaths.UNITS,
+			isCurrentPage: false,
+		},
+		{
+			id: 'unit',
+			name: name ?? '',
+			href: id ? buildRoutePath.unitById(id) : '',
+			isCurrentPage: true,
+		},
+	]
+	const expenseTypes: BreadcrumbItem[] = [
+		{
+			id: 'store-platform',
+			name: t(routeLabelKeys.STORE_PLATFORM),
+			href: fullPaths.ROOT,
+			isCurrentPage: false,
+		},
+		{
+			id: 'expense-types',
+			name: t(routeLabelKeys.CATEGORIES),
+			href: fullPaths.EXPENSE_TYPES,
+			isCurrentPage: true,
+		},
+	]
+	const expenseType: BreadcrumbItem[] = [
+		{
+			id: 'store-platform',
+			name: t(routeLabelKeys.STORE_PLATFORM),
+			href: fullPaths.ROOT,
+			isCurrentPage: false,
+		},
+		{
+			id: 'expense-types',
+			name: t(routeLabelKeys.CATEGORIES),
+			href: fullPaths.EXPENSE_TYPES,
+			isCurrentPage: false,
+		},
+		{
+			id: 'expense-type',
+			name: name ?? '',
+			href: id ? buildRoutePath.expenseTypeById(id) : '',
 			isCurrentPage: true,
 		},
 	]
@@ -606,6 +766,13 @@ export const generateBreadcrumbs = (params?: BreadcrumbParams) => {
 		project,
 		customers,
 		categories,
+		category,
+		brands,
+		brand,
+		units,
+		unit,
+		expenseTypes,
+		expenseType,
 		customer,
 		suppliers,
 		supplier,
@@ -617,6 +784,7 @@ export const generateBreadcrumbs = (params?: BreadcrumbParams) => {
 		addNewTenant,
 		tenantsList,
 		renewalRequests,
+		demoTenants,
 		newsroom,
 		newsroomReleaseNotes,
 		newsroomReleaseNoteEditor,

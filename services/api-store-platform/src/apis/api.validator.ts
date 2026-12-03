@@ -150,52 +150,6 @@ export class PlatformValidator {
 		}
 	}
 
-	protected validateBudgetOverview(
-		req: express.Request,
-		res: express.Response,
-		next: express.NextFunction,
-	): void {
-		const { entityType, id } = req.params
-
-		try {
-			if (!entityType) {
-				throw new RequiredParameterMissingError(
-					ERROR_CODES.VALIDATION.REQUIRED_FIELD_MISSING,
-					'Entity type is required.',
-				)
-			}
-
-			if (!id) {
-				throw new RequiredParameterMissingError(
-					ERROR_CODES.VALIDATION.REQUIRED_FIELD_MISSING,
-					'Id is required.',
-				)
-			}
-
-			if (
-				!Object.values(['customer', 'supplier', 'partner', 'product']).includes(
-					entityType,
-				)
-			) {
-				throw new RequiredParameterMissingError(
-					ERROR_CODES.VALIDATION.REQUIRED_FIELD_MISSING,
-					'Invalid entity type.',
-				)
-			}
-
-			if (!id || !String(id).trim()) {
-				throw new RequiredParameterMissingError(
-					ERROR_CODES.VALIDATION.REQUIRED_FIELD_MISSING,
-					'Id is required.',
-				)
-			}
-
-			next()
-		} catch (err: any) {
-			handleError(err, 400, res)
-		}
-	}
-
 	protected validateDeleteDailyAction(
 		req: express.Request,
 		res: express.Response,

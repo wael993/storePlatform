@@ -1,5 +1,6 @@
 import { BuyingInvoice } from '../models/BuyingInvoices'
 import { pgFind } from '../db/filterQuery'
+import { findUsedExpenseKeys } from '../db/repos/dailyActions'
 import { CashLedgerEntry } from '../models/CashLedgerEntry'
 import { DailyAction } from '../models/DailyAction'
 import { Employee } from '../models/Employee'
@@ -36,42 +37,60 @@ export const stampDeleteAvailability = <T extends object>(
 		}
 	})
 
-const markFirst = (
-	blocked: Map<string, string>,
-	id: string | undefined,
-	reason: string,
-) => {
-	if (id && !blocked.has(id)) blocked.set(id, reason)
-}
-
-const currencyQuery = (ids: string[]) => ({
+const invoiceInCurrency = (currencyId: string) => ({
 	$or: [
-		{ invoiceCurrencyId: { $in: ids } },
-		{ 'currencyAmounts.currencyId': { $in: ids } },
-		{ 'tenders.currencyId': { $in: ids } },
+		{ invoiceCurrencyId: currencyId },
+		{ 'currencyAmounts.currencyId': currencyId },
+		{ 'tenders.currencyId': currencyId },
 	],
 })
 
-type CurrencyRow = {
-	invoiceCurrencyId?: string
-	currencyAmounts?: Array<{ currencyId?: string }>
-	tenders?: Array<{ currencyId?: string }>
-}
+// Checked in this order; the first source that uses the currency is the reason shown.
+const CURRENCY_USES = [
+	{
+		model: Invoice,
+		filter: invoiceInCurrency,
+		reason: DeleteBlockReason.invoice,
+	},
+	{
+		model: BuyingInvoice,
+		filter: invoiceInCurrency,
+		reason: DeleteBlockReason.buyingInvoice,
+	},
+	{
+		model: DailyAction,
+		filter: (currencyId: string) => ({ currencyId }),
+		reason: DeleteBlockReason.dailyAction,
+	},
+	{
+		model: CashLedgerEntry,
+		filter: (currencyId: string) => ({ currencyId }),
+		reason: DeleteBlockReason.cashLedger,
+	},
+	{
+		model: Employee,
+		filter: (currencyId: string) => ({
+			$or: [
+				{ 'salaries.currencyId': currencyId },
+				{ 'payouts.currencyId': currencyId },
+			],
+		}),
+		reason: DeleteBlockReason.employee,
+	},
+]
 
-const markCurrencyRow = (
-	blocked: Map<string, string>,
-	row: CurrencyRow,
-	reason: string,
-) => {
-	markFirst(blocked, row.invoiceCurrencyId, reason)
+const findCurrencyUse = async (tenantId: string, currencyId: string) => {
+	for (const use of CURRENCY_USES) {
+		// one id, no child rows: "is it used at all", not the whole history (PERF-BAL-1)
+		const [row] = await pgFind(use.model, tenantId, use.filter(currencyId), {
+			select: '_id',
+			limit: 1,
+		})
 
-	for (const amount of row.currencyAmounts ?? []) {
-		markFirst(blocked, amount.currencyId, reason)
+		if (row) return use.reason
 	}
 
-	for (const tender of row.tenders ?? []) {
-		markFirst(blocked, tender.currencyId, reason)
-	}
+	return null
 }
 
 export const findCurrencyDeleteBlocks = async (
@@ -81,64 +100,10 @@ export const findCurrencyDeleteBlocks = async (
 	const ids = [...new Set(currencyIds.filter(Boolean))]
 	const blocked = new Map<string, string>()
 
-	if (ids.length === 0) return blocked
+	for (const currencyId of ids) {
+		const reason = await findCurrencyUse(tenantId, currencyId)
 
-	const [invoices, buying, actions, ledger, employees] = await Promise.all([
-		pgFind(Invoice, tenantId, currencyQuery(ids), {
-			select: { invoiceCurrencyId: 1, currencyAmounts: 1, tenders: 1 },
-		}) as unknown as Promise<CurrencyRow[]>,
-		pgFind(BuyingInvoice, tenantId, currencyQuery(ids), {
-			select: { invoiceCurrencyId: 1, currencyAmounts: 1, tenders: 1 },
-		}) as unknown as Promise<CurrencyRow[]>,
-		pgFind(
-			DailyAction,
-			tenantId,
-			{ currencyId: { $in: ids } },
-			{ select: { currencyId: 1 } },
-		),
-		pgFind(
-			CashLedgerEntry,
-			tenantId,
-			{ currencyId: { $in: ids } },
-			{ select: { currencyId: 1 } },
-		),
-		pgFind(
-			Employee,
-			tenantId,
-			{
-				$or: [
-					{ 'salaries.currencyId': { $in: ids } },
-					{ 'payouts.currencyId': { $in: ids } },
-				],
-			},
-			{ select: { salaries: 1, payouts: 1 } },
-		),
-	])
-
-	for (const row of invoices) {
-		markCurrencyRow(blocked, row, DeleteBlockReason.invoice)
-	}
-
-	for (const row of buying) {
-		markCurrencyRow(blocked, row, DeleteBlockReason.buyingInvoice)
-	}
-
-	for (const row of actions) {
-		markFirst(blocked, row.currencyId, DeleteBlockReason.dailyAction)
-	}
-
-	for (const row of ledger) {
-		markFirst(blocked, row.currencyId, DeleteBlockReason.cashLedger)
-	}
-
-	for (const employee of employees) {
-		for (const salary of employee.salaries ?? []) {
-			markFirst(blocked, salary.currencyId, DeleteBlockReason.employee)
-		}
-
-		for (const payout of employee.payouts ?? []) {
-			markFirst(blocked, payout.currencyId, DeleteBlockReason.employee)
-		}
+		if (reason) blocked.set(currencyId, reason)
 	}
 
 	return blocked
@@ -159,17 +124,7 @@ export const findExpenseDeleteBlocks = async (
 
 	if (keys.length === 0) return blocked
 
-	const actions = await pgFind(
-		DailyAction,
-		tenantId,
-		{ expenseId: { $in: keys } },
-		{ select: { expenseId: 1 } },
-	)
-	const used = new Set(
-		actions
-			.map(action => action.expenseId)
-			.filter((id): id is string => Boolean(id)),
-	)
+	const used = await findUsedExpenseKeys(tenantId, keys)
 
 	for (const expense of expenses) {
 		if (

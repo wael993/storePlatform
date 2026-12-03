@@ -1,12 +1,8 @@
 import crypto from 'crypto'
-import { ALL_TENANTS, inTransaction } from '../../db'
+import { ALL_TENANTS, inTransaction, isUniqueViolation } from '../../db'
 import { insertDoc } from '../../db/docs'
-import {
-	pgDeleteMany,
-	pgFind,
-	pgFindOne,
-	pgFindOneAndUpdate,
-} from '../../db/filterQuery'
+import { deleteTenantRows } from '../../db/repos/tenants'
+import { pgFind, pgFindOne, pgFindOneAndUpdate } from '../../db/filterQuery'
 import bcrypt from 'bcrypt'
 import { v4 as uuidv4 } from 'uuid'
 
@@ -14,21 +10,26 @@ import {
 	AuthorizationError,
 	BusinessLogicError,
 } from '../../middleware/errorHandler'
-import { Inventory } from '../../models/Inventory'
-import { Invoice } from '../../models/Invoice'
-import { Project } from '../../models/Project'
-import { Product } from '../../models/Products'
-import { Report } from '../../models/Report'
-import RefreshToken from '../../models/RefreshToken'
 import Tenant, { ITenant } from '../../models/Tenant'
 import User, { IUser } from '../../models/User'
 import { Warehouse } from '../../models/Warehaus'
-import SubscriptionRenewalRequest from '../../models/SubscriptionRenewalRequest'
+import { redisCache } from '../../shared/cache/redisCache'
+import logger from '../../shared/logger/logger'
 import { ERROR_CODES } from '../../shared/errorCodes'
 import DocumentController from '../../shared/documents/documentController'
 import { getTenantPermissions } from '../../shared/Permissions'
 import {
+	DEMO_DOMAIN_SUFFIX,
+	DEMO_SHOP_CODE_PATTERN,
+	DEMO_SHOP_TYPE,
+	DEMO_TRIAL_DAYS,
+	demoOwnerEmail,
+	DemoShopType,
+} from '../../shared/constants/tenant.constants'
+import {
 	DEFAULT_TENANT_ACCESSIBLE_PAGES,
+	DEMO_ACCESSIBLE_PAGES,
+	DEMO_EXCLUDED_PAGES,
 	sanitizeAccessiblePages,
 	TENANT_ACCESSIBLE_PAGE,
 } from '../../shared/constants/tenantAccessiblePages'
@@ -60,8 +61,18 @@ import {
 } from '../../utils/authValidation'
 import { mapTenantSummary } from '../mappings/mapper'
 import {
+	DEMO_OWNER_FIRST_NAME,
+	DEMO_OWNER_LAST_NAME,
+	DemoShopControllers,
+	DemoShopOwner,
+	seedDemoShop,
+} from './demoShop'
+import {
 	AddTenantRequestBody,
 	AddTenantResponse,
+	CreateDemoTenantRequestBody,
+	CreateDemoTenantResponse,
+	DemoTenantSummary,
 	InviteTenantUserRequestBody,
 	InviteTenantUserResponse,
 	RequestContext,
@@ -70,7 +81,13 @@ import {
 	UpdateTenantRequestBody,
 	UpdateTenantUserRequestBody,
 } from '../../shared/types'
-import { createSubscription } from '../../shared/subscription/lifecycle'
+import {
+	businessDayAfter,
+	createSubscription,
+	createSubscriptionEndingOn,
+	TenantSubscription,
+} from '../../shared/subscription/lifecycle'
+import { businessDayKey } from '../../shared/store-domain'
 import {
 	getSubscriptionConfig,
 	syncTenantSubscription,
@@ -102,8 +119,102 @@ type TenantUserLean = {
 	}
 }
 
+type DemoTenantRequest = {
+	name: string
+	shopCode: string
+	password: string
+	shopType: DemoShopType
+	endsOn: string
+}
+
+const TENANT_NAME_MAX_LENGTH = 100
+const CALENDAR_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/
+
+const trimmedText = (value: unknown): string =>
+	typeof value === 'string' ? value.trim() : ''
+
+const isDemoShopType = (value: string): value is DemoShopType =>
+	(Object.values(DEMO_SHOP_TYPE) as string[]).includes(value)
+
+/** `YYYY-MM-DD` that is a real date (not 2026-02-31). */
+const isCalendarDate = (value: string): boolean =>
+	CALENDAR_DATE_PATTERN.test(value) &&
+	!Number.isNaN(Date.parse(`${value}T00:00:00Z`)) &&
+	new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) === value
+
+const invalidField = (message: string) =>
+	new BusinessLogicError(
+		ERROR_CODES.VALIDATION.FIELD_IN_NOT_VALID_FORMAT,
+		message,
+	)
+
+const parseDemoTenantRequest = (
+	body: CreateDemoTenantRequestBody,
+	now: Date,
+): DemoTenantRequest => {
+	const name = trimmedText(body.name)
+	const shopCode = trimmedText(body.shopCode).toLowerCase()
+	const shopType = trimmedText(body.shopType)
+	const password = typeof body.password === 'string' ? body.password : ''
+
+	if (!name || !shopCode || !shopType || !password) {
+		throw new BusinessLogicError(
+			ERROR_CODES.VALIDATION.REQUIRED_FIELD_MISSING,
+			'Shop name, shop code, password, and shop type are required.',
+		)
+	}
+
+	if (!DEMO_SHOP_CODE_PATTERN.test(shopCode)) {
+		throw invalidField('Shop code: 3 to 30 characters, a-z, 0-9 and -.')
+	}
+
+	if (`${name} (${shopCode})`.length > TENANT_NAME_MAX_LENGTH) {
+		throw invalidField('Shop name is too long.')
+	}
+
+	if (!isDemoShopType(shopType)) {
+		throw invalidField('Unknown shop type.')
+	}
+
+	const passwordError = validatePasswordStrength(password)
+
+	if (passwordError) {
+		throw new BusinessLogicError(
+			ERROR_CODES.VALIDATION.WEAK_PASSWORD,
+			passwordError,
+		)
+	}
+
+	const { timeZone } = getSubscriptionConfig()
+	const today = businessDayAfter(now, 0, timeZone)
+	const endsOn =
+		trimmedText(body.endsOn) || businessDayAfter(now, DEMO_TRIAL_DAYS, timeZone)
+
+	// string order is date order for YYYY-MM-DD
+	if (!isCalendarDate(endsOn) || endsOn <= today) {
+		throw invalidField('End date must be a date after today.')
+	}
+
+	return { name, shopCode, password, shopType, endsOn }
+}
+
 export default class TenantController {
+	private demoShopControllers?: DemoShopControllers
+
 	constructor(private documentController: DocumentController) {}
+
+	/** Wired in `createApp` once the write controllers exist (same pattern as ProductController's setters). */
+	public setDemoShopControllers(controllers: DemoShopControllers): void {
+		this.demoShopControllers = controllers
+	}
+
+	private requireDemoShopControllers(): DemoShopControllers {
+		if (!this.demoShopControllers) {
+			throw new Error('Demo shop controllers are not wired (createApp).')
+		}
+
+		return this.demoShopControllers
+	}
 
 	private mapTenantUser(user: TenantUserLean): TenantUserSummary {
 		return {
@@ -422,6 +533,16 @@ export default class TenantController {
 				)
 			}
 
+			if (
+				tenant.isDemo &&
+				sanitizedPages.some(page => DEMO_EXCLUDED_PAGES.includes(page))
+			) {
+				throw new BusinessLogicError(
+					ERROR_CODES.BUSINESS_LOGIC.DEMO_TENANT_NOT_ALLOWED,
+					'Invoice AI and Backup cannot be enabled for a demo tenant.',
+				)
+			}
+
 			updates.accessiblePages = sanitizedPages
 		}
 
@@ -500,6 +621,14 @@ export default class TenantController {
 				throw new BusinessLogicError(
 					ERROR_CODES.AUTHORIZATION.FORBIDDEN,
 					permissions.reason || 'Tenant settings cannot be modified.',
+				)
+			}
+
+			// demos are online only (docs/architecture/product-inventory-offline.md)
+			if (tenant.isDemo && requestBody.offlineEnabled) {
+				throw new BusinessLogicError(
+					ERROR_CODES.BUSINESS_LOGIC.DEMO_TENANT_NOT_ALLOWED,
+					'Offline cannot be enabled for a demo tenant.',
 				)
 			}
 
@@ -587,20 +716,191 @@ export default class TenantController {
 			)
 		}
 
-		await inTransaction(undefined, async tx => {
-			for (const model of [
-				User,
-				RefreshToken,
-				Product,
-				Project,
-				Invoice,
-				Inventory,
-				Report,
-				SubscriptionRenewalRequest,
-				Tenant,
-			]) {
-				await pgDeleteMany(model, tenantId, {}, tx)
+		await deleteTenantRows(tenantId)
+		await redisCache.invalidate(tenantId)
+	}
+
+	/** Rows of the superadmin demo page, ending soonest first. */
+	public async listDemoTenants(
+		requestContext: RequestContext,
+	): Promise<DemoTenantSummary[]> {
+		await ensureSuperAdmin(requestContext)
+
+		const demos = await pgFind<ITenant>(Tenant, ALL_TENANTS, { isDemo: true })
+		const { timeZone } = getSubscriptionConfig()
+
+		return demos
+			.filter(demo => demo.subscription)
+			.map(demo => {
+				const subscription = demo.subscription as TenantSubscription
+
+				return {
+					tenantId: demo.tenantId,
+					name: demo.name,
+					email: demoOwnerEmail(demo.domain),
+					shopType: demo.shopType ?? '',
+					endsOn: businessDayKey(subscription.renewalDate, timeZone),
+					remainingDays: toView(subscription).remainingDays,
+				}
+			})
+			.sort((left, right) => left.endsOn.localeCompare(right.endsOn))
+	}
+
+	/** Superadmin delete from the demo page: refuses anything that is not a demo. */
+	public async deleteDemoTenant(
+		tenantId: string,
+		requestContext: RequestContext,
+	): Promise<void> {
+		await ensureSuperAdmin(requestContext)
+
+		const tenant = await pgFindOne<ITenant>(Tenant, tenantId)
+
+		if (!tenant?.isDemo) {
+			throw new BusinessLogicError(
+				ERROR_CODES.BUSINESS_LOGIC.NOT_A_DEMO_TENANT,
+				'Only a demo tenant can be deleted here.',
+			)
+		}
+
+		await this.deleteTenant(tenantId, requestContext)
+	}
+
+	/**
+	 * Creates a demo shop filled with its type's sample data (docs/backlog/demo-tenant.md).
+	 * Tenant and owner are one transaction; the sample data runs through the real write
+	 * paths, each with its own transaction, so a failure there deletes the new tenant.
+	 */
+	public async createDemoTenant(
+		requestBody: CreateDemoTenantRequestBody,
+		requestContext: RequestContext,
+	): Promise<CreateDemoTenantResponse> {
+		await ensureSuperAdmin(requestContext)
+
+		const now = new Date()
+		const demo = parseDemoTenantRequest(requestBody, now)
+		const domain = `${demo.shopCode}${DEMO_DOMAIN_SUFFIX}`
+		const owner = {
+			tenantId: uuidv4(),
+			tenantName: `${demo.name} (${demo.shopCode})`,
+			userId: uuidv4(),
+			email: demoOwnerEmail(domain),
+		}
+		const codeTaken = new BusinessLogicError(
+			ERROR_CODES.BUSINESS_LOGIC.DEMO_SHOP_CODE_TAKEN,
+			'A tenant with this shop code already exists.',
+		)
+		const existingTenant = await pgFindOne(Tenant, ALL_TENANTS, {
+			$or: [{ name: owner.tenantName }, { domain }],
+		})
+
+		if (existingTenant) throw codeTaken
+
+		try {
+			await this.insertDemoTenantAndOwner({
+				demo,
+				owner,
+				domain,
+				now,
+				createdByUserId: requestContext.userId ?? '',
+			})
+		} catch (error: unknown) {
+			// a double-click passes the check above twice; the unique domain stops the second
+			if (isUniqueViolation(error)) throw codeTaken
+
+			throw error
+		}
+
+		try {
+			await seedDemoShop({
+				owner,
+				shopType: demo.shopType,
+				controllers: this.requireDemoShopControllers(),
+			})
+		} catch (seedError: unknown) {
+			// the seed error is the one to report: a failed cleanup must not replace it
+			try {
+				await deleteTenantRows(owner.tenantId)
+			} catch (cleanupError: unknown) {
+				logger.error(
+					`Removing a half-filled demo failed (${cleanupError instanceof Error ? cleanupError.name : 'unknown'}); delete it from the demo list.`,
+					{ tenantId: owner.tenantId },
+				)
 			}
+
+			throw seedError
+		}
+
+		return {
+			tenantId: owner.tenantId,
+			name: owner.tenantName,
+			email: owner.email,
+			shopType: demo.shopType,
+			endsOn: demo.endsOn,
+		}
+	}
+
+	private async insertDemoTenantAndOwner({
+		demo,
+		owner,
+		domain,
+		now,
+		createdByUserId,
+	}: {
+		demo: DemoTenantRequest
+		owner: DemoShopOwner
+		domain: string
+		now: Date
+		createdByUserId: string
+	}): Promise<void> {
+		const hashedPassword = await bcrypt.hash(demo.password, 10)
+
+		await inTransaction(undefined, async tx => {
+			await insertDoc(
+				Tenant,
+				{
+					tenantId: owner.tenantId,
+					name: owner.tenantName,
+					domain,
+					status: 'active',
+					isDemo: true,
+					shopType: demo.shopType,
+					offlineEnabled: false,
+					accessiblePages: [...DEMO_ACCESSIBLE_PAGES],
+					// the sample data is the catalog: no import wizard on top of the demo guide
+					productImport: { status: 'SKIPPED' },
+					subscription: createSubscriptionEndingOn(
+						demo.endsOn,
+						now,
+						getSubscriptionConfig(),
+					),
+				},
+				tx,
+			)
+
+			await insertDoc(
+				User,
+				{
+					tenantId: owner.tenantId,
+					userId: owner.userId,
+					displayName: `${DEMO_OWNER_FIRST_NAME} ${DEMO_OWNER_LAST_NAME}`,
+					user: {
+						firstName: DEMO_OWNER_FIRST_NAME,
+						lastName: DEMO_OWNER_LAST_NAME,
+					},
+					email: owner.email,
+					password: hashedPassword,
+					role: 'owner',
+					avatarColorId: Math.floor(Math.random() * 1000000),
+					// same shape as addTenant: the owner record names its owner
+					createdBy: {
+						_id: createdByUserId,
+						displayName: `${DEMO_OWNER_FIRST_NAME} ${DEMO_OWNER_LAST_NAME}`,
+						role: 'owner',
+						createdAt: now,
+					},
+				},
+				tx,
+			)
 		})
 	}
 
@@ -643,6 +943,13 @@ export default class TenantController {
 
 		const normalizedDomain = tenantDomain.trim().toLowerCase()
 		const normalizedOwnerEmail = ownerEmail.trim().toLowerCase()
+
+		if (normalizedDomain.endsWith(DEMO_DOMAIN_SUFFIX)) {
+			throw new BusinessLogicError(
+				ERROR_CODES.BUSINESS_LOGIC.DEMO_DOMAIN_RESERVED,
+				'Domains ending in .demo are reserved for demo tenants.',
+			)
+		}
 
 		if (getEmailDomain(normalizedOwnerEmail) !== normalizedDomain) {
 			throw new BusinessLogicError(
@@ -740,7 +1047,10 @@ export default class TenantController {
 			getLatestRequest(tenantContext.tenantId),
 		])
 		const canRequestRenewal =
-			canRole && !pending && Boolean(view && (view.warning || view.expired))
+			canRole &&
+			!tenant.isDemo &&
+			!pending &&
+			Boolean(view && (view.warning || view.expired))
 
 		return {
 			subscription: view ? { ...view, canRequestRenewal } : null,

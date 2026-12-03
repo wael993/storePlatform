@@ -377,7 +377,7 @@
 			"dashboardDescription": "Geschäftsübersicht mit KPIs und Aktivität.",
 			"suppliersDescription": "Lieferantenverzeichnis und Details.",
 			"customersDescription": "Kundenverzeichnis und Details.",
-			"categoriesDescription": "Produktkategorieverzeichnis.",
+			"categoriesDescription": "Produktkategorien und Marken.",
 			"partnersDescription": "Partnerverzeichnis und Details.",
 			"projectsDescription": "Projektverzeichnis und Details.",
 			"inventoryDescription": "Bestands- und Inventarverfolgung.",
@@ -402,18 +402,15 @@
 		"emailPlaceholder": "you@example.com",
 		"password": "Passwort",
 		"passwordPlaceholder": "Geben Sie Ihr Passwort ein",
-		"forgotPassword": "Passwort vergessen?",
 		"signingIn": "Anmeldung läuft...",
 		"signIn": "Anmelden",
 		"inactiveTenant": "Mandant ist inaktiv. Wenden Sie sich an den Plattformadministrator.",
 		"validationError": "Bitte prüfen Sie E-Mail und Passwortformat und versuchen Sie es erneut.",
 		"emailRequired": "Bitte geben Sie Ihre E-Mail-Adresse ein.",
-		"emailRequiredFirst": "Bitte geben Sie zuerst Ihre E-Mail-Adresse ein.",
 		"emailInvalid": "Bitte geben Sie eine gültige E-Mail-Adresse ein (z. B. user@example.com).",
 		"passwordMinLength": "Das Passwort muss mindestens 8 Zeichen lang sein.",
 		"tooManyAttempts": "Zu viele Anmeldeversuche. Bitte versuchen Sie es nach 1 Minute erneut.",
-		"invalidCredentials": "Ungültige E-Mail-Adresse oder ungültiges Passwort.",
-		"resetSent": "Link zum Zurücksetzen des Passworts wurde an Ihre E-Mail gesendet."
+		"invalidCredentials": "Ungültige E-Mail-Adresse oder ungültiges Passwort."
 	},
 	"pagination": {
 		"previous": "Zurück",
@@ -596,9 +593,15 @@
 				"dashboard_online_click": "Online anklicken",
 				"dashboard_cashTotal": "Gesamtes Bargeld sehen",
 				"dashboard_cashTotal_click": "Gesamtes Bargeld anklicken",
-				"categories": "Kategorien sehen",
+				"categories": "Klassifizierungen sehen",
 				"categories_add": "Kategorien hinzufügen",
 				"categories_delete": "Kategorien löschen",
+				"brands_add": "Marken hinzufügen und umbenennen",
+				"brands_delete": "Marken löschen",
+				"units_add": "Einheiten hinzufügen und umbenennen",
+				"units_delete": "Einheiten löschen",
+				"expenses_add": "Ausgabenarten umbenennen",
+				"expenses_delete": "Ausgabenarten löschen",
 				"partners": "Partner sehen",
 				"partners_add": "Partner hinzufügen",
 				"partners_delete": "Partner löschen",
@@ -719,7 +722,7 @@
 		"list": {
 			"name": "Kategoriename",
 			"description": "Beschreibung",
-			"createdAt": "Erstellt am"
+			"productCount": "Produkte"
 		},
 		"deleteCategory": "Kategorie löschen",
 		"deleteCategoryConfirm": "Diese Kategorie wird dauerhaft gelöscht. Dies kann nicht rückgängig gemacht werden.",
@@ -727,7 +730,91 @@
 		"deleteCategoryError": "Diese Kategorie konnte nicht gelöscht werden.",
 		"deleteSelected": "Ausgewählte Kategorien löschen",
 		"deleteSelectedConfirm": "{{count}} Kategorien werden dauerhaft gelöscht. Dies kann nicht rückgängig gemacht werden.",
-		"deleteSelectedSuccess": "{{count}} Kategorien gelöscht."
+		"deleteSelectedSuccess": "{{count}} Kategorien gelöscht.",
+		"noCategory": "Ohne Kategorie",
+		"move": {
+			"action": "In Kategorie verschieben…",
+			"title": "In eine andere Kategorie verschieben",
+			"hint": "{{count}} ausgewählte Produkte erhalten die neue Kategorie. Bestand, Preise und Verlauf bleiben unverändert.",
+			"target": "Neue Kategorie",
+			"confirm": "Verschieben",
+			"success": "{{count}} Produkte verschoben.",
+			"partial": "{{count}} Produkte verschoben. Nicht verschoben: {{blocked}}",
+			"error": "Die ausgewählten Produkte konnten nicht verschoben werden."
+		},
+		"addError": "Die Kategorie konnte nicht hinzugefügt werden."
+	},
+	"brand": {
+		"add": "Marke hinzufügen",
+		"addError": "Die Marke konnte nicht hinzugefügt werden.",
+		"list": {
+			"name": "Markenname",
+			"description": "Beschreibung",
+			"productCount": "Produkte"
+		},
+		"deleteBrand": "Marke löschen",
+		"deleteBrandConfirm": "Diese Marke wird dauerhaft gelöscht. Dies kann nicht rückgängig gemacht werden.",
+		"deleteBrandSuccess": "Marke gelöscht.",
+		"deleteBrandError": "Diese Marke konnte nicht gelöscht werden.",
+		"deleteSelected": "Ausgewählte Marken löschen",
+		"deleteSelectedConfirm": "{{count}} Marken werden dauerhaft gelöscht. Dies kann nicht rückgängig gemacht werden.",
+		"deleteSelectedSuccess": "{{count}} Marken gelöscht.",
+		"noBrand": "Ohne Marke",
+		"move": {
+			"action": "Zu Marke verschieben…",
+			"title": "Zu einer anderen Marke verschieben",
+			"hint": "{{count}} ausgewählte Produkte erhalten die neue Marke. Bestand, Preise und Verlauf bleiben unverändert.",
+			"target": "Neue Marke",
+			"confirm": "Verschieben",
+			"success": "{{count}} Produkte verschoben.",
+			"partial": "{{count}} Produkte verschoben. Nicht verschoben: {{blocked}}",
+			"error": "Die ausgewählten Produkte konnten nicht verschoben werden."
+		}
+	},
+	"unit": {
+		"add": "Einheit hinzufügen",
+		"addError": "Die Einheit konnte nicht hinzugefügt werden.",
+		"list": {
+			"name": "Name der Einheit",
+			"productCount": "Produkte"
+		},
+		"deleteUnit": "Einheit löschen",
+		"deleteUnitConfirm": "Diese Einheit wird dauerhaft gelöscht. Dies kann nicht rückgängig gemacht werden.",
+		"deleteUnitSuccess": "Einheit gelöscht.",
+		"deleteUnitError": "Diese Einheit konnte nicht gelöscht werden.",
+		"deleteSelected": "Ausgewählte Einheiten löschen",
+		"deleteSelectedConfirm": "{{count}} Einheiten werden dauerhaft gelöscht. Dies kann nicht rückgängig gemacht werden.",
+		"deleteSelectedSuccess": "{{count}} Einheiten gelöscht.",
+		"noUnit": "Ohne Einheit",
+		"move": {
+			"action": "Zu Einheit verschieben…",
+			"title": "Zu einer anderen Einheit verschieben",
+			"hint": "{{count}} ausgewählte Produkte erhalten die neue Einheit. Mengen, Preise und Kosten werden nicht umgerechnet: Die Zahlen bleiben gleich. Der Verlauf bleibt unverändert.",
+			"target": "Neue Einheit",
+			"confirm": "Verschieben",
+			"success": "{{count}} Produkte verschoben.",
+			"partial": "{{count}} Produkte verschoben. Nicht verschoben: {{blocked}}",
+			"error": "Die ausgewählten Produkte konnten nicht verschoben werden."
+		}
+	},
+	"expenseType": {
+		"add": "Ausgabenart hinzufügen",
+		"addError": "Die Ausgabenart konnte nicht hinzugefügt werden.",
+		"list": {
+			"name": "Ausgabenart",
+			"entryCount": "Buchungen"
+		},
+		"deleteExpenseType": "Ausgabenart löschen",
+		"deleteExpenseTypeConfirm": "Diese Ausgabenart wird dauerhaft gelöscht. Dies kann nicht rückgängig gemacht werden.",
+		"deleteExpenseTypeSuccess": "Ausgabenart gelöscht.",
+		"deleteExpenseTypeError": "Diese Ausgabenart konnte nicht gelöscht werden.",
+		"deleteSelected": "Ausgewählte Ausgabenarten löschen",
+		"deleteSelectedConfirm": "{{count}} Ausgabenarten werden dauerhaft gelöscht. Dies kann nicht rückgängig gemacht werden.",
+		"deleteSelectedSuccess": "{{count}} Ausgabenarten gelöscht.",
+		"entries": {
+			"title": "Buchungen",
+			"empty": "Keine Buchungen für diese Ausgabenart in diesem Zeitraum."
+		}
 	},
 	"components": {
 		"invoiceSummary": {
@@ -1104,6 +1191,10 @@
 			"users": "Benutzer",
 			"customers": "Kunden",
 			"categories": "Kategorien",
+			"classifications": "Klassifizierungen",
+			"brands": "Marken",
+			"units": "Einheiten",
+			"expenseTypes": "Ausgabenarten",
 			"suppliers": "Lieferanten",
 			"partners": "Partner",
 			"partner": "Partner",
@@ -1644,7 +1735,6 @@
 		"renameRefused": "Der Name konnte nicht gespeichert werden. Er ist leer oder wird bereits verwendet.",
 		"onlineOnly": "Nur online",
 		"note": "Notiz",
-		"beta": "Beta",
 		"notePlaceholder": "Notiz eingeben",
 		"delete": "Löschen",
 		"ok": "OK",
@@ -1717,7 +1807,8 @@
 		"paymentEntry": "Zahlungseintrag",
 		"receiptEntry": "Zahlungseingang",
 		"expenseEntry": "Ausgabeeintrag",
-		"date": "Datum"
+		"date": "Datum",
+		"descriptionSaveFailed": "Die Beschreibung konnte nicht gespeichert werden."
 	},
 	"deleteBlock": {
 		"offline": "Löschen ist nur online möglich.",
@@ -1827,9 +1918,67 @@
 			"STOCK_COUNT_EXPECTED_CHANGED": "Der Bestand dieses Produkts hat sich geändert, während das Formular offen war (Verkauf oder Einkauf). Erwartet zeigt jetzt die neue Zahl. Prüfen Sie die Menge und speichern Sie erneut."
 		}
 	},
+	"demo": {
+		"badge": "Demo",
+		"banner": "Testdaten. Dieser Shop wird gelöscht, wenn die Testphase am {{date}} endet. Wenn Sie abonnieren, erhalten Sie einen neuen leeren Shop ohne diese Daten. Geben Sie keine echten Produkte oder Kunden ein.",
+		"guide": {
+			"title": "Willkommen in Ihrem Demo-Shop",
+			"shopType": "Diese Demo ist als {{shopType}} eingerichtet. Probieren Sie diese fünf Schritte:",
+			"stepDashboard": "Öffnen Sie die Verkaufsliste und lesen Sie die Beispielverkäufe, dann den Kassenstand im Dashboard.",
+			"stepProduct": "Öffnen Sie ein Produkt und lesen Sie Preis und Bestand.",
+			"stepSale": "Machen Sie einen Barverkauf.",
+			"stepCheck": "Prüfen Sie, dass der Bestand gesunken und die Kasse gestiegen ist.",
+			"stepCustomer": "Öffnen Sie einen Kunden und lesen Sie, was er schuldet.",
+			"start": "Los geht's"
+		}
+	},
+	"demoTenants": {
+		"title": "Demo-Shops",
+		"description": "Legen Sie einen Shop mit Beispieldaten an, den ein Interessent testen kann. Er endet am Enddatum und wird von Ihnen gelöscht.",
+		"shopName": "Shop-Name",
+		"shopCode": "Shop-Code",
+		"loginPreview": "Login: {{email}}",
+		"passwordHint": "Wird nach dem Anlegen erneut angezeigt, damit Sie es kopieren können.",
+		"shopType": "Shop-Typ",
+		"endsOn": "Enddatum",
+		"create": "Demo-Shop anlegen",
+		"createFailed": "Der Demo-Shop konnte nicht angelegt werden.",
+		"createdTitle": "{{name}} ist bereit",
+		"copy": "Für WhatsApp kopieren",
+		"copied": "Kopiert",
+		"whatsAppMessage": "Login für den Demo-Shop\nE-Mail: {{email}}\nPasswort: {{password}}\nDie Demo endet am {{date}}. Alle Daten darin sind Testdaten und werden gelöscht.",
+		"listTitle": "Demo-Shops",
+		"login": "Login",
+		"daysLeftTitle": "Verbleibende Tage",
+		"daysLeft": "noch {{count}} Tage",
+		"ended": "Beendet",
+		"empty": "Noch keine Demo-Shops.",
+		"delete": "Demo löschen",
+		"deleteTitle": "Demo-Shop löschen",
+		"deleteExplanation": "Damit werden {{name}} und alle Daten gelöscht. Geben Sie zur Bestätigung den Shop-Namen ein.",
+		"deleteFailed": "Der Demo-Shop konnte nicht gelöscht werden.",
+		"validation": {
+			"nameRequired": "Shop-Name ist erforderlich.",
+			"shopCode": "3 bis 30 Zeichen: a–z, 0–9 und -, nicht am Anfang oder Ende.",
+			"endsOnAfterToday": "Das Enddatum muss nach heute liegen."
+		},
+		"shopTypes": {
+			"clothing": "Bekleidungsgeschäft",
+			"smoking": "Raucherbedarf",
+			"electronics": "Elektronikgeschäft",
+			"cosmetics": "Kosmetikgeschäft",
+			"minimarket": "Minimarkt",
+			"phones": "Handys und Zubehör"
+		}
+	},
 	"apiErrors": {
 		"FIELD_IN_NOT_VALID_FORMAT": "Einige eingegebene Daten sind ungültig, zum Beispiel eine Menge oder ein Preis. Bitte prüfen und erneut versuchen.",
 		"INTERNAL_SERVER_ERROR": "Auf dem Server ist ein Fehler aufgetreten. Bitte prüfen, ob gespeichert wurde, bevor Sie es erneut versuchen.",
-		"DATA_CONFLICT": "Das steht im Konflikt mit vorhandenen oder gerade geänderten Daten. Bitte neu laden und erneut versuchen."
+		"DATA_CONFLICT": "Das steht im Konflikt mit vorhandenen oder gerade geänderten Daten. Bitte neu laden und erneut versuchen.",
+		"DEMO_TENANT_NOT_ALLOWED": "Das ist in einem Demo-Shop nicht verfügbar. Eine Demo kann nicht verlängert werden und hat keinen Offline-Modus, keine Rechnungs-KI und kein Backup.",
+		"DEMO_DOMAIN_RESERVED": "Domains mit der Endung .demo sind nur für Demo-Shops. Verwenden Sie die echte Domain des Shops.",
+		"DEMO_SHOP_CODE_TAKEN": "Dieser Shop-Code wird bereits von einem anderen Shop verwendet. Wählen Sie einen anderen Code.",
+		"NOT_A_DEMO_TENANT": "Dieser Shop ist keine Demo und kann daher nicht auf der Demo-Seite gelöscht werden.",
+		"DEMO_TRIAL_ENDED": "Diese Demo ist beendet. Sie können sie noch ansehen, aber nichts mehr hinzufügen oder ändern."
 	}
 }

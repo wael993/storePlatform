@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+### Added
+
+- Demo shops for the super admin: create a shop of a chosen type already filled with sample products, one purchase, and four sales, then list and delete those shops
+- A demo ends on a date (7 days unless another date is set). After that the owner can still sign in and look, and every write is refused
+- Login and session refresh say whether the shop is a demo, its type, and its end date
+
+### Changed
+
+- A demo cannot request or apply a renewal, turn offline on, or open Invoice AI, Backup, or Stock count
+- Deleting a tenant removes every row that belongs to it, in one transaction
+
 ## [1.3.0] - 2026-11-25
 
 ### Added
@@ -25,6 +36,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - Dashboard party balances are loaded once per request
 - Dashboard and cash history default to the business day (`BUSINESS_TIME_ZONE`)
 - Mongoose removed; model write rules run in `db/modelSchema`
+- A write the data model rejects returns 400 `FIELD_IN_NOT_VALID_FORMAT`; a database integrity violation returns 409 `DATA_CONFLICT`; other database failures and server bugs return 500 `INTERNAL_SERVER_ERROR`, never with SQL or its parameters
+- Database errors are logged with only their code, table, and constraint, never the SQL or the values
+- `sync/changes` also returns the current user, currency, and invoice settings; `sync/bootstrap` and `sync/changes` return `warehouseScopeKey`, the warehouses the offline copy covers
+- Customer, supplier, and dashboard balances sum invoices in the database instead of loading every invoice; the currency settings delete check asks only whether a currency is used
 
 ### Fixed
 

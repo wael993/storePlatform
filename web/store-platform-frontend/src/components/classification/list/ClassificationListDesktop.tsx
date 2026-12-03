@@ -11,30 +11,36 @@ import React, {
 import { TableVirtuoso } from 'react-virtuoso'
 import DraggableScrollContainer from '../../common/DraggableScrollContainer'
 import {
-	compareDatesForSorting,
 	compareStringsForSorting,
 	getTableWidth,
 } from '../../list/shared/utils'
-import { CATEGORY_LIST_WIDTHS_MAP_IN_REM } from '../../list/shared/constants'
+import { CLASSIFICATION_LIST_WIDTHS_MAP_IN_REM } from '../../list/shared/constants'
 import { useUser } from '../../../shared/hooks/useUser'
-import { SortOrder, CategorySortHeaderKey } from '../../list/shared/globalEnums'
-import CategoryListRow from './CategoryListRow'
-import CategoryListHeaderRow from './CategoryListHeaderRow'
+import {
+	SortOrder,
+	ClassificationSortHeaderKey,
+} from '../../list/shared/globalEnums'
+import ClassificationListRow from './ClassificationListRow'
+import ClassificationListHeaderRow from './ClassificationListHeaderRow'
+import type {
+	ClassificationKind,
+	ClassificationRow,
+} from '../classificationKinds'
 
 interface VirtuosoContext {
-	listData: Category[]
-	selectedCategorys: string[]
+	kind: ClassificationKind
+	listData: ClassificationRow[]
+	selectedIds: string[]
 	onSelect: (id: string) => void
 	isLoading: boolean
 	isOwnerOrAdmin: boolean
 }
 
-const skeletonCategory: Category = {
-	categoryId: 'skeleton-id-2',
+const skeletonRow: ClassificationRow = {
+	id: 'skeleton-id-2',
 	name: 'dummy-2',
 	description: 'dummy description',
-	createdAt: '2024-01-01T00:00:00.000Z',
-} as Category
+}
 
 const styles: StylesObject = {
 	mainBoxWrapper: {
@@ -94,7 +100,7 @@ const TableComponent = ({
 }) => {
 	const { isOwnerOrAdmin } = context as VirtuosoContext
 	const tableWidth = getTableWidth(
-		CATEGORY_LIST_WIDTHS_MAP_IN_REM,
+		CLASSIFICATION_LIST_WIDTHS_MAP_IN_REM,
 		isOwnerOrAdmin,
 		44,
 	)
@@ -119,16 +125,17 @@ const TableRowComponent = (props: {
 	const index = props['data-index']
 
 	const context = props.context
-	const { listData, selectedCategorys, onSelect, isLoading } =
+	const { kind, listData, selectedIds, onSelect, isLoading } =
 		context as VirtuosoContext
 
-	const category = listData[index]
+	const row = listData[index]
 
 	return (
-		<CategoryListRow
-			key={category.categoryId}
-			category={category}
-			isSelected={selectedCategorys.includes(category.categoryId)}
+		<ClassificationListRow
+			key={row.id}
+			kind={kind}
+			row={row}
+			isSelected={selectedIds.includes(row.id)}
 			tableRowProps={props}
 			onSelect={onSelect}
 			isLoading={isLoading}
@@ -136,61 +143,58 @@ const TableRowComponent = (props: {
 	)
 }
 
-interface CategoryListDesktopProps {
-	categories?: Category[]
+interface ClassificationListDesktopProps {
+	kind: ClassificationKind
+	rows: ClassificationRow[]
 	isLoading: boolean
-	onSelect: (categoryId: string) => void
-	selectedCategories: string[]
+	onSelect: (id: string) => void
+	selectedIds: string[]
 	areAllItemsSelected: boolean
 	onAllItemsSelectedChange: () => void
 }
 
-const CategoryListDesktop = memo(
+const ClassificationListDesktop = memo(
 	({
-		categories,
+		kind,
+		rows,
 		isLoading,
 		onSelect,
-		selectedCategories,
+		selectedIds,
 		areAllItemsSelected,
 		onAllItemsSelectedChange,
-	}: CategoryListDesktopProps) => {
+	}: ClassificationListDesktopProps) => {
 		const { isOwnerOrAdmin } = useUser()
-		const [sortField, setSortField] = useState<CategorySortHeaderKey | null>(
-			null,
-		)
+		const [sortField, setSortField] =
+			useState<ClassificationSortHeaderKey | null>(null)
 		const [sortOrder, setSortOrder] = useState<SortOrder | null>(null)
 
-		const sortedCategories = useMemo(() => {
-			if (!categories) return []
-			const clonedCategories = structuredClone(categories)
+		const sortedRows = useMemo(() => {
+			const clonedRows = structuredClone(rows)
 			if (sortField === null) {
-				return clonedCategories
+				return clonedRows
 			}
 
-			return clonedCategories.sort((a, b) => {
+			return clonedRows.sort((a, b) => {
 				switch (sortField) {
-					case CategorySortHeaderKey.NAME: {
+					case ClassificationSortHeaderKey.NAME: {
 						return compareStringsForSorting(a.name, b.name, sortOrder)
 					}
 
-					case CategorySortHeaderKey.DESCRIPTION: {
+					case ClassificationSortHeaderKey.DESCRIPTION: {
 						return compareStringsForSorting(
 							a.description,
 							b.description,
 							sortOrder,
 						)
 					}
-					case CategorySortHeaderKey.CREATED_AT: {
-						return compareDatesForSorting(a.createdAt, b.createdAt, sortOrder)
-					}
 					default:
 						return 0
 				}
 			})
-		}, [categories, sortField, sortOrder])
+		}, [rows, sortField, sortOrder])
 
 		const onSort = (
-			field: CategorySortHeaderKey | null,
+			field: ClassificationSortHeaderKey | null,
 			order: SortOrder | null,
 		) => {
 			setSortField(field)
@@ -198,14 +202,15 @@ const CategoryListDesktop = memo(
 		}
 
 		const listData = useMemo(() => {
-			return sortedCategories.length === 0 && isLoading
-				? Array(5).fill(skeletonCategory)
-				: sortedCategories
-		}, [sortedCategories, isLoading])
+			return sortedRows.length === 0 && isLoading
+				? Array(5).fill(skeletonRow)
+				: sortedRows
+		}, [sortedRows, isLoading])
 
 		const context: VirtuosoContext = {
+			kind,
 			listData,
-			selectedCategorys: selectedCategories,
+			selectedIds,
 			onSelect,
 			isLoading,
 			isOwnerOrAdmin,
@@ -225,7 +230,8 @@ const CategoryListDesktop = memo(
 					}}
 					fixedHeaderContent={useCallback(
 						() => (
-							<CategoryListHeaderRow
+							<ClassificationListHeaderRow
+								kind={kind}
 								sortField={sortField}
 								sortOrder={sortOrder}
 								onSort={onSort}
@@ -234,6 +240,7 @@ const CategoryListDesktop = memo(
 							/>
 						),
 						[
+							kind,
 							sortOrder,
 							sortField,
 							onAllItemsSelectedChange,
@@ -245,6 +252,6 @@ const CategoryListDesktop = memo(
 		)
 	},
 )
-CategoryListDesktop.displayName = 'CategoryListDesktop'
+ClassificationListDesktop.displayName = 'ClassificationListDesktop'
 
-export default CategoryListDesktop
+export default ClassificationListDesktop

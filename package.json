@@ -1,0 +1,17 @@
+{
+	"name": "store-platform",
+	"private": true,
+	"workspaces": [
+		"services/api-store-platform",
+		"web/store-platform-frontend"
+	],
+	"scripts": {
+		"dev": "npm run dev:api & npm run dev:web",
+		"db:local": "docker start store-local-pg",
+		"dev:api": "npm run dev -w services/api-store-platform",
+		"dev:web": "npm run dev -w web/store-platform-frontend",
+		"check:api": "npm run typecheck -w services/api-store-platform && npm run lint:ci -w services/api-store-platform && npm test -w services/api-store-platform",
+		"check:web": "npm run typecheck -w web/store-platform-frontend && npm run lint:ci -w web/store-platform-frontend && npm test -w web/store-platform-frontend && npm run checkTranslations -w web/store-platform-frontend",
+		"check": "npm run check:api && npm run check:web"
+	}
+}

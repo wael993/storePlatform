@@ -10,7 +10,6 @@ import React from 'react'
 import { useTranslation } from 'react-i18next'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useGetSingleProductQuery } from '../../api/apiStore'
-import { fullPaths } from '../../shared/routes'
 import { TargetType } from '../../shared/globalEnums'
 import CenteredText from '../common/CenteredText'
 import DetailModalSkeleton from '../common/DetailModalSkeleton'
@@ -44,7 +43,8 @@ const ProductModal = ({ targetType }: ProductModalProps) => {
 			return
 		}
 
-		navigate(fullPaths.PRODUCTS)
+		// back to the list it was opened from: /products or /categories/:categoryId
+		navigate('..', { relative: 'path' })
 	}
 
 	return (

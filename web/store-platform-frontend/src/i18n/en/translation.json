@@ -377,7 +377,7 @@
 			"dashboardDescription": "Business overview KPIs and activity.",
 			"suppliersDescription": "Supplier directory and details.",
 			"customersDescription": "Customer directory and details.",
-			"categoriesDescription": "Product category directory.",
+			"categoriesDescription": "Product categories and brands.",
 			"partnersDescription": "Partner directory and details.",
 			"projectsDescription": "Project directory and details.",
 			"inventoryDescription": "Stock and inventory tracking.",
@@ -402,18 +402,15 @@
 		"emailPlaceholder": "you@example.com",
 		"password": "Password",
 		"passwordPlaceholder": "Enter your password",
-		"forgotPassword": "Forgot password?",
 		"signingIn": "Signing in...",
 		"signIn": "Sign In",
 		"inactiveTenant": "Tenant is inactive. Contact the platform admin.",
 		"validationError": "Please check your email and password format and try again.",
 		"emailRequired": "Please enter your email address.",
-		"emailRequiredFirst": "Please enter your email first.",
 		"emailInvalid": "Please provide a valid email address (e.g. user@example.com).",
 		"passwordMinLength": "Password must be at least 8 characters.",
 		"tooManyAttempts": "Too many login attempts. Please try again after 1 minute.",
-		"invalidCredentials": "Invalid email or password.",
-		"resetSent": "Password reset link sent to your email."
+		"invalidCredentials": "Invalid email or password."
 	},
 	"pagination": {
 		"previous": "Previous",
@@ -596,9 +593,15 @@
 				"dashboard_online_click": "Can click Online",
 				"dashboard_cashTotal": "Can see Total Cash",
 				"dashboard_cashTotal_click": "Can click Total Cash",
-				"categories": "Can see Categories page",
+				"categories": "Can see Classifications page",
 				"categories_add": "Can add categories",
 				"categories_delete": "Can delete categories",
+				"brands_add": "Can add and rename brands",
+				"brands_delete": "Can delete brands",
+				"units_add": "Can add and rename units",
+				"units_delete": "Can delete units",
+				"expenses_add": "Can rename expense types",
+				"expenses_delete": "Can delete expense types",
 				"partners": "Can see Partners page",
 				"partners_add": "Can add partners",
 				"partners_delete": "Can delete partners",
@@ -719,7 +722,7 @@
 		"list": {
 			"name": "Category Name",
 			"description": "Description",
-			"createdAt": "Created At"
+			"productCount": "Products"
 		},
 		"deleteCategory": "Delete category",
 		"deleteCategoryConfirm": "This category will be permanently deleted. This cannot be undone.",
@@ -727,7 +730,91 @@
 		"deleteCategoryError": "Could not delete this category.",
 		"deleteSelected": "Delete selected categories",
 		"deleteSelectedConfirm": "{{count}} categories will be permanently deleted. This cannot be undone.",
-		"deleteSelectedSuccess": "{{count}} categories deleted."
+		"deleteSelectedSuccess": "{{count}} categories deleted.",
+		"noCategory": "No category",
+		"move": {
+			"action": "Move to category…",
+			"title": "Move to another category",
+			"hint": "{{count}} selected products get the new category. Stock, prices and history stay as they are.",
+			"target": "New category",
+			"confirm": "Move",
+			"success": "{{count}} products moved.",
+			"partial": "{{count}} products moved. Not moved: {{blocked}}",
+			"error": "Could not move the selected products."
+		},
+		"addError": "Could not add the category."
+	},
+	"brand": {
+		"add": "Add Brand",
+		"addError": "Could not add the brand.",
+		"list": {
+			"name": "Brand Name",
+			"description": "Description",
+			"productCount": "Products"
+		},
+		"deleteBrand": "Delete brand",
+		"deleteBrandConfirm": "This brand will be permanently deleted. This cannot be undone.",
+		"deleteBrandSuccess": "Brand deleted.",
+		"deleteBrandError": "Could not delete this brand.",
+		"deleteSelected": "Delete selected brands",
+		"deleteSelectedConfirm": "{{count}} brands will be permanently deleted. This cannot be undone.",
+		"deleteSelectedSuccess": "{{count}} brands deleted.",
+		"noBrand": "No brand",
+		"move": {
+			"action": "Move to brand…",
+			"title": "Move to another brand",
+			"hint": "{{count}} selected products get the new brand. Stock, prices and history stay as they are.",
+			"target": "New brand",
+			"confirm": "Move",
+			"success": "{{count}} products moved.",
+			"partial": "{{count}} products moved. Not moved: {{blocked}}",
+			"error": "Could not move the selected products."
+		}
+	},
+	"unit": {
+		"add": "Add Unit",
+		"addError": "Could not add the unit.",
+		"list": {
+			"name": "Unit Name",
+			"productCount": "Products"
+		},
+		"deleteUnit": "Delete unit",
+		"deleteUnitConfirm": "This unit will be permanently deleted. This cannot be undone.",
+		"deleteUnitSuccess": "Unit deleted.",
+		"deleteUnitError": "Could not delete this unit.",
+		"deleteSelected": "Delete selected units",
+		"deleteSelectedConfirm": "{{count}} units will be permanently deleted. This cannot be undone.",
+		"deleteSelectedSuccess": "{{count}} units deleted.",
+		"noUnit": "No unit",
+		"move": {
+			"action": "Move to unit…",
+			"title": "Move to another unit",
+			"hint": "{{count}} selected products get the new unit. Quantities, prices and costs are not converted: they stay the same numbers. History stays as it is.",
+			"target": "New unit",
+			"confirm": "Move",
+			"success": "{{count}} products moved.",
+			"partial": "{{count}} products moved. Not moved: {{blocked}}",
+			"error": "Could not move the selected products."
+		}
+	},
+	"expenseType": {
+		"add": "Add Expense Type",
+		"addError": "Could not add the expense type.",
+		"list": {
+			"name": "Expense Type",
+			"entryCount": "Entries"
+		},
+		"deleteExpenseType": "Delete expense type",
+		"deleteExpenseTypeConfirm": "This expense type will be permanently deleted. This cannot be undone.",
+		"deleteExpenseTypeSuccess": "Expense type deleted.",
+		"deleteExpenseTypeError": "Could not delete this expense type.",
+		"deleteSelected": "Delete selected expense types",
+		"deleteSelectedConfirm": "{{count}} expense types will be permanently deleted. This cannot be undone.",
+		"deleteSelectedSuccess": "{{count}} expense types deleted.",
+		"entries": {
+			"title": "Entries",
+			"empty": "No entries for this expense type in this period."
+		}
 	},
 	"components": {
 		"invoiceSummary": {
@@ -1104,6 +1191,10 @@
 			"users": "Users",
 			"customers": "Customers",
 			"categories": "Categories",
+			"classifications": "Classifications",
+			"brands": "Brands",
+			"units": "Units",
+			"expenseTypes": "Expense types",
 			"suppliers": "Suppliers",
 			"partners": "Partners",
 			"partner": "Partner",
@@ -1644,7 +1735,6 @@
 		"renameRefused": "Could not save the name. It is empty or already in use.",
 		"onlineOnly": "Online only",
 		"note": "Note",
-		"beta": "Beta",
 		"notePlaceholder": "Enter note",
 		"delete": "Delete",
 		"ok": "OK",
@@ -1717,7 +1807,8 @@
 		"paymentEntry": "Payment Entry",
 		"receiptEntry": "Receipt Entry",
 		"expenseEntry": "Expense Entry",
-		"date": "Date"
+		"date": "Date",
+		"descriptionSaveFailed": "Could not save the description."
 	},
 	"deleteBlock": {
 		"offline": "Delete is available when you are online.",
@@ -1827,9 +1918,67 @@
 			"STOCK_COUNT_EXPECTED_CHANGED": "Stock for this product changed while the form was open (a sale or purchase). Expected now shows the new number. Check the count and save again."
 		}
 	},
+	"demo": {
+		"badge": "Demo",
+		"banner": "Test data. This shop is deleted when the trial ends on {{date}}. If you subscribe, you get a new empty shop with none of this data. Do not enter your real products or customers.",
+		"guide": {
+			"title": "Welcome to your demo shop",
+			"shopType": "This demo is set up as a {{shopType}}. Try these five steps:",
+			"stepDashboard": "Open the sales list and read the sample sales, then the cash balance on the dashboard.",
+			"stepProduct": "Open a product and read its price and stock.",
+			"stepSale": "Make one cash sale.",
+			"stepCheck": "Check that the stock went down and the cash went up.",
+			"stepCustomer": "Open a customer and read what they owe.",
+			"start": "Start"
+		}
+	},
+	"demoTenants": {
+		"title": "Demo shops",
+		"description": "Create a shop with sample data for a prospect to try. It ends on the end date and is deleted by you.",
+		"shopName": "Shop name",
+		"shopCode": "Shop code",
+		"loginPreview": "Login: {{email}}",
+		"passwordHint": "Shown again after create, so you can copy it.",
+		"shopType": "Shop type",
+		"endsOn": "End date",
+		"create": "Create demo shop",
+		"createFailed": "The demo shop could not be created.",
+		"createdTitle": "{{name}} is ready",
+		"copy": "Copy for WhatsApp",
+		"copied": "Copied",
+		"whatsAppMessage": "Demo shop login\nEmail: {{email}}\nPassword: {{password}}\nThe demo ends on {{date}}. All data in it is test data and will be deleted.",
+		"listTitle": "Demo shops",
+		"login": "Login",
+		"daysLeftTitle": "Days left",
+		"daysLeft": "{{count}} days left",
+		"ended": "Ended",
+		"empty": "No demo shops yet.",
+		"delete": "Delete demo",
+		"deleteTitle": "Delete demo shop",
+		"deleteExplanation": "This deletes {{name}} and all of its data. Type the shop name to confirm.",
+		"deleteFailed": "The demo shop could not be deleted.",
+		"validation": {
+			"nameRequired": "Shop name is required.",
+			"shopCode": "3 to 30 characters: a–z, 0–9 and -, not starting or ending with -.",
+			"endsOnAfterToday": "The end date must be after today."
+		},
+		"shopTypes": {
+			"clothing": "Clothing shop",
+			"smoking": "Smoking accessories shop",
+			"electronics": "Electronics shop",
+			"cosmetics": "Cosmetics shop",
+			"minimarket": "Mini market",
+			"phones": "Mobile phones and accessories"
+		}
+	},
 	"apiErrors": {
 		"FIELD_IN_NOT_VALID_FORMAT": "Some of the entered data is not valid, for example a quantity or a price. Please check it and try again.",
 		"INTERNAL_SERVER_ERROR": "Something went wrong on the server. Please check whether it was saved before trying again.",
-		"DATA_CONFLICT": "This conflicts with data that already exists or was just changed. Reload and try again."
+		"DATA_CONFLICT": "This conflicts with data that already exists or was just changed. Reload and try again.",
+		"DEMO_TENANT_NOT_ALLOWED": "This is not available in a demo shop. A demo cannot be renewed and has no offline mode, Invoice AI, or backup.",
+		"DEMO_DOMAIN_RESERVED": "Domains ending in .demo are only for demo shops. Use the shop's real domain.",
+		"DEMO_SHOP_CODE_TAKEN": "This shop code is already used by another shop. Choose another code.",
+		"NOT_A_DEMO_TENANT": "This shop is not a demo, so it cannot be deleted from the demo page.",
+		"DEMO_TRIAL_ENDED": "This demo has ended. You can still look at it, but you can no longer add or change anything."
 	}
 }

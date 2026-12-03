@@ -19,7 +19,6 @@ import { buildRequestContext } from '../shared/buildRequestContext'
 import { DailyActionRequestBody, LoginData } from '../shared/types/api'
 import { config } from '../config/config'
 import { format } from 'date-fns'
-import { TargetType } from '../shared/globalEnums'
 import { loginRateLimiter } from '../middleware/rateLimiter'
 
 type ProductFilterQuery = {
@@ -28,6 +27,7 @@ type ProductFilterQuery = {
 	brand?: string[]
 	state?: string[]
 	category?: string[]
+	unit?: string[]
 }
 
 type DailyActionFilterQuery = {
@@ -36,6 +36,7 @@ type DailyActionFilterQuery = {
 	productName?: string[]
 	supplier?: string[]
 	customer?: string[]
+	expense?: string[]
 	invoiceDateFrom?: string
 	invoiceDateTo?: string
 }
@@ -345,6 +346,28 @@ export default class StoreRoutes extends PlatformValidator {
 			.get(this.authorizationValidator.bind(this), this.getExpenses.bind(this))
 			.post(this.authorizationValidator.bind(this), this.postExpense.bind(this))
 
+		// before `expenses/:id`, which would read these as an id
+		app
+			.route(`${baseRoute}/expenses/entry-counts`)
+			.get(
+				this.authorizationValidator.bind(this),
+				this.getExpenseEntryCounts.bind(this),
+			)
+
+		app
+			.route(`${baseRoute}/expenses/bulk-delete`)
+			.post(
+				this.authorizationValidator.bind(this),
+				this.bulkDeleteExpenses.bind(this),
+			)
+
+		app
+			.route(`${baseRoute}/expenses/:id/name`)
+			.patch(
+				this.authorizationValidator.bind(this),
+				this.patchExpenseName.bind(this),
+			)
+
 		app
 			.route(`${baseRoute}/expenses/:id`)
 			.get(this.authorizationValidator.bind(this), this.getExpense.bind(this))
@@ -386,14 +409,6 @@ export default class StoreRoutes extends PlatformValidator {
 			)
 
 		app
-			.route(`${baseRoute}/budget-overview/:entityType/:id`)
-			.get(
-				this.authorizationValidator.bind(this),
-				this.validateBudgetOverview.bind(this),
-				this.getBudgetOverview.bind(this),
-			)
-
-		app
 			.route(`${baseRoute}/currencies`)
 			.get(
 				this.authorizationValidator.bind(this),
@@ -409,14 +424,76 @@ export default class StoreRoutes extends PlatformValidator {
 			.get(this.authorizationValidator.bind(this), this.getUnits.bind(this))
 			.post(this.authorizationValidator.bind(this), this.postUnit.bind(this))
 
+		// before `units/:id`, which would read these as an id
+		app
+			.route(`${baseRoute}/units/product-counts`)
+			.get(
+				this.authorizationValidator.bind(this),
+				this.getUnitProductCounts.bind(this),
+			)
+
+		app
+			.route(`${baseRoute}/units/bulk-delete`)
+			.post(
+				this.authorizationValidator.bind(this),
+				this.bulkDeleteUnits.bind(this),
+			)
+
+		app
+			.route(`${baseRoute}/units/:id/name`)
+			.patch(
+				this.authorizationValidator.bind(this),
+				this.patchUnitName.bind(this),
+			)
+
+		app
+			.route(`${baseRoute}/units/:id`)
+			.delete(
+				this.authorizationValidator.bind(this),
+				this.deleteUnit.bind(this),
+			)
+
 		app
 			.route(`${baseRoute}/brands`)
 			.get(this.authorizationValidator.bind(this), this.getBrands.bind(this))
 			.post(this.authorizationValidator.bind(this), this.postBrand.bind(this))
 
+		// before `brands/:id`, which would read these as an id
+		app
+			.route(`${baseRoute}/brands/product-counts`)
+			.get(
+				this.authorizationValidator.bind(this),
+				this.getBrandProductCounts.bind(this),
+			)
+
+		app
+			.route(`${baseRoute}/brands/bulk-delete`)
+			.post(
+				this.authorizationValidator.bind(this),
+				this.bulkDeleteBrands.bind(this),
+			)
+
+		app
+			.route(`${baseRoute}/brands/:id/name`)
+			.patch(
+				this.authorizationValidator.bind(this),
+				this.patchBrandName.bind(this),
+			)
+
+		app
+			.route(`${baseRoute}/brands/:id/description`)
+			.patch(
+				this.authorizationValidator.bind(this),
+				this.patchBrandDescription.bind(this),
+			)
+
 		app
 			.route(`${baseRoute}/brands/:id`)
 			.get(this.authorizationValidator.bind(this), this.getBrand.bind(this))
+			.delete(
+				this.authorizationValidator.bind(this),
+				this.deleteBrand.bind(this),
+			)
 
 		app
 			.route(`${baseRoute}/shelves`)
@@ -574,6 +651,7 @@ export default class StoreRoutes extends PlatformValidator {
 			brand: parseArrayQueryParam(request.query.brand),
 			state: parseArrayQueryParam(request.query.state),
 			category: parseArrayQueryParam(request.query.category),
+			unit: parseArrayQueryParam(request.query.unit),
 		}
 
 		const paginationQuery: ProductPaginationQuery = {
@@ -741,6 +819,58 @@ export default class StoreRoutes extends PlatformValidator {
 		}
 	}
 
+	private async getExpenseEntryCounts(
+		request: express.Request,
+		response: express.Response,
+	): Promise<void> {
+		try {
+			const resp = await this.productController.getExpenseEntryCounts(
+				this.getRequestContext(request),
+			)
+
+			response.status(200).json(resp)
+		} catch (error: unknown) {
+			this.handleClassificationRouteError(error, response)
+		}
+	}
+
+	private async patchExpenseName(
+		request: express.Request,
+		response: express.Response,
+	): Promise<void> {
+		try {
+			await this.productController.renameExpense(
+				request.params.id,
+				request.body?.name,
+				this.getRequestContext(request),
+			)
+
+			response.status(204).send()
+		} catch (error: unknown) {
+			this.handleClassificationRouteError(error, response)
+		}
+	}
+
+	private async bulkDeleteExpenses(
+		request: express.Request,
+		response: express.Response,
+	): Promise<void> {
+		const expenseIds: unknown[] = Array.isArray(request.body?.expenseIds)
+			? request.body.expenseIds
+			: []
+
+		try {
+			const resp = await this.productController.bulkDeleteExpenses(
+				expenseIds.filter((id): id is string => typeof id === 'string'),
+				this.getRequestContext(request),
+			)
+
+			response.status(200).json(resp)
+		} catch (error: unknown) {
+			this.handleClassificationRouteError(error, response)
+		}
+	}
+
 	private async getCashAccountBalances(
 		request: any,
 		response: express.Response,
@@ -820,27 +950,6 @@ export default class StoreRoutes extends PlatformValidator {
 		}
 	}
 
-	private async getBudgetOverview(
-		request: any,
-		response: express.Response,
-	): Promise<void> {
-		const requestContext = this.getRequestContext(request)
-		const targetType = request.params.entityType
-		const targetId = request.params.id
-
-		try {
-			const resp = await this.productController.getBudgetOverview(
-				targetType as TargetType,
-				targetId,
-				requestContext,
-			)
-
-			response.status(200).json(resp)
-		} catch (error: any) {
-			handleError(error, 409, response)
-		}
-	}
-
 	private async getCurrencies(
 		request: any,
 		response: express.Response,
@@ -909,6 +1018,74 @@ export default class StoreRoutes extends PlatformValidator {
 		}
 	}
 
+	private async getUnitProductCounts(
+		request: express.Request,
+		response: express.Response,
+	): Promise<void> {
+		try {
+			const resp = await this.productController.getUnitProductCounts(
+				this.getRequestContext(request),
+			)
+
+			response.status(200).json(resp)
+		} catch (error: unknown) {
+			this.handleClassificationRouteError(error, response)
+		}
+	}
+
+	private async patchUnitName(
+		request: express.Request,
+		response: express.Response,
+	): Promise<void> {
+		try {
+			await this.productController.renameUnit(
+				request.params.id,
+				request.body?.name,
+				this.getRequestContext(request),
+			)
+
+			response.status(204).send()
+		} catch (error: unknown) {
+			this.handleClassificationRouteError(error, response)
+		}
+	}
+
+	private async deleteUnit(
+		request: express.Request,
+		response: express.Response,
+	): Promise<void> {
+		try {
+			await this.productController.deleteUnit(
+				request.params.id,
+				this.getRequestContext(request),
+			)
+
+			response.status(204).send()
+		} catch (error: unknown) {
+			this.handleClassificationRouteError(error, response)
+		}
+	}
+
+	private async bulkDeleteUnits(
+		request: express.Request,
+		response: express.Response,
+	): Promise<void> {
+		const unitIds: unknown[] = Array.isArray(request.body?.unitIds)
+			? request.body.unitIds
+			: []
+
+		try {
+			const resp = await this.productController.bulkDeleteUnits(
+				unitIds.filter((id): id is string => typeof id === 'string'),
+				this.getRequestContext(request),
+			)
+
+			response.status(200).json(resp)
+		} catch (error: unknown) {
+			this.handleClassificationRouteError(error, response)
+		}
+	}
+
 	private async postBrand(
 		request: any,
 		response: express.Response,
@@ -958,6 +1135,108 @@ export default class StoreRoutes extends PlatformValidator {
 			response.status(200).json(resp)
 		} catch (error: any) {
 			handleError(error, 409, response)
+		}
+	}
+
+	private handleClassificationRouteError(
+		error: unknown,
+		response: express.Response,
+	): void {
+		handleError(
+			isHandleableError(error)
+				? error
+				: {
+						httpStatus: 409,
+						message: 'Unknown error',
+						errorCode: ERROR_CODES.GLOBAL.GLOBAL_UNKNOWN_ERROR,
+					},
+			409,
+			response,
+		)
+	}
+
+	private async getBrandProductCounts(
+		request: express.Request,
+		response: express.Response,
+	): Promise<void> {
+		try {
+			const resp = await this.productController.getBrandProductCounts(
+				this.getRequestContext(request),
+			)
+
+			response.status(200).json(resp)
+		} catch (error: unknown) {
+			this.handleClassificationRouteError(error, response)
+		}
+	}
+
+	private async patchBrandName(
+		request: express.Request,
+		response: express.Response,
+	): Promise<void> {
+		try {
+			await this.productController.renameBrand(
+				request.params.id,
+				request.body?.name,
+				this.getRequestContext(request),
+			)
+
+			response.status(204).send()
+		} catch (error: unknown) {
+			this.handleClassificationRouteError(error, response)
+		}
+	}
+
+	private async patchBrandDescription(
+		request: express.Request,
+		response: express.Response,
+	): Promise<void> {
+		try {
+			await this.productController.updateBrandDescription(
+				request.params.id,
+				request.body?.description,
+				this.getRequestContext(request),
+			)
+
+			response.status(204).send()
+		} catch (error: unknown) {
+			this.handleClassificationRouteError(error, response)
+		}
+	}
+
+	private async deleteBrand(
+		request: express.Request,
+		response: express.Response,
+	): Promise<void> {
+		try {
+			await this.productController.deleteBrand(
+				request.params.id,
+				this.getRequestContext(request),
+			)
+
+			response.status(204).send()
+		} catch (error: unknown) {
+			this.handleClassificationRouteError(error, response)
+		}
+	}
+
+	private async bulkDeleteBrands(
+		request: express.Request,
+		response: express.Response,
+	): Promise<void> {
+		const brandIds: unknown[] = Array.isArray(request.body?.brandIds)
+			? request.body.brandIds
+			: []
+
+		try {
+			const resp = await this.productController.bulkDeleteBrands(
+				brandIds.filter((id): id is string => typeof id === 'string'),
+				this.getRequestContext(request),
+			)
+
+			response.status(200).json(resp)
+		} catch (error: unknown) {
+			this.handleClassificationRouteError(error, response)
 		}
 	}
 
@@ -1448,6 +1727,7 @@ export default class StoreRoutes extends PlatformValidator {
 			productName: parseArrayQueryParam(request.query.productName),
 			supplier: parseArrayQueryParam(request.query.supplier),
 			customer: parseArrayQueryParam(request.query.customer),
+			expense: parseArrayQueryParam(request.query.expense),
 			invoiceDateFrom: parseStringQueryParam(request.query.invoiceDateFrom),
 			invoiceDateTo: parseStringQueryParam(request.query.invoiceDateTo),
 		}

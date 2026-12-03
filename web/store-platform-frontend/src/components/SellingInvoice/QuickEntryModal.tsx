@@ -20,7 +20,7 @@ import {
 	useGetCurrencySettingsQuery,
 	useGetEmployeesQuery,
 	useGetExpensesQuery,
-	useGetPartnersQuery,
+	useGetPartnerNamesQuery,
 	useGetProjectsQuery,
 	usePostCashExchangeMutation,
 	usePostCashTransferMutation,
@@ -73,8 +73,8 @@ interface QuickEntryModalProps {
 	initialProjectId?: string
 	/** Opens the employee-cost or other-cost form instead of the entry tabs. */
 	costKind?: 'employee' | 'other'
-	customers: Customer[]
-	suppliers: Supplier[]
+	customers: CustomerName[]
+	suppliers: SupplierName[]
 }
 
 const ENTRY_TYPES: QuickEntryType[] = [
@@ -229,7 +229,7 @@ const QuickEntryModal = ({
 			refetchOnMountOrArgChange: false,
 		})
 	const { data: partners = [], isLoading: isPartnersLoading } =
-		useGetPartnersQuery(undefined, {
+		useGetPartnerNamesQuery(undefined, {
 			skip: !isOpen || isReadOnly || isCashTab,
 			refetchOnMountOrArgChange: false,
 		})

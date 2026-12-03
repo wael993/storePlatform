@@ -28,7 +28,6 @@ import { ChevronDownIcon } from '@chakra-ui/icons'
 import dayjs from 'dayjs'
 import { useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { businessDayKey } from 'store-domain'
 
 import {
 	useDeleteDailyActionMutation,
@@ -80,6 +79,7 @@ import type {
 	SortDirection,
 } from './types'
 import {
+	businessToday,
 	filterTableRows,
 	getPeriodRange,
 	getRowTimestamp,
@@ -107,8 +107,7 @@ import {
 } from './currencyDisplay'
 import { useInvoiceDocumentExport } from './useInvoiceDocumentExport'
 import { compareLanguage } from '../../shared/utils'
-import { formatBusinessDate, parseDateInputValue } from '../../shared/dateUtils'
-import { config } from '../../config'
+import { formatBusinessDate } from '../../shared/dateUtils'
 
 interface InvoiceTableSectionProps {
 	onViewInvoice: (invoiceId: string, kind: 'selling' | 'buying') => void
@@ -177,10 +176,6 @@ const MultiSelectFilter = ({
 		</Menu>
 	)
 }
-
-// The business day (what the API calls today), not this device's day.
-const businessToday = () =>
-	parseDateInputValue(businessDayKey(new Date(), config.businessTimeZone))
 
 const StatusBadge = ({ status }: { status: SellingInvoiceStatus }) => {
 	const { t } = useTranslation()

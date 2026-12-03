@@ -14,7 +14,8 @@ interface EditableNameCellProps {
 
 const fullWidth = { maxWidth: '100%', width: '100%' }
 
-const nameFieldStyles = {
+/** Left-aligned, full-width text cell; the description cell of a list row uses it too. */
+export const nameFieldStyles = {
 	...cellFieldStyles,
 	mainFlexWrapper: {
 		...cellFieldStyles.mainFlexWrapper,

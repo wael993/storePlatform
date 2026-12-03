@@ -2,7 +2,6 @@ import { DEFAULT_BACKUP_RETENTION } from '../../shared/backup/constants'
 import {
 	CustomerDocument,
 	PartnerDocument,
-	ProductAPI,
 	SupplierDocument,
 	TenantSummary,
 } from '../../shared/types'
@@ -15,56 +14,12 @@ import {
 	EntryType,
 	Partner,
 	PartnerDailyAction,
-	ProductDailyAction,
 	Supplier,
 } from '../../shared/types/api'
 import { ITenant } from '../../models/Tenant'
 import { resolveTenantAccessiblePages } from '../../shared/constants/tenantAccessiblePages'
 import { getTenantPermissions } from '../../shared/Permissions'
 import { toView } from '../../shared/subscription/persist'
-
-export const filterProductRelatedActions = (
-	actions: DailyAction[],
-	product: Pick<ProductAPI, 'productId' | 'internalCode' | 'barcode' | 'name'>,
-): DailyAction[] =>
-	actions.filter(
-		action =>
-			action.entryType !== DailyActionType.EXPENSE_ENTRY &&
-			action.entryType !== DailyActionType.PAYMENT_ENTRY &&
-			action.entryType !== DailyActionType.RECEIPT_ENTRY &&
-			(action.productId === product.productId ||
-				action.productId === product.internalCode ||
-				action.productId === product.barcode ||
-				action.productName === product.name),
-	)
-
-export const groupInvoicesByPartyId = (
-	invoices: unknown[],
-	field: 'customerId' | 'supplierId',
-): Map<string, Array<Record<string, unknown>>> => {
-	const grouped = new Map<string, Array<Record<string, unknown>>>()
-
-	for (const invoice of invoices) {
-		if (!invoice || typeof invoice !== 'object' || Array.isArray(invoice)) {
-			continue
-		}
-
-		const record = invoice as Record<string, unknown>
-		const partyId = String(record[field] ?? '')
-
-		if (!partyId) continue
-
-		const existing = grouped.get(partyId)
-
-		if (existing) {
-			existing.push(record)
-		} else {
-			grouped.set(partyId, [record])
-		}
-	}
-
-	return grouped
-}
 
 const samePartyId = (
 	value: string | undefined,
@@ -135,27 +90,6 @@ export const filterPartnerRelatedActions = (
 				action.partnerName === partner.name ||
 				action.partnerId === partner.internalCode),
 	)
-
-export const mapProductAction = (action: DailyAction): ProductDailyAction => ({
-	actionId: action.actionId,
-	entryType: action.entryType,
-	productId: action.productId,
-	invoiceNumber: action.invoiceNumber,
-	invoiceDate: action.invoiceDate,
-	productName: action.productName,
-	supplierId: action.supplierId,
-	supplierName: action.supplierName,
-	customerId: action.customerId,
-	customerName: action.customerName,
-	currencyId: action.currencyId,
-	currencyName: action.currencyName,
-	unitId: action.unitId,
-	unitName: action.unitName,
-	weight: action.weight,
-	singleUnitPrice: action.singleUnitPrice,
-	totalPrice: action.totalPrice,
-	note: action.note,
-})
 
 export const mapPartners = (partners: Partner[]) => {
 	const mappedPartners = partners.map(partner => {

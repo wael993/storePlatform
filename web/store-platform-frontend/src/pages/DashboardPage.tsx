@@ -9,7 +9,7 @@ import {
 } from '@chakra-ui/react'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useGetSuppliersQuery } from '../api/apiStore'
+import { useGetSupplierNamesQuery } from '../api/apiStore'
 import CustomBreadcrumb from '../components/CustomBreadcrumb'
 import EmptyState from '../components/common/EmptyState'
 import DatePickerLabel from '../components/common/DatePickerLabel'
@@ -50,7 +50,7 @@ const DashboardPage = () => {
 	const [supplierId, setSupplierId] = useState('')
 	const canSeeSupplier = canSee(SEE.supplier)
 	const { data: suppliers = [], isLoading: isSuppliersLoading } =
-		useGetSuppliersQuery({}, { skip: !canSeeSupplier })
+		useGetSupplierNamesQuery(undefined, { skip: !canSeeSupplier })
 	const supplierOptions = useMemo(
 		() =>
 			suppliers.map(supplier => ({

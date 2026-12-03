@@ -663,6 +663,7 @@ export const dailyActions = store.table(
 		index().on(t.tenantId, t.entryType),
 		index().on(t.tenantId, t.warehouseId, t.invoiceDate),
 		index().on(t.tenantId, t.createdAt),
+		index().on(t.tenantId, t.expenseId),
 	],
 )
 

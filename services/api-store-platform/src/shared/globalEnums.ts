@@ -8,14 +8,6 @@ export enum DailyActionType {
 	OTHER_COST = 'OTHER_COST',
 }
 
-export enum TargetType {
-	PARTNER = 'partner',
-	SUPPLIER = 'supplier',
-	CUSTOMER = 'customer',
-	PRODUCT = 'product',
-	DAILY_ACTION = 'dailyAction',
-}
-
 export enum InvoiceStatus {
 	DRAFT = 'draft',
 	CONFIRMED = 'confirmed',

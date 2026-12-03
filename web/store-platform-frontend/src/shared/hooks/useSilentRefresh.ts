@@ -50,10 +50,14 @@ export function useSilentRefresh() {
 	const tenantId = useSelector((state: RootState) => state.user.user?.tenantId)
 
 	const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
+	// This effect re-runs on every token refresh (every 14 min); the offline-copy refresh
+	// belongs to the login, once per tenant, not to each token (PERF-BOOT-1).
+	const bootstrappedTenantIdRef = useRef<string | null>(null)
 
 	useEffect(() => {
 		if (!isAuthenticated) {
 			if (intervalRef.current) clearInterval(intervalRef.current)
+			bootstrappedTenantIdRef.current = null
 			return
 		}
 
@@ -92,6 +96,7 @@ export function useSilentRefresh() {
 							accessToken: session.accessToken,
 							accessiblePages: session.accessiblePages,
 							tenantName: session.tenantName,
+							demo: session.demo,
 						}),
 					)
 				} else if (await shouldLogoutOnRefreshFailure(options)) {
@@ -108,10 +113,14 @@ export function useSilentRefresh() {
 			if (tenantId) {
 				await loadTenantOfflineConfig(tenantId)
 				await initOfflineState(tenantId)
-				try {
-					await maybeRefreshOfflineData(tenantId)
-				} catch {
-					// Bootstrap refresh is best-effort on login
+
+				if (bootstrappedTenantIdRef.current !== tenantId) {
+					bootstrappedTenantIdRef.current = tenantId
+					try {
+						await maybeRefreshOfflineData(tenantId)
+					} catch {
+						// Bootstrap refresh is best-effort on login
+					}
 				}
 			}
 

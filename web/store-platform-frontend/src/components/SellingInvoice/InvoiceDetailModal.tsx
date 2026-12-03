@@ -18,7 +18,7 @@ interface InvoiceDetailModalProps {
 	invoiceId?: string | null
 	invoice?: ApiSellingInvoice
 	mode: InvoicePanelMode
-	customers?: Customer[]
+	customers?: CustomerName[]
 	onClose: () => void
 	onSaved?: () => void
 	onRequestEdit?: () => void

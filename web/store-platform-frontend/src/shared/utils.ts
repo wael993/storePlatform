@@ -228,6 +228,11 @@ export const isTenantRouteAllowed = (
 			globalActions.isTenantsListEnabled &&
 				tenantActions.isTenantTenantsListEnabled,
 		],
+		[
+			RoutePaths.DEMO_TENANTS,
+			globalActions.isTenantsListEnabled &&
+				tenantActions.isTenantTenantsListEnabled,
+		],
 	]
 
 	for (const [routePath, isAllowed] of routeChecks) {

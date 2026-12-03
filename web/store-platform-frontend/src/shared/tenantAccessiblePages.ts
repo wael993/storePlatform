@@ -44,7 +44,7 @@ export const TENANT_PAGE_LABEL_KEYS: Record<TenantAccessiblePage, string> = {
 	[TENANT_ACCESSIBLE_PAGE.DASHBOARD]: 'components.pageHeaders.dashboard',
 	[TENANT_ACCESSIBLE_PAGE.SUPPLIERS]: 'components.pageHeaders.suppliers',
 	[TENANT_ACCESSIBLE_PAGE.CUSTOMERS]: 'components.pageHeaders.customers',
-	[TENANT_ACCESSIBLE_PAGE.CATEGORIES]: 'components.pageHeaders.categories',
+	[TENANT_ACCESSIBLE_PAGE.CATEGORIES]: 'components.pageHeaders.classifications',
 	[TENANT_ACCESSIBLE_PAGE.PARTNERS]: 'components.pageHeaders.partners',
 	[TENANT_ACCESSIBLE_PAGE.PROJECTS]: 'components.pageHeaders.projects',
 	[TENANT_ACCESSIBLE_PAGE.SELLING_INVOICES]:

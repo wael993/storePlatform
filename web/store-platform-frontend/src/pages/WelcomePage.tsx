@@ -2,7 +2,6 @@ import {
 	Box,
 	Flex,
 	Heading,
-	Badge,
 	HStack,
 	Link,
 	SimpleGrid,
@@ -249,18 +248,6 @@ const WelcomePage = () => {
 													<Text color="gray.900" fontWeight={800} noOfLines={1}>
 														{getRouteLabel(item.path)}
 													</Text>
-													{item.path === RoutePaths.DASHBOARD && (
-														<Badge
-															colorScheme="purple"
-															variant="subtle"
-															fontSize="0.65rem"
-															borderRadius="full"
-															px={2}
-															flexShrink={0}
-														>
-															{t('common.beta')}
-														</Badge>
-													)}
 												</Flex>
 												<ArrowForwardIcon
 													boxSize={4}

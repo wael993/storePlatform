@@ -26,6 +26,10 @@ import {
 	latestInvoiceSequence,
 	nextInvoiceSequence,
 } from '../db/repos/invoices'
+import {
+	countEntriesByExpenseKey,
+	findDailyActionFilterValueRows,
+} from '../db/repos/dailyActions'
 import { recordSyncMutation as pgRecordSyncMutation } from '../db/repos/sync'
 import { getBackupState, RestoreState } from '../db/repos/backups'
 import {
@@ -43,6 +47,7 @@ import {
 	businessDayEnd,
 	businessDayStart,
 	isDayKey,
+	NO_VALUE_FILTER,
 } from '../shared/store-domain'
 import {
 	BusinessLogicError,
@@ -109,6 +114,7 @@ import {
 	requireWarehouseId,
 	warehouseAclFilter,
 	warehouseFilter,
+	warehouseScopeKey,
 } from '../shared/warehouseAccess'
 import { groupWarehouseTransferMovings } from '../shared/warehouseTransfer'
 import { StockMoving } from '../models/StockMovings'
@@ -131,11 +137,8 @@ import {
 	type ProductMovementsPage,
 	type ProductStockMoving,
 } from './productHelper/productMovements'
-import {
-	filterProductRelatedActions,
-	mapProductAction,
-	partyEntryQuery,
-} from './mappings/mapper'
+import { partyEntryQuery } from './mappings/mapper'
+import { loadPartyNames } from './mappings/partyNames'
 import CustomerController from './customer/api.controller'
 import SupplierController from './supplier/api.controller'
 import CategoryController from './category/api.controller'
@@ -240,16 +243,32 @@ import {
 	findProductDeleteBlocks,
 } from '../shared/productImport/service'
 import {
+	DeleteBlockReason,
 	findExpenseDeleteBlocks,
 	stampDeleteAvailability,
 } from '../shared/deleteBlock'
+import {
+	renameRecord,
+	requireFreeName,
+	updateRecordDescription,
+} from '../shared/renameRecord'
+import {
+	countProductsByField,
+	findUsedGroupIds,
+	type ProductGroupField,
+} from '../db/repos/products'
 import { redisCache } from '../shared/cache/redisCache'
 import {
+	getSubscriptionConfig,
 	syncTenantSubscription,
 	tenantMaySignIn,
 } from '../shared/subscription/persist'
+import { DemoSession, demoSessionOf } from './tenant/demoShop'
 import { getPrimaryInvoiceCurrencyAmounts } from '../shared/invoiceCurrency'
-import { mapInvoiceFiltersToUiStatus } from '../shared/constants'
+import {
+	BALANCE_EXCLUDED_INVOICE_STATUSES,
+	mapInvoiceFiltersToUiStatus,
+} from '../shared/constants'
 import { type InvoiceNumberPrefix } from '../shared/invoiceNumbering'
 import type { Workbook } from 'exceljs'
 import { generateDailyActionsExcel } from '../shared/files/excel'
@@ -261,7 +280,6 @@ import {
 	InvoicePrintFormat,
 	InvoiceStatus,
 	InvoiceUiStatus,
-	TargetType,
 } from '../shared/globalEnums'
 import { Category } from '../models/Category'
 import { Brand } from '../models/Brand'
@@ -296,6 +314,7 @@ type ProductFilterQuery = {
 	brand?: string[]
 	state?: string[]
 	category?: string[]
+	unit?: string[]
 }
 
 type DailyActionFilterQuery = {
@@ -305,6 +324,10 @@ type DailyActionFilterQuery = {
 	supplier?: string[]
 	partner?: string[]
 	customer?: string[]
+	/** exact match on `expenseId` (expense id or legacy internal code) */
+	expenseIds?: string[]
+	/** expense type ids; entries that store the type's internal code match too */
+	expense?: string[]
 	invoiceDateFrom?: string
 	invoiceDateTo?: string
 }
@@ -337,21 +360,6 @@ type ProductFilterValueSource = {
 	status?: string
 }
 
-type DailyActionFilterValueSource = {
-	warehouseId?: string
-	entryType?: string
-	productId?: string
-	productName?: string
-	supplierId?: string
-	supplierName?: string
-	partnerId?: string
-	partnerName?: string
-	customerId?: string
-	customerName?: string
-	expenseId?: string
-	expenseName?: string
-}
-
 const getInvoiceDateBoundary = (
 	dateValue: string | undefined,
 	boundary: 'start' | 'end',
@@ -370,15 +378,6 @@ const getInvoiceDateBoundary = (
 	const date = new Date(trimmedDateValue)
 
 	return Number.isNaN(date.getTime()) ? undefined : date
-}
-
-type BudgetOverviewResponse = {
-	sumBuyingWeight?: string
-	sumSellingWeight?: string
-	payments: string
-	purchase: string
-	balance: string
-	currency?: string
 }
 
 export default class ProductController {
@@ -522,10 +521,10 @@ export default class ProductController {
 				? this.requireCategoryController().getCategories(requestContext)
 				: emptyNamed,
 			(await canSeeResource(requestContext, COLLECTION_NAMES.SUPPLIERS))
-				? this.requireSupplierController().getSuppliers(requestContext)
+				? loadPartyNames(requestContext, 'supplier')
 				: emptyNamed,
-			this.getBrands(requestContext),
-			this.getUnits(requestContext),
+			this.loadBrands(requestContext),
+			this.loadUnits(requestContext),
 			this.getShelves(requestContext),
 			this.getWarehouses(requestContext),
 		])
@@ -576,6 +575,24 @@ export default class ProductController {
 		return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 	}
 
+	/** `field` is one of `values`; `NO_VALUE_FILTER` among them also matches products without the field. */
+	private buildIdFilterClause(
+		field: ProductGroupField,
+		values?: string[],
+	): Record<string, unknown> | null {
+		const includesNone = values?.includes(NO_VALUE_FILTER) ?? false
+		const regexList = this.buildCaseInsensitiveRegexList(
+			values?.filter(value => value !== NO_VALUE_FILTER),
+		)
+		const alternatives = [
+			...(regexList.length > 0 ? [{ [field]: { $in: regexList } }] : []),
+			// same rule as isBlankId: missing, empty or only spaces
+			...(includesNone ? [{ [field]: null }, { [field]: /^\s*$/ }] : []),
+		]
+
+		return alternatives.length > 0 ? { $or: alternatives } : null
+	}
+
 	private buildCaseInsensitiveRegexList(values?: string[]): RegExp[] {
 		if (!values || values.length === 0) {
 			return []
@@ -587,7 +604,9 @@ export default class ProductController {
 			.map(value => new RegExp(`^${this.escapeRegex(value)}$`, 'i'))
 	}
 
-	private normalizeFilterOptionValue(value?: string): string | undefined {
+	private normalizeFilterOptionValue(
+		value?: string | null,
+	): string | undefined {
 		const normalizedValue = value?.trim()
 
 		return normalizedValue ? normalizedValue : undefined
@@ -595,8 +614,8 @@ export default class ProductController {
 
 	private addFilterOption(
 		optionsMap: Map<string, FilterValueOption>,
-		value?: string,
-		label?: string,
+		value?: string | null,
+		label?: string | null,
 	): void {
 		const normalizedValue = this.normalizeFilterOptionValue(value)
 
@@ -714,6 +733,10 @@ export default class ProductController {
 		return tenant.offlineEnabled !== false
 	}
 
+	private resolveDemoForAuth(tenant: ITenant): DemoSession | null {
+		return demoSessionOf(tenant, getSubscriptionConfig().timeZone)
+	}
+
 	private async ensureOfflineEnabledForSync(
 		requestContext: RequestContext,
 	): Promise<void> {
@@ -732,6 +755,7 @@ export default class ProductController {
 		accessiblePages: TenantAccessiblePage[]
 		subscriptionExpired: boolean
 		restoreInProgress: boolean
+		isDemo: boolean
 	}> {
 		const tenant = await pgFindOne<ITenant>(Tenant, tenantId)
 
@@ -757,6 +781,7 @@ export default class ProductController {
 			accessiblePages: resolveAccessiblePagesForTenant(synced),
 			subscriptionExpired,
 			restoreInProgress: isRestoreLockLive(tenant.backupRestoreHeartbeatAt),
+			isDemo: tenant.isDemo === true,
 		}
 	}
 
@@ -925,6 +950,7 @@ export default class ProductController {
 			lastName: user.user.lastName,
 			accessiblePages: this.resolveAccessiblePagesForAuth(tenant),
 			offlineEnabled: this.resolveOfflineEnabledForAuth(tenant),
+			demo: this.resolveDemoForAuth(tenant),
 			see: [...(await getSeeSet(user.tenantId, user.role))],
 		}
 	}
@@ -1036,6 +1062,7 @@ export default class ProductController {
 			role: user.role,
 			accessiblePages: this.resolveAccessiblePagesForAuth(tenant),
 			offlineEnabled: this.resolveOfflineEnabledForAuth(tenant),
+			demo: this.resolveDemoForAuth(tenant),
 			see: [...(await getSeeSet(user.tenantId, user.role))],
 		}
 	}
@@ -1129,10 +1156,6 @@ export default class ProductController {
 		const supplierRegexList = this.buildCaseInsensitiveRegexList(
 			filters.supplier,
 		)
-		const brandRegexList = this.buildCaseInsensitiveRegexList(filters.brand)
-		const categoryRegexList = this.buildCaseInsensitiveRegexList(
-			filters.category,
-		)
 		const statuses = (filters.state ?? [])
 			.map(state => state.trim())
 			.filter(Boolean)
@@ -1151,16 +1174,12 @@ export default class ProductController {
 			})
 		}
 
-		if (brandRegexList.length > 0) {
-			productQueryClauses.push({
-				brandId: { $in: brandRegexList },
-			})
-		}
-
-		if (categoryRegexList.length > 0) {
-			productQueryClauses.push({
-				categoryId: { $in: categoryRegexList },
-			})
+		for (const idFilter of [
+			this.buildIdFilterClause('brandId', filters.brand),
+			this.buildIdFilterClause('categoryId', filters.category),
+			this.buildIdFilterClause('unitId', filters.unit),
+		]) {
+			if (idFilter) productQueryClauses.push(idFilter)
 		}
 
 		if (statuses.length > 0) {
@@ -1464,9 +1483,9 @@ export default class ProductController {
 					: Promise.resolve({
 							data: [] as Array<{ categoryId: string; name: string }>,
 						}),
-				this.getBrands(requestContext),
+				this.loadBrands(requestContext),
 				canAccessSupplierFilter
-					? this.requireSupplierController().getSuppliers(requestContext)
+					? loadPartyNames(requestContext, 'supplier')
 					: Promise.resolve({
 							data: [] as Array<{ supplierId: string; name: string }>,
 						}),
@@ -1545,13 +1564,15 @@ export default class ProductController {
 			return null
 		}
 
-		// not cached: relatedActions and stock depend on the caller's warehouse scope
+		// not cached: stock depends on the caller's warehouse scope
 		const productSee = new Set((requestContext.see || []) as SeeId[])
 
 		const scopedInventoryForProduct = async () => {
-			const rows = (await this.getInventory(requestContext)).filter(
-				item => item.productId === productId,
-			)
+			await ensureTenantAccess(requestContext, COLLECTION_NAMES.INVENTORY)
+			const rows = await pgFind<InventoryDocument>(Inventory, tenantId, {
+				productId,
+				...(warehouseFilter(requestContext) ?? {}),
+			})
 
 			return aggregateInventoryByProductId(rows).get(productId)
 		}
@@ -1568,23 +1589,14 @@ export default class ProductController {
 			return null
 		}
 
-		const dailyActions = await this.getDailyActions(requestContext)
 		const inventoryItem = await scopedInventoryForProduct()
-
 		const relationLookups = await this.getProductRelationLookups(requestContext)
-		const relatedActions = filterProductRelatedActions(
-			dailyActions.data,
-			product,
-		)
 
-		const mappedProduct: ProductRequestBody = {
-			...this.productsMapper.mapProduct(
-				product,
-				inventoryItem,
-				relationLookups,
-			),
-			relatedActions: relatedActions.map(mapProductAction),
-		}
+		const mappedProduct: ProductRequestBody = this.productsMapper.mapProduct(
+			product,
+			inventoryItem,
+			relationLookups,
+		)
 
 		return stripProductSeeFields(mappedProduct, productSee)
 	}
@@ -3323,13 +3335,8 @@ export default class ProductController {
 
 		for (const invoice of invoices) {
 			const status = String(invoice.status ?? InvoiceStatus.CONFIRMED)
-			const excluded: string[] = [
-				InvoiceStatus.DRAFT,
-				InvoiceStatus.CANCELLED,
-				InvoiceStatus.VOID,
-			]
 
-			if (excluded.includes(status)) continue
+			if (BALANCE_EXCLUDED_INVOICE_STATUSES.includes(status)) continue
 
 			const { grandTotal, paidAmount } =
 				getPrimaryInvoiceCurrencyAmounts(invoice)
@@ -3390,13 +3397,8 @@ export default class ProductController {
 
 		for (const invoice of invoices) {
 			const status = String(invoice.status ?? InvoiceStatus.CONFIRMED)
-			const excluded: string[] = [
-				InvoiceStatus.DRAFT,
-				InvoiceStatus.CANCELLED,
-				InvoiceStatus.VOID,
-			]
 
-			if (excluded.includes(status)) continue
+			if (BALANCE_EXCLUDED_INVOICE_STATUSES.includes(status)) continue
 
 			const { grandTotal, paidAmount } =
 				getPrimaryInvoiceCurrencyAmounts(invoice)
@@ -3850,6 +3852,20 @@ export default class ProductController {
 			})
 		}
 
+		if (filters.expenseIds) {
+			dailyActionQueryClauses.push({
+				expenseId: { $in: filters.expenseIds },
+			})
+		}
+
+		if (filters.expense?.length) {
+			dailyActionQueryClauses.push({
+				expenseId: {
+					$in: await this.findExpenseKeys(tenantId, filters.expense),
+				},
+			})
+		}
+
 		if (invoiceDateFrom || invoiceDateTo) {
 			dailyActionQueryClauses.push({
 				invoiceDate: {
@@ -3878,15 +3894,10 @@ export default class ProductController {
 		requestContext: RequestContext,
 	): Promise<DailyActionFilterValuesResponse> {
 		const tenantId = this.getTenantId(requestContext)
-		const dailyActions = await (pgFind(
-			DailyAction,
+		const dailyActions = await findDailyActionFilterValueRows(
 			tenantId,
-			warehouseFilter(requestContext) ?? {},
-			{
-				select:
-					'warehouseId entryType productId productName supplierId supplierName customerId customerName expenseId expenseName partnerId partnerName',
-			},
-		) as unknown as Promise<DailyActionFilterValueSource[]>)
+			warehouseFilter(requestContext),
+		)
 
 		const entryTypeMap = new Map<string, FilterValueOption>()
 		const productNameMap = new Map<string, FilterValueOption>()
@@ -4141,73 +4152,6 @@ export default class ProductController {
 			toCurrencyId: result.toCurrencyId,
 			fromAmount: result.fromAmount,
 			toAmount: result.toAmount,
-		}
-	}
-
-	public async getBudgetOverview(
-		targetType: TargetType,
-		targetId: string,
-		requestContext: RequestContext,
-	): Promise<BudgetOverviewResponse | null> {
-		const dailyActions = await this.getDailyActions(requestContext)
-
-		const relevantActions = dailyActions.data.filter(action => {
-			switch (targetType) {
-				case TargetType.PRODUCT:
-					return action.productId && targetId === action.productId
-				case TargetType.CUSTOMER:
-					return action.customerId && targetId === action.customerId
-				case TargetType.SUPPLIER:
-					return action.supplierId && targetId === action.supplierId
-				case TargetType.PARTNER:
-					return action.partnerId && targetId === action.partnerId
-
-				default:
-					throw new Error('Invalid target type')
-			}
-		})
-
-		let purchaseEntryType: EntryType
-		let paymentEntryType: EntryType
-
-		switch (targetType) {
-			case TargetType.CUSTOMER:
-				purchaseEntryType = DailyActionType.SELLING_ENTRY
-				paymentEntryType = DailyActionType.RECEIPT_ENTRY
-				break
-			case TargetType.SUPPLIER:
-				purchaseEntryType = DailyActionType.BUYING_ENTRY
-				paymentEntryType = DailyActionType.PAYMENT_ENTRY
-				break
-			case TargetType.PARTNER:
-				purchaseEntryType = DailyActionType.RECEIPT_ENTRY
-				paymentEntryType = DailyActionType.PAYMENT_ENTRY
-				break
-			case TargetType.PRODUCT:
-				purchaseEntryType = DailyActionType.SELLING_ENTRY
-				paymentEntryType = DailyActionType.BUYING_ENTRY
-				break
-
-			default:
-				throw new Error('Invalid target type')
-		}
-
-		const sumWeights = this.calculateWeights(relevantActions)
-
-		const purchase = this.sumActionAmounts(relevantActions, purchaseEntryType)
-		const payments = this.sumActionAmounts(relevantActions, paymentEntryType)
-		const currency =
-			relevantActions.find(action => action.currencyName || action.currencyId)
-				?.currencyName ??
-			relevantActions.find(action => action.currencyId)?.currencyId
-
-		return {
-			sumBuyingWeight: sumWeights.buying.toFixed(2) ?? '',
-			sumSellingWeight: sumWeights.selling.toFixed(2) ?? '',
-			payments: payments.toFixed(2),
-			purchase: purchase.toFixed(2),
-			currency,
-			balance: (purchase - payments).toFixed(2),
 		}
 	}
 
@@ -4541,29 +4485,6 @@ export default class ProductController {
 		}, 0)
 	}
 
-	private calculateWeights(relevantActions: DailyActionResponse['data']): {
-		buying: number
-		selling: number
-	} {
-		return relevantActions.reduce(
-			(acc, { entryType, weight }) => {
-				const value = weight ? parseFloat(weight.replace(/,/g, '')) || 0 : 0
-
-				switch (entryType) {
-					case DailyActionType.BUYING_ENTRY:
-						acc.buying += value
-						break
-					case DailyActionType.SELLING_ENTRY:
-						acc.selling += value
-						break
-				}
-
-				return acc
-			},
-			{ buying: 0, selling: 0 },
-		)
-	}
-
 	public async getUserFrontendResources(
 		userId: string,
 		requestContext: RequestContext,
@@ -4680,7 +4601,6 @@ export default class ProductController {
 	public async getExpenses(
 		requestContext: RequestContext,
 	): Promise<ExpensesResponse> {
-		// not cached: actions depend on the caller's warehouse scope
 		const tenantId = this.getTenantId(requestContext)
 
 		const expenses = await this.documentController.getDocuments({
@@ -4690,7 +4610,6 @@ export default class ProductController {
 			sort: { createdAt: 'desc' },
 		})
 
-		const dailyActions = await this.getDailyActions(requestContext)
 		const data = expenses.documents.map((expense: ExpenseDocument) => ({
 			expenseId: expense.expenseId,
 			name: expense.name,
@@ -4704,11 +4623,6 @@ export default class ProductController {
 						updatedAt: expense.updatedBy.updatedAt.toISOString(),
 					}
 				: undefined,
-			actions: dailyActions.data.filter(
-				action =>
-					action.expenseId === expense.expenseId ||
-					action.expenseId === expense.internalCode,
-			),
 		}))
 
 		const response: ExpensesResponse = {
@@ -4766,7 +4680,13 @@ export default class ProductController {
 			return null
 		}
 
-		const dailyActions = await this.getDailyActions(requestContext)
+		// older entries store the expense's internal code instead of its id
+		const expenseIds = [expense.expenseId, expense.internalCode].filter(
+			(id): id is string => Boolean(id),
+		)
+		const expenseEntries = await this.getDailyActions(requestContext, {
+			expenseIds,
+		})
 
 		return {
 			expenseId: expense.expenseId,
@@ -4781,11 +4701,7 @@ export default class ProductController {
 						updatedAt: expense.updatedBy.updatedAt.toISOString(),
 					}
 				: undefined,
-			actions: dailyActions.data.filter(
-				action =>
-					action.expenseId === expense.expenseId ||
-					action.expenseId === expense.internalCode,
-			),
+			actions: expenseEntries.data,
 		}
 	}
 
@@ -4866,6 +4782,7 @@ export default class ProductController {
 		requestContext: RequestContext,
 	) {
 		await ensureTenantAccess(requestContext, COLLECTION_NAMES.EXPENSES)
+		await ensureSeeIds(requestContext, [SEE.expensesAdd])
 
 		const { tenantId } = getTenantContext(requestContext)
 		const updateData: Record<string, unknown> = {
@@ -4877,14 +4794,27 @@ export default class ProductController {
 			},
 		}
 
+		const expenseFilter = {
+			$or: [{ expenseId }, { _id: expenseId }, { internalCode: expenseId }],
+		}
+
+		// same name rule as `PATCH /expenses/:id/name`, also for a queued offline edit
 		if (requestBody.name !== undefined) {
-			updateData.name = requestBody.name
+			const existing = await pgFindOne(Expense, tenantId, expenseFilter)
+
+			updateData.name = await requireFreeName({
+				model: Expense,
+				idField: 'expenseId',
+				id: String(existing?.expenseId ?? expenseId),
+				name: requestBody.name,
+				tenantId,
+			})
 		}
 
 		const updated = await pgFindOneAndUpdate(
 			Expense,
 			tenantId,
-			{ $or: [{ expenseId }, { _id: expenseId }, { internalCode: expenseId }] },
+			expenseFilter,
 			{ $set: updateData },
 			{ new: true },
 		)
@@ -4904,6 +4834,7 @@ export default class ProductController {
 		requestContext: RequestContext,
 	) {
 		await ensureTenantAccess(requestContext, COLLECTION_NAMES.EXPENSES)
+		await ensureSeeIds(requestContext, [SEE.expensesDelete])
 
 		const { tenantId } = getTenantContext(requestContext)
 		const existing = await pgFindOne(Expense, tenantId, {
@@ -4944,6 +4875,137 @@ export default class ProductController {
 		}
 
 		return deleted
+	}
+
+	/** What entries store for these expense types: their ids, and the internal codes older entries used. */
+	private async findExpenseKeys(
+		tenantId: string,
+		expenseIds: string[],
+	): Promise<string[]> {
+		const expenses = await pgFind(Expense, tenantId, {
+			expenseId: { $in: expenseIds },
+		})
+
+		return [
+			...new Set([
+				...expenseIds,
+				...expenses
+					.map(expense => expense.internalCode)
+					.filter((code): code is string => Boolean(code)),
+			]),
+		]
+	}
+
+	/** Entries per expense type over the entries the user may see. Not cached. */
+	public async getExpenseEntryCounts(
+		requestContext: RequestContext,
+	): Promise<{ data: Array<{ expenseId: string; count: number }> }> {
+		await ensureTenantAccess(requestContext, COLLECTION_NAMES.EXPENSES)
+		await ensureTenantAccess(requestContext, COLLECTION_NAMES.DAILY_ACTIONS)
+		const tenantId = this.getTenantId(requestContext)
+		const [expenses, countsByKey] = await Promise.all([
+			pgFind(Expense, tenantId, {}),
+			countEntriesByExpenseKey(tenantId, warehouseFilter(requestContext)),
+		])
+		const expenseIdByKey = new Map<string, string>()
+
+		for (const expense of expenses) {
+			// older entries store the internal code; the id wins if both ever match
+			if (expense.internalCode) {
+				expenseIdByKey.set(expense.internalCode, expense.expenseId)
+			}
+		}
+
+		for (const expense of expenses) {
+			expenseIdByKey.set(expense.expenseId, expense.expenseId)
+		}
+
+		const countByExpenseId = new Map<string, number>()
+
+		for (const { expenseKey, count } of countsByKey) {
+			const expenseId = expenseKey ? expenseIdByKey.get(expenseKey) : undefined
+
+			if (!expenseId) continue
+
+			countByExpenseId.set(
+				expenseId,
+				(countByExpenseId.get(expenseId) ?? 0) + count,
+			)
+		}
+
+		return {
+			data: [...countByExpenseId].map(([expenseId, count]) => ({
+				expenseId,
+				count,
+			})),
+		}
+	}
+
+	/** Changes the expense type only: entries keep the expense name they saved. */
+	public async renameExpense(
+		expenseId: string,
+		name: unknown,
+		requestContext: RequestContext,
+	): Promise<void> {
+		await ensureTenantAccess(requestContext, COLLECTION_NAMES.EXPENSES)
+		await ensureSeeIds(requestContext, [SEE.expensesAdd])
+		await renameRecord({
+			model: Expense,
+			idField: 'expenseId',
+			id: expenseId,
+			name,
+			requestContext,
+		})
+	}
+
+	/** Partial success: expense types an entry uses stay and come back in `blocked`. */
+	public async bulkDeleteExpenses(
+		expenseIds: string[],
+		requestContext: RequestContext,
+	): Promise<{
+		deleted: string[]
+		blocked: Array<{ expenseId: string; reason: string }>
+	}> {
+		await ensureTenantAccess(requestContext, COLLECTION_NAMES.EXPENSES)
+		await ensureSeeIds(requestContext, [SEE.expensesDelete])
+		const tenantId = this.getTenantId(requestContext)
+		const ids = [...new Set(expenseIds.filter(Boolean))]
+		const expenses = await pgFind(Expense, tenantId, {
+			expenseId: { $in: ids },
+		})
+		const blockedById = await findExpenseDeleteBlocks(tenantId, expenses)
+		const existingIds = new Set(expenses.map(expense => expense.expenseId))
+		const deleted: string[] = []
+		const blocked: Array<{ expenseId: string; reason: string }> = []
+
+		for (const expenseId of ids) {
+			const reason = existingIds.has(expenseId)
+				? blockedById.get(expenseId)
+				: 'Expense not found.'
+
+			if (reason) {
+				blocked.push({ expenseId, reason })
+
+				continue
+			}
+
+			try {
+				await pgFindOneAndDelete(Expense, tenantId, { expenseId })
+
+				deleted.push(expenseId)
+			} catch (error) {
+				logger.warn('Expense could not be deleted.', {
+					entity: EntityType.DATABASE,
+					tenantId,
+					expenseId,
+					error,
+				})
+
+				blocked.push({ expenseId, reason: 'Expense could not be deleted.' })
+			}
+		}
+
+		return { deleted, blocked }
 	}
 
 	public async getCurrencies(
@@ -5051,11 +5113,13 @@ export default class ProductController {
 		}
 	}
 
-	public async getUnits(
+	/** The cached list without delete flags: enough for the name lookups on every product read. */
+	private async loadUnits(
 		requestContext: RequestContext,
 	): Promise<UnitsResponse> {
 		const tenantId = this.getTenantId(requestContext)
-		const response = await redisCache.readThrough(
+
+		return redisCache.readThrough(
 			redisCache.buildUnitListKey(tenantId),
 			tenantId,
 			async (): Promise<UnitsResponse> => {
@@ -5072,8 +5136,156 @@ export default class ProductController {
 				}
 			},
 		)
+	}
 
-		return response
+	public async getUnits(
+		requestContext: RequestContext,
+	): Promise<UnitsResponse> {
+		const tenantId = this.getTenantId(requestContext)
+		const response = await this.loadUnits(requestContext)
+
+		// outside the cache: product writes do not invalidate it
+		return {
+			...response,
+			data: stampDeleteAvailability(
+				response.data,
+				row => row.unitId,
+				await this.findUnitDeleteBlocks(
+					tenantId,
+					response.data.map(row => row.unitId),
+				),
+			),
+		}
+	}
+
+	/** Same as `getBrandProductCounts`, per unit (`unitId: null` = no unit). Not cached. */
+	public async getUnitProductCounts(
+		requestContext: RequestContext,
+	): Promise<{ data: Array<{ unitId: string | null; count: number }> }> {
+		await ensureTenantAccess(requestContext, COLLECTION_NAMES.UNITS)
+		await ensureTenantAccess(requestContext, COLLECTION_NAMES.PRODUCTS)
+		const tenantId = this.getTenantId(requestContext)
+		const counts = await countProductsByField({
+			tenantId,
+			productIds: await loadAccessibleProductIds(requestContext, tenantId),
+			field: 'unitId',
+		})
+
+		return {
+			data: counts.map(({ groupId, count }) => ({ unitId: groupId, count })),
+		}
+	}
+
+	/** Changes the unit record only: entries and invoice lines keep the unit name they saved. */
+	public async renameUnit(
+		unitId: string,
+		name: unknown,
+		requestContext: RequestContext,
+	): Promise<void> {
+		await ensureSeeIds(requestContext, [SEE.unitsAdd])
+		await renameRecord({
+			model: Unit,
+			idField: 'unitId',
+			id: unitId,
+			name,
+			requestContext,
+		})
+	}
+
+	/**
+	 * A unit any product of the shop uses cannot be deleted (master-data-delete.md).
+	 * Entries and invoice lines are no block: they keep their own copy of the unit name.
+	 */
+	private async findUnitDeleteBlocks(
+		tenantId: string,
+		unitIds: string[],
+	): Promise<Map<string, string>> {
+		const usedUnitIds = await findUsedGroupIds({
+			tenantId,
+			field: 'unitId',
+			ids: [...new Set(unitIds.filter(Boolean))],
+		})
+
+		return new Map(
+			[...usedUnitIds].map(unitId => [unitId, DeleteBlockReason.products]),
+		)
+	}
+
+	public async deleteUnit(
+		unitId: string,
+		requestContext: RequestContext,
+	): Promise<void> {
+		await ensureSeeIds(requestContext, [SEE.unitsDelete])
+		const tenantId = this.getTenantId(requestContext)
+		const reason = (await this.findUnitDeleteBlocks(tenantId, [unitId])).get(
+			unitId,
+		)
+
+		if (reason) {
+			throw new BusinessLogicError(
+				ERROR_CODES.BUSINESS_LOGIC.GENERAL_BUSINESS_LOGIC_ERROR,
+				reason,
+			)
+		}
+
+		await this.documentController.deleteDocument(
+			{ collectionName: COLLECTION_NAMES.UNITS, id: unitId },
+			requestContext,
+			Unit,
+		)
+
+		await redisCache.invalidate(tenantId)
+	}
+
+	/** Partial success: used units stay and come back in `blocked`. */
+	public async bulkDeleteUnits(
+		unitIds: string[],
+		requestContext: RequestContext,
+	): Promise<{
+		deleted: string[]
+		blocked: Array<{ unitId: string; reason: string }>
+	}> {
+		await ensureSeeIds(requestContext, [SEE.unitsDelete])
+		const tenantId = this.getTenantId(requestContext)
+		const ids = [...new Set(unitIds.filter(Boolean))]
+		const blockedById = await this.findUnitDeleteBlocks(tenantId, ids)
+		const deleted: string[] = []
+		const blocked: Array<{ unitId: string; reason: string }> = []
+
+		for (const unitId of ids) {
+			const reason = blockedById.get(unitId)
+
+			if (reason) {
+				blocked.push({ unitId, reason })
+
+				continue
+			}
+
+			try {
+				await this.documentController.deleteDocument(
+					{ collectionName: COLLECTION_NAMES.UNITS, id: unitId },
+					requestContext,
+					Unit,
+				)
+
+				deleted.push(unitId)
+			} catch (error) {
+				logger.warn('Unit could not be deleted.', {
+					entity: EntityType.DATABASE,
+					tenantId,
+					unitId,
+					error,
+				})
+
+				blocked.push({ unitId, reason: 'Unit could not be deleted.' })
+			}
+		}
+
+		if (deleted.length) {
+			await redisCache.invalidate(tenantId)
+		}
+
+		return { deleted, blocked }
 	}
 
 	public async postUnit(
@@ -5144,11 +5356,13 @@ export default class ProductController {
 		}
 	}
 
-	public async getBrands(
+	/** The cached list without delete flags: enough for the name lookups on every product read. */
+	private async loadBrands(
 		requestContext: RequestContext,
 	): Promise<BrandsResponse> {
 		const tenantId = this.getTenantId(requestContext)
-		const response = await redisCache.readThrough(
+
+		return redisCache.readThrough(
 			redisCache.buildBrandListKey(tenantId),
 			tenantId,
 			async (): Promise<BrandsResponse> => {
@@ -5169,8 +5383,26 @@ export default class ProductController {
 				}
 			},
 		)
+	}
 
-		return response
+	public async getBrands(
+		requestContext: RequestContext,
+	): Promise<BrandsResponse> {
+		const tenantId = this.getTenantId(requestContext)
+		const response = await this.loadBrands(requestContext)
+
+		// outside the cache: product writes do not invalidate it
+		return {
+			...response,
+			data: stampDeleteAvailability(
+				response.data,
+				row => row.brandId,
+				await this.findBrandDeleteBlocks(
+					tenantId,
+					response.data.map(row => row.brandId),
+				),
+			),
+		}
 	}
 
 	public async getBrand(
@@ -5184,6 +5416,147 @@ export default class ProductController {
 		}
 
 		return this.mapBrandDocument(brand)
+	}
+
+	/** Same as `getCategoryProductCounts`, per brand (`brandId: null` = no brand). Not cached. */
+	public async getBrandProductCounts(
+		requestContext: RequestContext,
+	): Promise<{ data: Array<{ brandId: string | null; count: number }> }> {
+		await ensureTenantAccess(requestContext, COLLECTION_NAMES.BRANDS)
+		await ensureTenantAccess(requestContext, COLLECTION_NAMES.PRODUCTS)
+		const tenantId = this.getTenantId(requestContext)
+		const counts = await countProductsByField({
+			tenantId,
+			productIds: await loadAccessibleProductIds(requestContext, tenantId),
+			field: 'brandId',
+		})
+
+		return {
+			data: counts.map(({ groupId, count }) => ({ brandId: groupId, count })),
+		}
+	}
+
+	public async renameBrand(
+		brandId: string,
+		name: unknown,
+		requestContext: RequestContext,
+	): Promise<void> {
+		await ensureSeeIds(requestContext, [SEE.brandsAdd])
+		await renameRecord({
+			model: Brand,
+			idField: 'brandId',
+			id: brandId,
+			name,
+			requestContext,
+		})
+	}
+
+	public async updateBrandDescription(
+		brandId: string,
+		description: unknown,
+		requestContext: RequestContext,
+	): Promise<void> {
+		await ensureSeeIds(requestContext, [SEE.brandsAdd])
+		await updateRecordDescription({
+			model: Brand,
+			idField: 'brandId',
+			id: brandId,
+			description,
+			requestContext,
+		})
+	}
+
+	/** A brand any product of the shop uses cannot be deleted (master-data-delete.md). */
+	private async findBrandDeleteBlocks(
+		tenantId: string,
+		brandIds: string[],
+	): Promise<Map<string, string>> {
+		const usedBrandIds = await findUsedGroupIds({
+			tenantId,
+			field: 'brandId',
+			ids: [...new Set(brandIds.filter(Boolean))],
+		})
+
+		return new Map(
+			[...usedBrandIds].map(brandId => [brandId, DeleteBlockReason.products]),
+		)
+	}
+
+	public async deleteBrand(
+		brandId: string,
+		requestContext: RequestContext,
+	): Promise<void> {
+		await ensureSeeIds(requestContext, [SEE.brandsDelete])
+		const tenantId = this.getTenantId(requestContext)
+		const reason = (await this.findBrandDeleteBlocks(tenantId, [brandId])).get(
+			brandId,
+		)
+
+		if (reason) {
+			throw new BusinessLogicError(
+				ERROR_CODES.BUSINESS_LOGIC.GENERAL_BUSINESS_LOGIC_ERROR,
+				reason,
+			)
+		}
+
+		await this.documentController.deleteDocument(
+			{ collectionName: COLLECTION_NAMES.BRANDS, id: brandId },
+			requestContext,
+			Brand,
+		)
+
+		await redisCache.invalidate(tenantId)
+	}
+
+	/** Partial success: used brands stay and come back in `blocked`. */
+	public async bulkDeleteBrands(
+		brandIds: string[],
+		requestContext: RequestContext,
+	): Promise<{
+		deleted: string[]
+		blocked: Array<{ brandId: string; reason: string }>
+	}> {
+		await ensureSeeIds(requestContext, [SEE.brandsDelete])
+		const tenantId = this.getTenantId(requestContext)
+		const ids = [...new Set(brandIds.filter(Boolean))]
+		const blockedById = await this.findBrandDeleteBlocks(tenantId, ids)
+		const deleted: string[] = []
+		const blocked: Array<{ brandId: string; reason: string }> = []
+
+		for (const brandId of ids) {
+			const reason = blockedById.get(brandId)
+
+			if (reason) {
+				blocked.push({ brandId, reason })
+
+				continue
+			}
+
+			try {
+				await this.documentController.deleteDocument(
+					{ collectionName: COLLECTION_NAMES.BRANDS, id: brandId },
+					requestContext,
+					Brand,
+				)
+
+				deleted.push(brandId)
+			} catch (error) {
+				logger.warn('Brand could not be deleted.', {
+					entity: EntityType.DATABASE,
+					tenantId,
+					brandId,
+					error,
+				})
+
+				blocked.push({ brandId, reason: 'Brand could not be deleted.' })
+			}
+		}
+
+		if (deleted.length) {
+			await redisCache.invalidate(tenantId)
+		}
+
+		return { deleted, blocked }
 	}
 
 	public async postBrand(
@@ -5810,25 +6183,8 @@ export default class ProductController {
 		])
 
 		const tenantContext = getTenantContext(requestContext)
-		const userSettings = await pgFindOne(UserSettings, tenantContext.tenantId, {
-			userId: requestContext.userId,
-		})
-
-		const currencySettings = await pgFindOne(
-			CurrencySettings,
-			tenantContext.tenantId,
-			{
-				tenantId: tenantContext.tenantId,
-			},
-		)
-
-		const invoiceSettings = await pgFindOne(
-			InvoiceSettings,
-			tenantContext.tenantId,
-			{
-				tenantId: tenantContext.tenantId,
-			},
-		)
+		const { userSettings, currencySettings, invoiceSettings } =
+			await this.loadSyncSettings(requestContext)
 
 		const nextInvoiceNumberBlock =
 			await this.allocateOfflineInvoiceBlock(requestContext)
@@ -5905,6 +6261,7 @@ export default class ProductController {
 				nextBuyingInvoiceNumberBlock.buyingInvoiceNumberBlockEnd,
 			serverTime: new Date().toISOString(),
 			offlineRetentionDays: config.offlineSyncRetentionDays,
+			warehouseScopeKey: warehouseScopeKey(requestContext),
 		}
 	}
 
@@ -6030,6 +6387,21 @@ export default class ProductController {
 		const segments = path.split('/')
 
 		return segments.length > 1 ? segments[segments.length - 1] : ''
+	}
+
+	/** One row each; the device's local copy needs today's rates and invoice rules after every pull. */
+	private async loadSyncSettings(requestContext: RequestContext) {
+		const { tenantId } = getTenantContext(requestContext)
+
+		const [userSettings, currencySettings, invoiceSettings] = await Promise.all(
+			[
+				pgFindOne(UserSettings, tenantId, { userId: requestContext.userId }),
+				pgFindOne(CurrencySettings, tenantId, { tenantId }),
+				pgFindOne(InvoiceSettings, tenantId, { tenantId }),
+			],
+		)
+
+		return { userSettings, currencySettings, invoiceSettings }
 	}
 
 	public async getSyncChanges(
@@ -6165,6 +6537,7 @@ export default class ProductController {
 			requestContext,
 			this.getTenantId(requestContext),
 		)
+		const settings = await this.loadSyncSettings(requestContext)
 
 		return {
 			products: filterByAccessibleProductIds(
@@ -6195,6 +6568,16 @@ export default class ProductController {
 			buyingInvoices: buyingInvoices as unknown as Array<
 				Record<string, unknown>
 			>,
+			userSettings: (settings.userSettings ?? undefined) as
+				| Record<string, unknown>
+				| undefined,
+			currencySettings: (settings.currencySettings ?? undefined) as
+				| Record<string, unknown>
+				| undefined,
+			invoiceSettings: (settings.invoiceSettings ?? undefined) as
+				| Record<string, unknown>
+				| undefined,
+			warehouseScopeKey: warehouseScopeKey(requestContext),
 			serverTime: new Date().toISOString(),
 		}
 	}

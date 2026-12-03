@@ -101,6 +101,14 @@ describe.skipIf(!enabled)('dashboard party balances (Postgres)', () => {
 			{ amount: 100, paidAmount: 60 },
 		)
 
+		// A cancelled invoice never counts toward the balance.
+		await creditInvoice(
+			Invoice,
+			tenantId,
+			{ customerId: 'c-owes-us', status: 'cancelled' },
+			{ amount: 999, paidAmount: 0 },
+		)
+
 		await creditInvoice(
 			BuyingInvoice,
 			tenantId,

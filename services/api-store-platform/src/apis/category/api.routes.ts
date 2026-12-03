@@ -90,6 +90,14 @@ export default class CategoryRoutes {
 				this.postCategory.bind(this),
 			)
 
+		// before `categories/:id`, which would read "product-counts" as an id
+		app
+			.route(`${baseRoute}/categories/product-counts`)
+			.get(
+				this.authorizationValidator.bind(this),
+				this.getCategoryProductCounts.bind(this),
+			)
+
 		app
 			.route(`${baseRoute}/categories/bulk-delete`)
 			.post(
@@ -102,6 +110,13 @@ export default class CategoryRoutes {
 			.patch(
 				this.authorizationValidator.bind(this),
 				this.patchCategoryName.bind(this),
+			)
+
+		app
+			.route(`${baseRoute}/categories/:id/description`)
+			.patch(
+				this.authorizationValidator.bind(this),
+				this.patchCategoryDescription.bind(this),
 			)
 
 		app
@@ -121,6 +136,22 @@ export default class CategoryRoutes {
 
 		try {
 			const resp = await this.categoryController.getCategories(requestContext)
+
+			response.status(200).json(resp)
+		} catch (error: unknown) {
+			this.handleRouteError(error, 409, response)
+		}
+	}
+
+	private async getCategoryProductCounts(
+		request: CategoryHttpRequest,
+		response: express.Response,
+	): Promise<void> {
+		const requestContext = this.getRequestContext(request)
+
+		try {
+			const resp =
+				await this.categoryController.getCategoryProductCounts(requestContext)
 
 			response.status(200).json(resp)
 		} catch (error: unknown) {
@@ -175,6 +206,25 @@ export default class CategoryRoutes {
 			await this.categoryController.renameCategory(
 				request.params.id,
 				request.body?.name,
+				requestContext,
+			)
+
+			response.status(204).send()
+		} catch (error: unknown) {
+			this.handleRouteError(error, 409, response)
+		}
+	}
+
+	private async patchCategoryDescription(
+		request: CategoryHttpRequest,
+		response: express.Response,
+	): Promise<void> {
+		const requestContext = this.getRequestContext(request)
+
+		try {
+			await this.categoryController.updateCategoryDescription(
+				request.params.id,
+				request.body?.description,
 				requestContext,
 			)
 

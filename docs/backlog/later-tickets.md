@@ -96,8 +96,8 @@ Align parsing with **FE-NUM-1**. Do not invent a second FX path.
 
 ### Phases
 
-0. Utilities + `Fee` + tests (no broad UI migration).  
-1. Reference integrations: invoice tooltip / Quick Entry amount.  
+0. Utilities + `Fee` + tests (no broad UI migration).
+1. Reference integrations: invoice tooltip / Quick Entry amount.
 2. Broader daily/list/product migrations by area.
 
 ### Acceptance (abbrev.)
@@ -115,7 +115,6 @@ setting; percentage discounts as `Fee`.
 
 **Related open item:** display all fees in default (invoice) currency — do with
 or after this component, without changing stored amounts.
-
 
 ## INV-FILTER-2 — Currency exchanges in Today's Actions (Type filter "Exchange")
 
@@ -135,7 +134,56 @@ Current month at ~100 sales a day is ~3,000 full invoices with lines, plus entri
 `getBuyingInvoices` reads every buying invoice of the warehouse and drops other days in memory, and a
 search drops the dates, so the selling list is then the whole history too.
 
+`GET /daily-actions` (the entries in that table) has no paging either; it waits for this ticket rather than
+being paged alone ([PERF-READ-1](perf-whole-table-reads.md) finding #1).
+
 Scope: page on the server and move the Type and Status filters there with it (a bare `limit=30` would
 make the page count and the browser-side filters wrong). Smaller first step, if a month gets slow:
 bound the buying read to the period in SQL like selling (`issuedAtRangeToLoad`). Check first that
 nothing reads the buying `summary` (`totalPayable` is over all loaded invoices) from a dated request.
+
+## USER-WH-1 — Every non-owner user has at least one warehouse note
+
+**Rule (owner 2026-11-30):** owners and the super admin are unrestricted; every other user must have at least one
+warehouse. Today the server lets a non-owner end up with none, which the app reads as "no warehouse access"
+(`getAllowedWarehouseIds` → `[]`, `shared/warehouseAccess.ts`):
+
+1. Edit user: `tenantUserActions.ts` accepts an empty `warehouseIds` (owner unticks all).
+2. Invite before any warehouse exists: the owner's invitee gets "all tenant warehouses" = `[]`
+   (`apis/tenant/api.controller.ts`, invite).
+3. Owner → other role: only `role` changes; `warehouseIds` stays missing.
+
+Scope: refuse all three with a `BusinessLogicError` and a new `errorCode` (`shared/errorCodes.ts`), messages in
+en / ar / de; the user form says why. A one-off read-only query on production lists non-owners that already have no
+warehouse, so the owner can assign one. Tests: one per refusal.
+
+Already safe without it: the offline copy stores an empty warehouse scope (`warehouseScopeKey` `''`) and does not
+re-download on every pull (PERF-BOOT-1, `refreshOfflineDataOnLogin.dexie.test.ts`).
+
+## MASTER-REF-1 — A deleted category, brand, unit or expense type can still be saved on a record
+
+**Found:** pre-merge review 2026-12-04 (owner: ticket, not part of the review fixes).
+
+Delete checks "is it used?" and refuses while a product or entry uses the id
+([master-data-delete](../reference/master-data-delete.md)). But no write checks that the id still **exists**:
+
+- Product create / update / bulk edit and the sync replay pass `categoryId`, `brandId`, `unitId` through
+  (`apis/api.controller.ts`, product writes).
+- Expense entries save `expenseId` + `expenseName` without looking the type up.
+
+How it happens: a device stays offline with brand X in Dexie (`sync/changes` sends no deletions, see
+[PERF-BOOT-1](perf-bootstrap-refresh.md)). The owner deletes X, which nothing uses yet. The device then creates a
+product with brand X and its outbox replays it. The product appears in neither X's list (gone) nor "No brand"
+(`__none__` matches only null or blank), and the counts return a group with no row. For expense types, the entry
+belongs to no type's page; the money still posts correctly. Categories on `main` have the same gap.
+
+Scope:
+1. Product save and replay: an unknown `categoryId` / `brandId` / `unitId` is saved as empty (the product then shows
+   under "No …"), not refused, so an offline sale is never lost over a label.
+2. New expense entry (live and replay): an unknown `expenseId` that matches neither an id nor an internal code →
+   `BusinessLogicError` with a new `errorCode` (en / ar / de text). Check first how the replay reports it to the
+   device (failed outbox item the user can fix).
+3. Not in a money-write commit with other changes (CLAUDE.md).
+
+Tests (`*.pg.test.ts`): product with a deleted brand saved as no brand and listed under `__none__`; replay the
+same; expense entry with a deleted type refused.

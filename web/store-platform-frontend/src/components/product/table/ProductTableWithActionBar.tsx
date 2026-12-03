@@ -1,7 +1,7 @@
 import { VStack, useDisclosure } from '@chakra-ui/react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import ListActionBar from './ProductTableActionBar'
+import ListActionBar, { type MoveFrom } from './ProductTableActionBar'
 import { useBreakpoints } from '../../../shared/hooks/useBreakpoints'
 import { compareBreakpoint } from '../../../shared/utils'
 import ListDesktop from './ProductTableDesktop'
@@ -13,11 +13,14 @@ import WarehouseTransferModal from '../WarehouseTransferModal'
 interface ProductTableWithActionBarProps {
 	products?: Product[]
 	isLoading: boolean
+	/** Passed on to the action bar on a category / brand page (see ProductTableActionBar). */
+	moveFrom?: MoveFrom
 }
 
 const ProductTableWithActionBar = ({
 	products,
 	isLoading,
+	moveFrom,
 }: ProductTableWithActionBarProps) => {
 	const { t } = useTranslation()
 	const { isMobile } = compareBreakpoint(useBreakpoints())
@@ -123,6 +126,7 @@ const ProductTableWithActionBar = ({
 							.filter(Boolean) as Product[]) ?? []
 					}
 					onMovementProducts={onMovementProducts}
+					moveFrom={moveFrom}
 				/>
 			)}
 			{isMobile ? (

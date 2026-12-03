@@ -22,6 +22,10 @@ type CreateExpenseAPIResponse = CreateAPIResponse
 type CreateUnitAPIResponse = CreateAPIResponse
 type UpdateExpenseAPIResponse = CreateAPIResponse
 type SuppliersAPIResponse = APIResponse<Supplier>
+/** `?view=names` rows: what party pickers need, without balances or entries. */
+type CustomerName = Pick<Customer, 'customerId' | 'name' | 'internalCode'>
+type SupplierName = Pick<Supplier, 'supplierId' | 'name' | 'internalCode'>
+type PartnerName = Pick<Partner, 'partnerId' | 'name' | 'internalCode'>
 type PartnersAPIResponse = APIResponse<Partner>
 type CustomersAPIResponse = APIResponse<Customer>
 type CategoriesAPIResponse = APIResponse<Category>
@@ -209,6 +213,8 @@ interface Brand {
 		displayName: string
 		updatedAt: string
 	}
+	isDeletable?: boolean
+	deleteBlockReason?: string | null
 }
 
 interface Shelf {
@@ -284,6 +290,8 @@ interface Unit {
 		displayName: string
 		updatedAt: string
 	}
+	isDeletable?: boolean
+	deleteBlockReason?: string | null
 }
 
 interface Product {
@@ -350,7 +358,6 @@ interface Product {
 		minQuantity: number
 	}>
 
-	relatedActions?: DailyAction[]
 	isDeletable?: boolean
 	deleteBlockReason?: string | null
 }
@@ -394,6 +401,14 @@ interface LoginAPI {
 	see?: string[]
 	/** Tenant-level setting returned on login; stored in tenant offline config, not on user. */
 	offlineEnabled?: boolean
+	/** Set only for a demo shop: badge, banner and guide (docs/backlog/demo-tenant.md). */
+	demo?: DemoSession | null
+}
+
+interface DemoSession {
+	shopType: DemoShopType
+	/** YYYY-MM-DD business day the demo ends */
+	endsOn: string
 }
 
 interface TenantUser {
@@ -449,4 +464,30 @@ interface AddTenantResponse {
 	tenantName: string
 	tenantDomain: string
 	ownerUserId: string
+}
+
+type DemoShopType =
+	'clothing' | 'smoking' | 'electronics' | 'cosmetics' | 'minimarket' | 'phones'
+
+interface CreateDemoTenantRequest {
+	name: string
+	shopCode: string
+	password: string
+	shopType: DemoShopType
+	/** YYYY-MM-DD, after today in the business time zone */
+	endsOn: string
+}
+
+/** No password: the superadmin keeps the one typed in the form. */
+interface CreateDemoTenantResponse {
+	tenantId: string
+	name: string
+	email: string
+	shopType: DemoShopType
+	endsOn: string
+}
+
+interface DemoTenantSummary extends CreateDemoTenantResponse {
+	/** Days until endsOn; 0 or less = writes are blocked */
+	remainingDays: number
 }

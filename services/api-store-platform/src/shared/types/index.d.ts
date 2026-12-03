@@ -1,6 +1,6 @@
 import { AuthorizedUser } from './authorization'
 import { TenantRole, UserRole } from '../tenant'
-import { CustomerDailyAction, ProductDailyAction } from './api'
+import { CustomerDailyAction } from './api'
 import {
 	InvoicePaymentStatus,
 	InvoicePaymentType,
@@ -124,7 +124,6 @@ export type ProductRequestBody = {
 		quantity: number
 		minQuantity: number
 	}>
-	relatedActions?: ProductDailyAction[]
 	isDeletable?: boolean
 	deleteBlockReason?: string | null
 }
@@ -442,6 +441,7 @@ export type SyncBootstrapResponse = {
 	buyingInvoiceNumberBlockEnd?: number
 	serverTime: string
 	offlineRetentionDays?: number
+	warehouseScopeKey?: string
 }
 
 export type CategoryRequestBody = {
@@ -589,6 +589,31 @@ export type AddTenantResponse = {
 	tenantName: string
 	tenantDomain: string
 	ownerUserId: string
+}
+export type CreateDemoTenantRequestBody = {
+	name: string
+	shopCode: string
+	password: string
+	shopType: string
+	/** `YYYY-MM-DD`, a business day after today; omitted = today + DEMO_TRIAL_DAYS. */
+	endsOn?: string
+}
+export type DemoTenantSummary = {
+	tenantId: string
+	name: string
+	email: string
+	shopType: string
+	endsOn: string
+	/** Business days until `endsOn`; 0 or less = writes are blocked. */
+	remainingDays: number
+}
+/** No password: the superadmin typed it and keeps it from the form. */
+export type CreateDemoTenantResponse = {
+	tenantId: string
+	name: string
+	email: string
+	shopType: string
+	endsOn: string
 }
 export type TenantSummary = {
 	tenantId: string
@@ -854,5 +879,4 @@ interface ProductAPI {
 	}
 	createdAt: Date
 	updatedAt: Date
-	relatedActions?: ProductDailyAction[]
 }

@@ -44,7 +44,11 @@ export {
 	type OversellLine,
 	type WarehouseStock,
 } from './inventoryQuantity'
-export { PRODUCT_NAME_MAX_LENGTH } from './productRules'
+export {
+	isBlankId,
+	NO_VALUE_FILTER,
+	PRODUCT_NAME_MAX_LENGTH,
+} from './productRules'
 export {
 	allocateNetLineRevenues,
 	buildPeriodProductAggregates,

@@ -1,11 +1,13 @@
 FROM node:20-bookworm-slim AS build
 WORKDIR /app
+# npm ci checks the root lockfile against every workspace, so all workspace manifests must be present.
+COPY package.json package-lock.json ./
+COPY services/api-store-platform/package.json ./services/api-store-platform/
+COPY web/store-platform-frontend/package.json ./web/store-platform-frontend/
+RUN npm ci -w web/store-platform-frontend
 COPY packages/store-domain ./packages/store-domain
-COPY web/store-platform-frontend/package.json web/store-platform-frontend/package-lock.json ./web/store-platform-frontend/
+COPY web/store-platform-frontend ./web/store-platform-frontend
 WORKDIR /app/web/store-platform-frontend
-RUN npm ci
-COPY web/store-platform-frontend ./
-COPY packages/store-domain /app/packages/store-domain
 RUN npm run build
 
 FROM nginx:1.27-alpine

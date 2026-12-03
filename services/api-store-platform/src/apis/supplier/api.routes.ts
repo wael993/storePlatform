@@ -2,6 +2,7 @@ import express from 'express'
 
 import ProductController from '../api.controller'
 import ActivityAuthorization from '../api.authorize'
+import { loadPartyNames, PARTY_LIST_VIEW_NAMES } from '../mappings/partyNames'
 import { handleError } from '../../middleware/errorHandler'
 import {
 	HttpError,
@@ -121,7 +122,10 @@ export default class SupplierRoutes {
 		const requestContext = this.getRequestContext(request)
 
 		try {
-			const resp = await this.supplierController.getSuppliers(requestContext)
+			const resp =
+				request.query.view === PARTY_LIST_VIEW_NAMES
+					? await loadPartyNames(requestContext, 'supplier')
+					: await this.supplierController.getSuppliers(requestContext)
 
 			response.status(200).json(resp)
 		} catch (error: unknown) {

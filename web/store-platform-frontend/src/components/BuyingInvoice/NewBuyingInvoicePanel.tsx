@@ -27,10 +27,10 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
 	useGetBuyingInvoiceQuery,
-	useGetCustomersQuery,
+	useGetCustomerNamesQuery,
 	useGetInvoiceSettingsQuery,
-	useGetPartnersQuery,
-	useGetSuppliersQuery,
+	useGetPartnerNamesQuery,
+	useGetSupplierNamesQuery,
 	useGetProductCatalogQuery,
 	usePostBuyingInvoiceMutation,
 	useUpdateBuyingInvoiceMutation,
@@ -153,7 +153,7 @@ interface NewBuyingInvoicePanelProps {
 	onSelectDraftTab?: (tabId: string) => void
 	onCloseDraftTab?: (tabId: string) => void
 	onAddDraftTab?: () => void
-	suppliers?: Supplier[]
+	suppliers?: SupplierName[]
 	salesPerson?: string
 	initialSupplierId?: string
 	initialSupplierName?: string
@@ -297,13 +297,10 @@ const NewBuyingInvoicePanel = ({
 		getTenantActions(user?.accessiblePages).isTenantInvoiceAiEnabled
 	const isReadOnly = mode === 'view'
 	const isExistingInvoice = mode === 'view' || mode === 'edit'
-	const { data: fetchedSuppliers = [] } = useGetSuppliersQuery(
-		{},
-		{
-			skip: isReadOnly || suppliersProp !== undefined,
-			refetchOnMountOrArgChange: false,
-		},
-	)
+	const { data: fetchedSuppliers = [] } = useGetSupplierNamesQuery(undefined, {
+		skip: isReadOnly || suppliersProp !== undefined,
+		refetchOnMountOrArgChange: false,
+	})
 	const { data: invoiceSettings } = useGetInvoiceSettingsQuery(undefined, {
 		skip: !isActive || isReadOnly,
 		refetchOnMountOrArgChange: false,
@@ -314,12 +311,12 @@ const NewBuyingInvoicePanel = ({
 	})
 	const suppliers = suppliersProp ?? fetchedSuppliers
 	const { data: partyCustomers = [], isLoading: isCustomersLoading } =
-		useGetCustomersQuery(undefined, {
+		useGetCustomerNamesQuery(undefined, {
 			skip: !isActive || isReadOnly,
 			refetchOnMountOrArgChange: false,
 		})
 	const { data: partyPartners = [], isLoading: isPartnersLoading } =
-		useGetPartnersQuery(undefined, {
+		useGetPartnerNamesQuery(undefined, {
 			skip: !isActive || isReadOnly,
 			refetchOnMountOrArgChange: false,
 		})

@@ -43,8 +43,6 @@ tags:
     description: Expense master data
   - name: CashAccounts
     description: "Cash balances, ledger, transfers"
-  - name: Budget
-    description: Party budget overview
   - name: MasterData
     description: "Currencies, units, brands, shelves"
   - name: Warehouses
@@ -175,6 +173,178 @@ paths:
           $ref: '#/components/responses/Conflict'
         '500':
           $ref: '#/components/responses/InternalError'
+  /api/data/brands/product-counts:
+    get:
+      tags:
+        - MasterData
+      summary: Product count per brand
+      description: >-
+        Same as `GET /categories/product-counts`, per brand: counted over the products the caller may see,
+        `brandId: null` = products without a brand (missing or blank). Not cached.
+      operationId: getApiDataBrandsProduct-counts
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: x-warehouse-scope
+          in: header
+          required: false
+          description: "Comma-separated warehouse ids (working scope)"
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        brandId:
+                          type: string
+                          nullable: true
+                        count:
+                          type: integer
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/data/brands/bulk-delete:
+    post:
+      tags:
+        - MasterData
+      summary: Bulk delete brands
+      description: >-
+        Partial success. A brand any product of the shop uses stays and comes back in `blocked`
+        (`reason: products`). Online only. Needs the `brands.delete` permission.
+      operationId: postApiDataBrandsBulk-delete
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: x-warehouse-scope
+          in: header
+          required: false
+          description: "Comma-separated warehouse ids (working scope)"
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - brandIds
+              properties:
+                brandIds:
+                  type: array
+                  items:
+                    type: string
+      responses:
+        '200':
+          description: "`{ deleted: string[], blocked: [{ brandId, reason }] }`"
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/data/brands/{id}/name:
+    patch:
+      tags:
+        - MasterData
+      summary: Rename brand
+      description: >-
+        Online only. Trims the name and refuses an empty name or one another
+        brand of the tenant already uses (case-insensitive). Products show the
+        new name at once (they store only `brandId`). Needs the `brands.add` permission.
+      operationId: patchApiDataBrandsIdName
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Brand id
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - name
+              properties:
+                name:
+                  type: string
+      responses:
+        '204':
+          description: Renamed
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/data/brands/{id}/description:
+    patch:
+      tags:
+        - MasterData
+      summary: Edit brand description
+      description: >-
+        Online only. Trims the text; an empty text or null clears the
+        description. Refuses anything that is not text. Needs the
+        `brands.add` permission.
+      operationId: patchApiDataBrandsIdDescription
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Brand id
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                description:
+                  type: string
+                  nullable: true
+      responses:
+        '204':
+          description: Saved
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /api/data/brands/{id}:
     get:
       tags:
@@ -212,25 +382,21 @@ paths:
           $ref: '#/components/responses/Conflict'
         '500':
           $ref: '#/components/responses/InternalError'
-  /api/data/budget-overview/{entityType}/{id}:
-    get:
+    delete:
       tags:
-        - Budget
-      summary: Budget overview for party/entity
-      operationId: getApiDataBudget-overviewEntityTypeId
+        - MasterData
+      summary: Delete brand
+      description: >-
+        Refused (409, message `products`) while any product of the shop uses the brand. Online only.
+        Needs the `brands.delete` permission.
+      operationId: deleteApiDataBrandsId
       security:
         - bearerAuth: []
       parameters:
-        - name: entityType
-          in: path
-          required: true
-          description: "Entity type (customer, supplier, partner, …)"
-          schema:
-            type: string
         - name: id
           in: path
           required: true
-          description: Entity id
+          description: Brand id
           schema:
             type: string
         - name: x-warehouse-scope
@@ -240,13 +406,8 @@ paths:
           schema:
             type: string
       responses:
-        '200':
-          description: Success
-          content:
-            application/json:
-              schema:
-                type: object
-                additionalProperties: true
+        '204':
+          description: No content
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -858,6 +1019,50 @@ paths:
           $ref: '#/components/responses/Conflict'
         '500':
           $ref: '#/components/responses/InternalError'
+  /api/data/categories/product-counts:
+    get:
+      tags:
+        - Categories
+      summary: Product count per category
+      description: >-
+        Products per category, counted over the products the caller may see (an employee: products
+        stocked in their warehouses), so the number matches the list `GET /products?category=<id>` returns.
+        `categoryId: null` = products without a category (missing or blank). Not cached.
+        Needs `categories` and `products`.
+      operationId: getApiDataCategoriesProduct-counts
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: x-warehouse-scope
+          in: header
+          required: false
+          description: "Comma-separated warehouse ids (working scope)"
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        categoryId:
+                          type: string
+                          nullable: true
+                        count:
+                          type: integer
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /api/data/categories/{id}/name:
     patch:
       tags:
@@ -892,6 +1097,46 @@ paths:
       responses:
         '204':
           description: Renamed
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/data/categories/{id}/description:
+    patch:
+      tags:
+        - Categories
+      summary: Edit category description
+      description: >-
+        Online only. Trims the text; an empty text or null clears the
+        description. Refuses anything that is not text. Needs the
+        `categories.add` permission.
+      operationId: patchApiDataCategoriesIdDescription
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Category id
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                description:
+                  type: string
+                  nullable: true
+      responses:
+        '204':
+          description: Saved
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -1188,6 +1433,13 @@ paths:
       security:
         - bearerAuth: []
       parameters:
+        - name: view
+          in: query
+          required: false
+          description: "`names` returns only customerId, name and internalCode per row (for pickers), without balances or entries"
+          schema:
+            type: string
+            enum: [names]
         - name: x-warehouse-scope
           in: header
           required: false
@@ -1472,6 +1724,12 @@ paths:
           in: query
           required: false
           description: "Comma-separated customer ids"
+          schema:
+            type: string
+        - name: expense
+          in: query
+          required: false
+          description: "Comma-separated expense type ids. Entries that store the type's internal code (older entries) match too. Send a period with it."
           schema:
             type: string
         - name: invoiceDateFrom
@@ -2187,6 +2445,139 @@ paths:
           $ref: '#/components/responses/Conflict'
         '500':
           $ref: '#/components/responses/InternalError'
+  /api/data/expenses/entry-counts:
+    get:
+      tags:
+        - MasterData
+      summary: Entry count per expense type
+      description: >-
+        Entries per expense type, counted over the entries the caller may see (warehouse scope).
+        Entries that store the type's internal code (older entries) count for it. Types without
+        entries are left out. Not cached.
+      operationId: getApiDataExpensesEntry-counts
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: x-warehouse-scope
+          in: header
+          required: false
+          description: "Comma-separated warehouse ids (working scope)"
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        expenseId:
+                          type: string
+                        count:
+                          type: integer
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/data/expenses/bulk-delete:
+    post:
+      tags:
+        - MasterData
+      summary: Bulk delete expense types
+      description: >-
+        Partial success. An expense type any entry uses stays and comes back in `blocked`
+        (`reason: dailyAction`, also for entries that store its internal code); an unknown id comes
+        back with `reason: Expense not found.`. Online only. Needs the `expenses.delete` permission.
+      operationId: postApiDataExpensesBulk-delete
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: x-warehouse-scope
+          in: header
+          required: false
+          description: "Comma-separated warehouse ids (working scope)"
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - expenseIds
+              properties:
+                expenseIds:
+                  type: array
+                  items:
+                    type: string
+      responses:
+        '200':
+          description: "`{ deleted: string[], blocked: [{ expenseId, reason }] }`"
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/data/expenses/{id}/name:
+    patch:
+      tags:
+        - MasterData
+      summary: Rename expense type
+      description: >-
+        Online only. Trims the name and refuses an empty name or one another expense type of the
+        tenant already uses (case-insensitive). Entries keep the expense name they saved.
+        Needs the `expenses.add` permission.
+      operationId: patchApiDataExpensesIdName
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Expense id
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - name
+              properties:
+                name:
+                  type: string
+      responses:
+        '204':
+          description: Renamed
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /api/data/expenses/{id}:
     get:
       tags:
@@ -2228,6 +2619,9 @@ paths:
       tags:
         - Expenses
       summary: Update expense
+      description: >-
+        Changes `name` and/or `internalCode` (a field left out keeps its value). Needs the
+        `expenses.add` permission; prefer `PATCH /expenses/{id}/name` for a rename (uniqueness check).
       operationId: patchApiDataExpensesId
       security:
         - bearerAuth: []
@@ -2265,6 +2659,9 @@ paths:
       tags:
         - Expenses
       summary: Delete expense
+      description: >-
+        Refused (409, message `dailyAction`) while an entry uses the expense type, by id or by its
+        internal code. Online only. Needs the `expenses.delete` permission.
       operationId: deleteApiDataExpensesId
       security:
         - bearerAuth: []
@@ -3400,7 +3797,10 @@ paths:
               $ref: '#/components/schemas/LoginRequest'
       responses:
         '200':
-          description: Success
+          description: >-
+            Success. Includes `demo`: `{ shopType, endsOn }` (endsOn = YYYY-MM-DD
+            business day) for a demo tenant, `null` otherwise; the web shows the
+            demo badge, banner and guide from it.
           content:
             application/json:
               schema:
@@ -4463,6 +4863,13 @@ paths:
       security:
         - bearerAuth: []
       parameters:
+        - name: view
+          in: query
+          required: false
+          description: "`names` returns only partnerId, name and internalCode per row (for pickers), without balances or entries"
+          schema:
+            type: string
+            enum: [names]
         - name: x-warehouse-scope
           in: header
           required: false
@@ -5195,7 +5602,7 @@ paths:
         - name: brand
           in: query
           required: false
-          description: "Comma-separated brand ids"
+          description: "Comma-separated brand ids. `__none__` = products without a brand"
           schema:
             type: string
         - name: state
@@ -5207,7 +5614,13 @@ paths:
         - name: category
           in: query
           required: false
-          description: "Comma-separated category ids"
+          description: "Comma-separated category ids. `__none__` = products without a category"
+          schema:
+            type: string
+        - name: unit
+          in: query
+          required: false
+          description: "Comma-separated unit ids. `__none__` = products without a unit"
           schema:
             type: string
         - name: limit
@@ -5939,7 +6352,10 @@ paths:
       security: []
       responses:
         '200':
-          description: Success
+          description: >-
+            Success. Includes `demo`: `{ shopType, endsOn }` (endsOn = YYYY-MM-DD
+            business day) for a demo tenant, `null` otherwise; the web shows the
+            demo badge, banner and guide from it.
           content:
             application/json:
               schema:
@@ -6776,6 +7192,13 @@ paths:
       security:
         - bearerAuth: []
       parameters:
+        - name: view
+          in: query
+          required: false
+          description: "`names` returns only supplierId, name and internalCode per row (for pickers), without balances or entries"
+          schema:
+            type: string
+            enum: [names]
         - name: x-warehouse-scope
           in: header
           required: false
@@ -7028,6 +7451,7 @@ paths:
       tags:
         - Sync
       summary: Offline sync bootstrap snapshot
+      description: "Everything the device stores for offline work, scoped to the caller's warehouses. `warehouseScopeKey` names that scope ('all' for owners, else the sorted warehouse ids); the device downloads everything again when a later `sync/changes` returns a different key."
       operationId: getApiDataSyncBootstrap
       security:
         - bearerAuth: []
@@ -7059,7 +7483,7 @@ paths:
       tags:
         - Sync
       summary: Offline sync changes since timestamp
-      description: "Returns `{ resetRequired: true, serverTime }` instead of changes when a backup restore started or finished after `since`; the client then downloads everything again (only with an empty outbox)."
+      description: "Records changed after `since`, plus the current `userSettings`, `currencySettings` and `invoiceSettings` on every call (single rows, no change stamp; omitted when the row does not exist). Also returns `warehouseScopeKey` (see `sync/bootstrap`): a different key than the device stored means the user's warehouses changed, so the device downloads everything again once its outbox is empty. The web app calls this on login when the device already has an offline copy, instead of `sync/bootstrap`. Returns `{ resetRequired: true, serverTime }` instead of changes when a backup restore started or finished after `since`; the client then downloads everything again (only with an empty outbox)."
       operationId: getApiDataSyncChanges
       security:
         - bearerAuth: []
@@ -7195,6 +7619,139 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '409':
           $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/data/tenants/demos:
+    get:
+      tags:
+        - Tenants
+      summary: "List demo tenants (super-admin)"
+      description: Demo tenants ending soonest first, with the owner login and days left.
+      operationId: getApiDataTenantsDemos
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    tenantId:
+                      type: string
+                    name:
+                      type: string
+                    email:
+                      type: string
+                    shopType:
+                      type: string
+                    endsOn:
+                      type: string
+                      format: date
+                    remainingDays:
+                      type: integer
+                      description: 0 or less = the demo has ended and writes are blocked.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    post:
+      tags:
+        - Tenants
+      summary: "Create demo tenant with sample data (super-admin)"
+      description: >-
+        Creates a demo tenant (`<shopCode>.demo`, owner `owner@<shopCode>.demo`,
+        name `<name> (<shopCode>)`, offline off, no Invoice AI or Backup) and
+        fills it with the shop type's sample data through the normal write
+        paths. The subscription ends on `endsOn` and cannot be renewed. If the
+        sample data fails, the new tenant is deleted. The password is not
+        returned.
+      operationId: postApiDataTenantsDemos
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, shopCode, password, shopType]
+              properties:
+                name:
+                  type: string
+                shopCode:
+                  type: string
+                  pattern: '^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]$'
+                password:
+                  type: string
+                  description: Same rules as Add tenant.
+                shopType:
+                  type: string
+                  enum: [clothing, smoking, electronics, cosmetics, minimarket, phones]
+                endsOn:
+                  type: string
+                  format: date
+                  description: A business day after today (Asia/Amman). Omitted = today + 7.
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  tenantId:
+                    type: string
+                  name:
+                    type: string
+                  email:
+                    type: string
+                  shopType:
+                    type: string
+                  endsOn:
+                    type: string
+                    format: date
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          description: >-
+            Invalid field (FIELD_IN_NOT_VALID_FORMAT, REQUIRED_FIELD_MISSING,
+            WEAK_PASSWORD) or shop code already used (DEMO_SHOP_CODE_TAKEN).
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/data/tenants/demos/{tenantId}:
+    delete:
+      tags:
+        - Tenants
+      summary: "Delete demo tenant (super-admin)"
+      description: >-
+        Same full delete as `DELETE /api/data/tenants/{id}`, but refuses a
+        tenant that is not a demo (NOT_A_DEMO_TENANT).
+      operationId: deleteApiDataTenantsDemosTenantId
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: tenantId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: No content
+        '422':
+          description: Not a demo tenant, or no such tenant (NOT_A_DEMO_TENANT).
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '500':
           $ref: '#/components/responses/InternalError'
   /api/data/tenants/renewal-requests:
@@ -7413,6 +7970,11 @@ paths:
       tags:
         - Tenants
       summary: Delete tenant
+      description: >-
+        Superadmin only. Deletes every row of the tenant (every table with
+        tenant_id, plus its users' newsroom states) in one transaction, then
+        drops the tenant's Redis cache. A failure keeps all rows. Backup files
+        on the storage provider are not deleted.
       operationId: deleteApiDataTenantsId
       security:
         - bearerAuth: []
@@ -7499,6 +8061,174 @@ paths:
               schema:
                 type: object
                 additionalProperties: true
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/data/units/product-counts:
+    get:
+      tags:
+        - MasterData
+      summary: Product count per unit
+      description: >-
+        Same as `GET /brands/product-counts`, per unit: counted over the products the caller may see,
+        `unitId: null` = products without a unit (missing or blank). Not cached.
+      operationId: getApiDataUnitsProduct-counts
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: x-warehouse-scope
+          in: header
+          required: false
+          description: "Comma-separated warehouse ids (working scope)"
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        unitId:
+                          type: string
+                          nullable: true
+                        count:
+                          type: integer
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/data/units/bulk-delete:
+    post:
+      tags:
+        - MasterData
+      summary: Bulk delete units
+      description: >-
+        Partial success. A unit any product of the shop uses stays and comes back in `blocked`
+        (`reason: products`). Online only. Needs the `units.delete` permission.
+      operationId: postApiDataUnitsBulk-delete
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: x-warehouse-scope
+          in: header
+          required: false
+          description: "Comma-separated warehouse ids (working scope)"
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - unitIds
+              properties:
+                unitIds:
+                  type: array
+                  items:
+                    type: string
+      responses:
+        '200':
+          description: "`{ deleted: string[], blocked: [{ unitId, reason }] }`"
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/data/units/{id}/name:
+    patch:
+      tags:
+        - MasterData
+      summary: Rename unit
+      description: >-
+        Online only. Trims the name and refuses an empty name or one another
+        unit of the tenant already uses (case-insensitive). Products show the
+        new name at once (they store only `unitId`); entries and invoice lines keep
+        the unit name they saved. Needs the `units.add` permission.
+      operationId: patchApiDataUnitsIdName
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Unit id
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - name
+              properties:
+                name:
+                  type: string
+      responses:
+        '204':
+          description: Renamed
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/data/units/{id}:
+    delete:
+      tags:
+        - MasterData
+      summary: Delete unit
+      description: >-
+        Refused (409, message `products`) while any product of the shop uses the unit. Online only.
+        Needs the `units.delete` permission.
+      operationId: deleteApiDataUnitsId
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Unit id
+          schema:
+            type: string
+        - name: x-warehouse-scope
+          in: header
+          required: false
+          description: "Comma-separated warehouse ids (working scope)"
+          schema:
+            type: string
+      responses:
+        '204':
+          description: No content
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':

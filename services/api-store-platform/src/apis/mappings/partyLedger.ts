@@ -1,6 +1,9 @@
-import { pgFind } from '../../db/filterQuery'
-import { BuyingInvoice } from '../../models/BuyingInvoices'
-import { Invoice } from '../../models/Invoice'
+import { whereOf } from '../../db/filterQuery'
+import {
+	sumPartyInvoiceTotals,
+	type PartyInvoiceTotals,
+} from '../../db/repos/invoices'
+import { buyingInvoices, invoices } from '../../db/schema'
 import { loadCashCurrencyRates } from '../../shared/cashAccounts/posting'
 import { COLLECTION_NAMES } from '../../shared/general'
 import {
@@ -20,16 +23,19 @@ import { warehouseAclFilter } from '../../shared/warehouseAccess'
 import {
 	filterCustomerRelatedActions,
 	filterSupplierRelatedActions,
-	groupInvoicesByPartyId,
 } from './mapper'
 
 type InvoiceRows = Array<Record<string, unknown>>
 
-/** Everything a customer or supplier balance reads. Load it once per request, then compute every party from it. */
+/**
+ * Everything a customer or supplier balance reads. Load it once per request, then compute every
+ * party from it. Invoices arrive as SQL totals per party (PERF-BAL-1); entries stay rows, because
+ * the lists return them and their currencies are converted with the stored or live rate.
+ */
 export type PartyLedger = {
 	dailyActions: DailyActionResponse['data']
-	sellingInvoicesByCustomerId: Map<string, InvoiceRows>
-	buyingInvoicesBySupplierId: Map<string, InvoiceRows>
+	sellingTotalsByCustomerId: Map<string, PartyInvoiceTotals>
+	buyingTotalsBySupplierId: Map<string, PartyInvoiceTotals>
 	rates: CostCurrencyRate[]
 }
 
@@ -61,28 +67,30 @@ export const loadPartyLedger = async (
 	const dailyActions = await rules.getDailyActions(requestContext, {}, 'acl')
 
 	await ensureTenantAccess(requestContext, COLLECTION_NAMES.INVOICES)
-	const sellingInvoices = (await pgFind(Invoice, tenantId, warehouseAcl, {
-		sort: { createdAt: 'desc' },
-	})) as InvoiceRows
+	const sellingTotalsByCustomerId = await sumPartyInvoiceTotals({
+		tenantId,
+		kind: 'selling',
+		where: whereOf(invoices, warehouseAcl),
+	})
 
 	await ensureTenantAccess(requestContext, COLLECTION_NAMES.BUYING_INVOICES)
-	const buyingInvoices = (await pgFind(BuyingInvoice, tenantId, warehouseAcl, {
-		sort: { createdAt: 'desc' },
-	})) as InvoiceRows
+	const buyingTotalsBySupplierId = await sumPartyInvoiceTotals({
+		tenantId,
+		kind: 'buying',
+		where: whereOf(buyingInvoices, warehouseAcl),
+	})
 
 	return {
 		dailyActions: dailyActions.data,
-		sellingInvoicesByCustomerId: groupInvoicesByPartyId(
-			sellingInvoices,
-			'customerId',
-		),
-		buyingInvoicesBySupplierId: groupInvoicesByPartyId(
-			buyingInvoices,
-			'supplierId',
-		),
+		sellingTotalsByCustomerId,
+		buyingTotalsBySupplierId,
 		rates: await loadCashCurrencyRates(tenantId),
 	}
 }
+
+/** Still open on one party's invoices: invoiced minus paid. */
+const openOnInvoices = (totals: PartyInvoiceTotals | undefined) =>
+	totals ? totals.invoiced - totals.paid : 0
 
 /** What the customer owes us, minus what we owe them as a supplier, plus their opening balance. */
 export const customerReceivable = (
@@ -97,22 +105,18 @@ export const customerReceivable = (
 		ledger.dailyActions,
 		customer,
 	)
-	const { totalReceivable: sellingReceivable } =
-		rules.buildCustomerInvoiceSummary(
-			ledger.sellingInvoicesByCustomerId.get(customer.customerId) ?? [],
-			relatedActions,
-			ledger.rates,
-		)
-	const buyingOwed = rules.buildCustomerInvoiceSummary(
-		ledger.buyingInvoicesBySupplierId.get(customer.customerId) ?? [],
-		[],
-	)
+	// no invoice rows: invoices are already summed in SQL, this adds the entries only
+	const { totalReceivable: entriesReceivable } =
+		rules.buildCustomerInvoiceSummary([], relatedActions, ledger.rates)
 
 	return {
 		relatedActions,
 		totalReceivable:
-			sellingReceivable -
-			(buyingOwed.totalInvoiced - buyingOwed.totalPaid) +
+			openOnInvoices(
+				ledger.sellingTotalsByCustomerId.get(customer.customerId),
+			) +
+			entriesReceivable -
+			openOnInvoices(ledger.buyingTotalsBySupplierId.get(customer.customerId)) +
 			openingBalancePrimary('customer', customer.openingBalances, ledger.rates),
 	}
 }
@@ -127,21 +131,21 @@ export const supplierPayable = (
 	rules: Pick<PartyBalanceRules, 'buildSupplierInvoiceSummary'>,
 ) => {
 	const actions = filterSupplierRelatedActions(ledger.dailyActions, supplier)
-	const { totalPayable: buyingPayable } = rules.buildSupplierInvoiceSummary(
-		ledger.buyingInvoicesBySupplierId.get(supplier.supplierId) ?? [],
+	// no invoice rows: invoices are already summed in SQL, this adds the entries only
+	const { totalPayable: entriesPayable } = rules.buildSupplierInvoiceSummary(
+		[],
 		actions,
 		ledger.rates,
-	)
-	const sellingOwed = rules.buildSupplierInvoiceSummary(
-		ledger.sellingInvoicesByCustomerId.get(supplier.supplierId) ?? [],
-		[],
 	)
 
 	return {
 		actions,
 		totalPayable:
-			buyingPayable -
-			(sellingOwed.totalInvoiced - sellingOwed.totalPaid) +
+			openOnInvoices(ledger.buyingTotalsBySupplierId.get(supplier.supplierId)) +
+			entriesPayable -
+			openOnInvoices(
+				ledger.sellingTotalsByCustomerId.get(supplier.supplierId),
+			) +
 			openingBalancePrimary('supplier', supplier.openingBalances, ledger.rates),
 	}
 }

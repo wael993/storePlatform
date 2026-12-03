@@ -1,19 +1,26 @@
 import { Tr, Th, Text, Flex, Checkbox, Box } from '@chakra-ui/react'
 import { useTranslation } from 'react-i18next'
 import { useState } from 'react'
-import { SortOrder, CategorySortHeaderKey } from '../../list/shared/globalEnums'
+import {
+	SortOrder,
+	ClassificationSortHeaderKey,
+} from '../../list/shared/globalEnums'
 import { useResources } from '../../../shared/hooks/useResources'
 import { useSee } from '../../../shared/hooks/useSee'
-import { SEE } from '../../../shared/seeFlags'
+import type { ClassificationKind } from '../classificationKinds'
 import TableSort from '../../common/CustomTableSort'
-import { CATEGORY_LIST_WIDTHS_MAP_IN_REM } from '../../list/shared/constants'
+import { CLASSIFICATION_LIST_WIDTHS_MAP_IN_REM } from '../../list/shared/constants'
 import { isTruthy } from '../../list/shared/utils'
 import { AllowedActions } from '../../../shared/globalEnums'
 
-interface CategoryListHeaderRowProps {
-	sortField: CategorySortHeaderKey | null
+interface ClassificationListHeaderRowProps {
+	kind: ClassificationKind
+	sortField: ClassificationSortHeaderKey | null
 	sortOrder: SortOrder | null
-	onSort: (field: CategorySortHeaderKey | null, order: SortOrder | null) => void
+	onSort: (
+		field: ClassificationSortHeaderKey | null,
+		order: SortOrder | null,
+	) => void
 	areAllItemsSelected: boolean
 	onAllItemsSelectedChange: () => void
 }
@@ -50,25 +57,30 @@ const styles = {
 	},
 } satisfies StylesObject
 
-const CategoryListHeaderRow = ({
+const ClassificationListHeaderRow = ({
+	kind,
 	sortField,
 	sortOrder,
 	onSort,
 	areAllItemsSelected,
 	onAllItemsSelectedChange,
-}: CategoryListHeaderRowProps) => {
+}: ClassificationListHeaderRowProps) => {
 	const { t } = useTranslation()
 	const [hoveredIndex, setHoveredIndex] = useState<number | null>(null)
 
 	const { isActionAllowed } = useResources()
 	const { canSee } = useSee()
-	const showCheckbox = canSee(SEE.categoriesDelete)
+	const showCheckbox = canSee(kind.seeDelete)
+	const canOpen = kind.useCanOpen()
 
-	const handleSort = (sortingCell: CategorySortHeaderKey, order: SortOrder) => {
+	const handleSort = (
+		sortingCell: ClassificationSortHeaderKey,
+		order: SortOrder,
+	) => {
 		onSort(sortingCell, order)
 	}
 
-	const getSortingButton = (sortKey: CategorySortHeaderKey) => {
+	const getSortingButton = (sortKey: ClassificationSortHeaderKey) => {
 		return (
 			<TableSort
 				handleSort={order => {
@@ -84,33 +96,39 @@ const CategoryListHeaderRow = ({
 			? [
 					{
 						label: null,
-						width: CATEGORY_LIST_WIDTHS_MAP_IN_REM.CHECKBOX,
+						width: CLASSIFICATION_LIST_WIDTHS_MAP_IN_REM.CHECKBOX,
 						sortKey: null,
 						isCheckbox: true,
 					},
 				]
 			: []),
 		{
-			label: t('category.list.name'),
-			width: CATEGORY_LIST_WIDTHS_MAP_IN_REM.NAME,
-			sortKey: CategorySortHeaderKey.NAME,
+			label: t(kind.texts.name),
+			width: CLASSIFICATION_LIST_WIDTHS_MAP_IN_REM.NAME,
+			sortKey: ClassificationSortHeaderKey.NAME,
 		},
-		{
-			label: t('category.list.description'),
-			width: CATEGORY_LIST_WIDTHS_MAP_IN_REM.DESCRIPTION,
-			sortKey: CategorySortHeaderKey.DESCRIPTION,
-		},
+		...(kind.texts.description
+			? [
+					{
+						label: t(kind.texts.description),
+						width: CLASSIFICATION_LIST_WIDTHS_MAP_IN_REM.DESCRIPTION,
+						sortKey: ClassificationSortHeaderKey.DESCRIPTION,
+					},
+				]
+			: []),
 
-		{
-			label: t('category.list.createdAt'),
-			width: CATEGORY_LIST_WIDTHS_MAP_IN_REM.CREATED_AT,
-			sortKey: CategorySortHeaderKey.CREATED_AT,
-			align: 'right' as const,
-		},
-
+		...(canOpen
+			? [
+					{
+						label: t(kind.texts.count),
+						width: CLASSIFICATION_LIST_WIDTHS_MAP_IN_REM.PRODUCT_COUNT,
+						sortKey: null,
+					},
+				]
+			: []),
 		{
 			label: null,
-			width: CATEGORY_LIST_WIDTHS_MAP_IN_REM.STICKY_RIGHT,
+			width: CLASSIFICATION_LIST_WIDTHS_MAP_IN_REM.STICKY_RIGHT,
 			sortKey: null,
 			isStickyRight: true,
 		},
@@ -121,12 +139,12 @@ const CategoryListHeaderRow = ({
 		const isAcceptingAllowed = isActionAllowed(AllowedActions.ADD_PRODUCT)
 		const isRejectingAllowed = isActionAllowed(AllowedActions.ADD_PRODUCT)
 		if (isAcceptingAllowed && isRejectingAllowed) {
-			return `${CATEGORY_LIST_WIDTHS_MAP_IN_REM.STICKY_RIGHT}rem`
+			return `${CLASSIFICATION_LIST_WIDTHS_MAP_IN_REM.STICKY_RIGHT}rem`
 		}
 		if (isAcceptingAllowed || isRejectingAllowed) {
-			return `${CATEGORY_LIST_WIDTHS_MAP_IN_REM.STICKY_RIGHT - 4}rem`
+			return `${CLASSIFICATION_LIST_WIDTHS_MAP_IN_REM.STICKY_RIGHT - 4}rem`
 		}
-		return `${CATEGORY_LIST_WIDTHS_MAP_IN_REM.STICKY_RIGHT - 7}rem`
+		return `${CLASSIFICATION_LIST_WIDTHS_MAP_IN_REM.STICKY_RIGHT - 7}rem`
 	}
 
 	return (
@@ -168,14 +186,7 @@ const CategoryListHeaderRow = ({
 						onMouseEnter={() => setHoveredIndex(index)}
 						onMouseLeave={() => setHoveredIndex(null)}
 					>
-						<Flex
-							alignItems={'center'}
-							justifyContent={header.align === 'right' ? 'flex-end' : undefined}
-							sx={{
-								...styles.tableHeaderText,
-								...(header.align === 'right' ? { paddingRight: '1.5rem' } : {}),
-							}}
-						>
+						<Flex alignItems={'center'} sx={styles.tableHeaderText}>
 							<Text sx={styles.tableHeaderText}>{header.label}</Text>
 							{(hoveredIndex === index || sortField === header.sortKey) &&
 								header.sortKey && (
@@ -191,4 +202,4 @@ const CategoryListHeaderRow = ({
 	)
 }
 
-export default CategoryListHeaderRow
+export default ClassificationListHeaderRow

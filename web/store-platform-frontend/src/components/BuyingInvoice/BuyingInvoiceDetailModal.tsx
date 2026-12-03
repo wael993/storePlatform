@@ -17,7 +17,7 @@ interface BuyingInvoiceDetailModalProps {
 	buyingInvoiceId?: string | null
 	invoice?: ApiBuyingInvoice
 	mode: BuyingInvoicePanelMode
-	suppliers?: Supplier[]
+	suppliers?: SupplierName[]
 	onClose: () => void
 	onSaved?: () => void
 	onRequestEdit?: () => void

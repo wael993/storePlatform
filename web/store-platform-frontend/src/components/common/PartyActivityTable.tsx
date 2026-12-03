@@ -36,10 +36,10 @@ import {
 	useDeleteDailyActionMutation,
 	useDeleteSellingInvoiceMutation,
 	useGetBuyingInvoicesQuery,
-	useGetCustomersQuery,
+	useGetCustomerNamesQuery,
 	useGetSellingInvoicesQuery,
 	useGetSingleProjectQuery,
-	useGetSuppliersQuery,
+	useGetSupplierNamesQuery,
 	useUpdateProjectMutation,
 } from '../../api/apiStore'
 import { AsDownloadIcon } from '../../icons/Download'
@@ -106,6 +106,7 @@ import {
 	partyActivityBalanceTone,
 	partyCashEntries,
 	partyInvoiceActivity,
+	type ActivityParty,
 	type PartyActivity,
 	type PartyActivityFilter,
 } from './partyActivityRows'
@@ -147,7 +148,7 @@ const StatusBadge = ({ status }: { status: SellingInvoiceStatus }) => {
 }
 
 interface PartyActivityTableProps {
-	party: 'customer' | 'supplier' | 'partner' | 'project'
+	party: ActivityParty
 	partyId: string
 	partyName: string
 	entries: DailyAction[]
@@ -179,6 +180,9 @@ const PartyActivityTable = ({
 	const canSeeWholesalePrice = canSee(SEE.productsWholesalePrice)
 	const canSeeSemiWholesalePrice = canSee(SEE.productsSemiWholesalePrice)
 	const canSetContractCost = party === 'project' && canSee(SEE.projectsAdd)
+	// an expense type's entries: a read-only list with no invoices, no balance and no create buttons
+	const isExpenseType = party === 'expense'
+	const columnCount = isExpenseType ? 9 : 10
 	const [filter, setFilter] = useState<PartyActivityFilter>('all')
 	const [currentPage, setCurrentPage] = useState(1)
 	const [detailInvoiceId, setDetailInvoiceId] = useState<string | null>(null)
@@ -275,14 +279,14 @@ const PartyActivityTable = ({
 		createInvoice === 'buying' ||
 		(isBuyingOpen && buyingDetailMode !== 'view') ||
 		(isEntryOpen && entryMode !== 'view')
-	const { data: customers = [] } = useGetCustomersQuery(undefined, {
+	const { data: customers = [] } = useGetCustomerNamesQuery(undefined, {
 		skip: !needsCustomers,
 		refetchOnMountOrArgChange: false,
 	})
-	const { data: suppliers = [] } = useGetSuppliersQuery(
-		{},
-		{ skip: !needsSuppliers, refetchOnMountOrArgChange: false },
-	)
+	const { data: suppliers = [] } = useGetSupplierNamesQuery(undefined, {
+		skip: !needsSuppliers,
+		refetchOnMountOrArgChange: false,
+	})
 	const [deleteSellingInvoice, { isLoading: isDeletingSelling }] =
 		useDeleteSellingInvoiceMutation()
 	const [deleteBuyingInvoice, { isLoading: isDeletingBuying }] =
@@ -621,7 +625,9 @@ const PartyActivityTable = ({
 					>
 						<HStack spacing={2}>
 							<Text fontSize="lg" fontWeight={700} color="gray.900">
-								{t('components.customer.invoices')}
+								{isExpenseType
+									? t('expenseType.entries.title')
+									: t('components.customer.invoices')}
 							</Text>
 							<Badge
 								bg="#DBEAFE"
@@ -635,142 +641,157 @@ const PartyActivityTable = ({
 								{totalCount}
 							</Badge>
 						</HStack>
-						<HStack spacing={2} flexWrap="wrap" justify="flex-end">
-							{canAddBuying && party !== 'project' ? (
-								<Button
-									size="sm"
-									variant="outline"
-									borderColor={PAGE_COLORS.border}
-									fontWeight={600}
-									onClick={() => setCreateInvoice('buying')}
-									isDisabled={!isOperational}
-									title={blockedTitle}
-								>
-									{t('components.sellingInvoices.newBuyingInvoice')}
-								</Button>
-							) : null}
-							{canSetContractCost ? (
-								<Button
-									size="sm"
-									variant="outline"
-									borderColor={PAGE_COLORS.border}
-									fontWeight={600}
-									onClick={onContractCostOpen}
-								>
-									{t('components.invoiceSummary.contractCost')}
-								</Button>
-							) : null}
-							{canAddEntry ? (
-								<Button
-									size="sm"
-									variant="outline"
-									borderColor={PAGE_COLORS.border}
-									fontWeight={600}
-									onClick={openCreateEntry}
-									isDisabled={!isOperational}
-									title={blockedTitle}
-								>
-									{t('components.sellingInvoices.newEntry')}
-								</Button>
-							) : null}
-							{canAddEntry && party === 'project' ? (
-								<>
+						{!isExpenseType && (
+							<HStack spacing={2} flexWrap="wrap" justify="flex-end">
+								{canAddBuying && party !== 'project' ? (
 									<Button
 										size="sm"
 										variant="outline"
 										borderColor={PAGE_COLORS.border}
 										fontWeight={600}
-										onClick={() => openCost('employee')}
+										onClick={() => setCreateInvoice('buying')}
 										isDisabled={!isOperational}
 										title={blockedTitle}
 									>
-										{t('components.sellingInvoices.employeeCost')}
+										{t('components.sellingInvoices.newBuyingInvoice')}
 									</Button>
+								) : null}
+								{canSetContractCost ? (
 									<Button
 										size="sm"
 										variant="outline"
 										borderColor={PAGE_COLORS.border}
 										fontWeight={600}
-										onClick={() => openCost('other')}
+										onClick={onContractCostOpen}
+									>
+										{t('components.invoiceSummary.contractCost')}
+									</Button>
+								) : null}
+								{canAddEntry ? (
+									<Button
+										size="sm"
+										variant="outline"
+										borderColor={PAGE_COLORS.border}
+										fontWeight={600}
+										onClick={openCreateEntry}
 										isDisabled={!isOperational}
 										title={blockedTitle}
 									>
-										{t('components.sellingInvoices.otherCost')}
+										{t('components.sellingInvoices.newEntry')}
 									</Button>
-								</>
-							) : null}
-							{canAddSelling && party === 'project' ? (
-								<HStack spacing={0}>
-									{(canSeeWholesalePrice || canSeeSemiWholesalePrice) && (
-										<Menu>
-											<MenuButton
-												as={Button}
-												size="sm"
-												bg={PAGE_COLORS.primary}
-												color="white"
-												borderTopLeftRadius={0}
-												borderBottomLeftRadius={0}
-												borderTopRightRadius="md"
-												borderBottomRightRadius="md"
-												minW="auto"
-												px={2}
-												borderLeft="1px solid"
-												borderColor="#1D4ED8"
-												_hover={{ bg: '#1D4ED8' }}
-												aria-label={t(
-													'components.sellingInvoices.newInvoiceOptions',
-												)}
-												isDisabled={!isOperational}
-											>
-												<ChevronDownIcon />
-											</MenuButton>
-											<MenuList>
-												{canSeeWholesalePrice && (
-													<MenuItem
-														onClick={() =>
-															openSellingInvoice(
-																PricingLabelsType.WHOLESALE_PRICE,
-															)
-														}
-													>
-														{t(
-															'components.sellingInvoices.newWholesaleInvoice',
-														)}
-													</MenuItem>
-												)}
-												{canSeeSemiWholesalePrice && (
-													<MenuItem
-														onClick={() =>
-															openSellingInvoice(
-																PricingLabelsType.SEMI_WHOLESALE_PRICE,
-															)
-														}
-													>
-														{t(
-															'components.sellingInvoices.newSemiWholesaleInvoice',
-														)}
-													</MenuItem>
-												)}
-											</MenuList>
-										</Menu>
-									)}
+								) : null}
+								{canAddEntry && party === 'project' ? (
+									<>
+										<Button
+											size="sm"
+											variant="outline"
+											borderColor={PAGE_COLORS.border}
+											fontWeight={600}
+											onClick={() => openCost('employee')}
+											isDisabled={!isOperational}
+											title={blockedTitle}
+										>
+											{t('components.sellingInvoices.employeeCost')}
+										</Button>
+										<Button
+											size="sm"
+											variant="outline"
+											borderColor={PAGE_COLORS.border}
+											fontWeight={600}
+											onClick={() => openCost('other')}
+											isDisabled={!isOperational}
+											title={blockedTitle}
+										>
+											{t('components.sellingInvoices.otherCost')}
+										</Button>
+									</>
+								) : null}
+								{canAddSelling && party === 'project' ? (
+									<HStack spacing={0}>
+										{(canSeeWholesalePrice || canSeeSemiWholesalePrice) && (
+											<Menu>
+												<MenuButton
+													as={Button}
+													size="sm"
+													bg={PAGE_COLORS.primary}
+													color="white"
+													borderTopLeftRadius={0}
+													borderBottomLeftRadius={0}
+													borderTopRightRadius="md"
+													borderBottomRightRadius="md"
+													minW="auto"
+													px={2}
+													borderLeft="1px solid"
+													borderColor="#1D4ED8"
+													_hover={{ bg: '#1D4ED8' }}
+													aria-label={t(
+														'components.sellingInvoices.newInvoiceOptions',
+													)}
+													isDisabled={!isOperational}
+												>
+													<ChevronDownIcon />
+												</MenuButton>
+												<MenuList>
+													{canSeeWholesalePrice && (
+														<MenuItem
+															onClick={() =>
+																openSellingInvoice(
+																	PricingLabelsType.WHOLESALE_PRICE,
+																)
+															}
+														>
+															{t(
+																'components.sellingInvoices.newWholesaleInvoice',
+															)}
+														</MenuItem>
+													)}
+													{canSeeSemiWholesalePrice && (
+														<MenuItem
+															onClick={() =>
+																openSellingInvoice(
+																	PricingLabelsType.SEMI_WHOLESALE_PRICE,
+																)
+															}
+														>
+															{t(
+																'components.sellingInvoices.newSemiWholesaleInvoice',
+															)}
+														</MenuItem>
+													)}
+												</MenuList>
+											</Menu>
+										)}
+										<Button
+											size="sm"
+											bg={PAGE_COLORS.primary}
+											color="white"
+											fontWeight={600}
+											borderTopLeftRadius="md"
+											borderBottomLeftRadius="md"
+											borderTopRightRadius={
+												canSeeWholesalePrice || canSeeSemiWholesalePrice
+													? 0
+													: 'md'
+											}
+											borderBottomRightRadius={
+												canSeeWholesalePrice || canSeeSemiWholesalePrice
+													? 0
+													: 'md'
+											}
+											_hover={{ bg: '#1D4ED8' }}
+											onClick={() => openSellingInvoice()}
+											isDisabled={!isOperational}
+											title={blockedTitle}
+										>
+											{t('components.sellingInvoices.newInvoice')}
+										</Button>
+									</HStack>
+								) : canAddSelling ? (
 									<Button
 										size="sm"
 										bg={PAGE_COLORS.primary}
 										color="white"
 										fontWeight={600}
-										borderTopLeftRadius="md"
-										borderBottomLeftRadius="md"
-										borderTopRightRadius={
-											canSeeWholesalePrice || canSeeSemiWholesalePrice
-												? 0
-												: 'md'
-										}
-										borderBottomRightRadius={
-											canSeeWholesalePrice || canSeeSemiWholesalePrice
-												? 0
-												: 'md'
-										}
 										_hover={{ bg: '#1D4ED8' }}
 										onClick={() => openSellingInvoice()}
 										isDisabled={!isOperational}
@@ -778,53 +799,42 @@ const PartyActivityTable = ({
 									>
 										{t('components.sellingInvoices.newInvoice')}
 									</Button>
-								</HStack>
-							) : canAddSelling ? (
-								<Button
-									size="sm"
-									bg={PAGE_COLORS.primary}
-									color="white"
-									fontWeight={600}
-									_hover={{ bg: '#1D4ED8' }}
-									onClick={() => openSellingInvoice()}
-									isDisabled={!isOperational}
-									title={blockedTitle}
-								>
-									{t('components.sellingInvoices.newInvoice')}
-								</Button>
-							) : null}
-						</HStack>
+								) : null}
+							</HStack>
+						)}
 					</Flex>
-					<Flex gap={2} flexWrap="wrap">
-						{FILTERS.map(tab => {
-							const isActive = filter === tab
-							return (
-								<Button
-									key={tab}
-									size="sm"
-									fontSize="sm"
-									px={4}
-									bg={isActive ? PAGE_COLORS.primary : 'white'}
-									color={isActive ? 'white' : PAGE_COLORS.muted}
-									border="1px solid"
-									borderColor={
-										isActive ? PAGE_COLORS.primary : PAGE_COLORS.border
-									}
-									_hover={{
-										bg: isActive ? PAGE_COLORS.primary : 'gray.50',
-									}}
-									onClick={() => {
-										setFilter(tab)
-										setCurrentPage(1)
-									}}
-								>
-									{tab === 'entries'
-										? t('components.sellingInvoices.newEntry')
-										: t(`components.sellingInvoices.status.${tab}`)}
-								</Button>
-							)
-						})}
-					</Flex>
+					{!isExpenseType && (
+						<Flex gap={2} flexWrap="wrap">
+							{FILTERS.map(tab => {
+								const isActive = filter === tab
+								return (
+									<Button
+										key={tab}
+										size="sm"
+										fontSize="sm"
+										px={4}
+										bg={isActive ? PAGE_COLORS.primary : 'white'}
+										color={isActive ? 'white' : PAGE_COLORS.muted}
+										border="1px solid"
+										borderColor={
+											isActive ? PAGE_COLORS.primary : PAGE_COLORS.border
+										}
+										_hover={{
+											bg: isActive ? PAGE_COLORS.primary : 'gray.50',
+										}}
+										onClick={() => {
+											setFilter(tab)
+											setCurrentPage(1)
+										}}
+									>
+										{tab === 'entries'
+											? t('components.sellingInvoices.newEntry')
+											: t(`components.sellingInvoices.status.${tab}`)}
+									</Button>
+								)
+							})}
+						</Flex>
+					)}
 				</Box>
 
 				{showInitialLoader ? (
@@ -873,9 +883,11 @@ const PartyActivityTable = ({
 										<Th isNumeric whiteSpace="nowrap">
 											{t('components.sellingInvoices.columns.due')}
 										</Th>
-										<Th isNumeric whiteSpace="nowrap">
-											{t('components.sellingInvoices.columns.balance')}
-										</Th>
+										{!isExpenseType && (
+											<Th isNumeric whiteSpace="nowrap">
+												{t('components.sellingInvoices.columns.balance')}
+											</Th>
+										)}
 										<Th whiteSpace="nowrap">
 											{t('components.sellingInvoices.columns.actions')}
 										</Th>
@@ -884,7 +896,7 @@ const PartyActivityTable = ({
 								<Tbody>
 									{showInvoiceError && pageRows.length === 0 ? (
 										<Tr>
-											<Td colSpan={10} py={10} textAlign="center">
+											<Td colSpan={columnCount} py={10} textAlign="center">
 												<Text color={PAGE_COLORS.muted}>
 													{t('components.sellingInvoices.loadFailed')}
 												</Text>
@@ -892,9 +904,11 @@ const PartyActivityTable = ({
 										</Tr>
 									) : pageRows.length === 0 ? (
 										<Tr>
-											<Td colSpan={10} py={10} textAlign="center">
+											<Td colSpan={columnCount} py={10} textAlign="center">
 												<Text color={PAGE_COLORS.muted}>
-													{t('components.sellingInvoices.empty')}
+													{isExpenseType
+														? t('expenseType.entries.empty')
+														: t('components.sellingInvoices.empty')}
 												</Text>
 											</Td>
 										</Tr>
@@ -980,20 +994,22 @@ const PartyActivityTable = ({
 														<Td isNumeric color={PAGE_COLORS.muted}>
 															—
 														</Td>
-														<Td
-															isNumeric
-															fontWeight={600}
-															color={entryBalanceText.color}
-														>
-															<CurrencyAmountTooltip
-																amount={entryBalance}
-																displayText={entryBalanceText.text}
-																options={displayCurrencyOptions}
-																displayCurrencyId={displayCurrencyId}
+														{!isExpenseType && (
+															<Td
+																isNumeric
 																fontWeight={600}
 																color={entryBalanceText.color}
-															/>
-														</Td>
+															>
+																<CurrencyAmountTooltip
+																	amount={entryBalance}
+																	displayText={entryBalanceText.text}
+																	options={displayCurrencyOptions}
+																	displayCurrencyId={displayCurrencyId}
+																	fontWeight={600}
+																	color={entryBalanceText.color}
+																/>
+															</Td>
+														)}
 														<Td>{renderActions(row)}</Td>
 													</Tr>
 												)

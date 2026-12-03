@@ -9,12 +9,17 @@ import { redisCache } from '../../shared/cache/redisCache'
 import { COLLECTION_NAMES } from '../../shared/general'
 import { SEE } from '../../shared/seeCatalog'
 import { ensureSeeIds } from '../../shared/seePermissions'
-import { renameRecord } from '../../shared/renameRecord'
+import {
+	renameRecord,
+	updateRecordDescription,
+} from '../../shared/renameRecord'
 import {
 	DeleteBlockReason,
 	stampDeleteAvailability,
 } from '../../shared/deleteBlock'
-import { getTenantContext } from '../../shared/tenant'
+import { ensureTenantAccess, getTenantContext } from '../../shared/tenant'
+import { loadAccessibleProductIds } from '../../shared/warehouseAccess'
+import { countProductsByField } from '../../db/repos/products'
 import { resolveSyncClientId } from '../../shared/uuid'
 import {
 	CategoriesResponse,
@@ -40,6 +45,35 @@ export default class CategoryController {
 		const tenantId = this.getTenantId(requestContext)
 
 		await redisCache.invalidate(tenantId)
+	}
+
+	/**
+	 * Products per category for the Categories page, counted over the products this user may see, so a count
+	 * matches the list that opens. Not cached: it depends on the caller's warehouse scope.
+	 */
+	public async getCategoryProductCounts(
+		requestContext: RequestContext,
+	): Promise<{ data: Array<{ categoryId: string | null; count: number }> }> {
+		await ensureTenantAccess(requestContext, COLLECTION_NAMES.CATEGORIES)
+		await ensureTenantAccess(requestContext, COLLECTION_NAMES.PRODUCTS)
+		const { tenantId } = getTenantContext(requestContext)
+		const accessibleProductIds = await loadAccessibleProductIds(
+			requestContext,
+			tenantId,
+		)
+
+		const counts = await countProductsByField({
+			tenantId,
+			productIds: accessibleProductIds,
+			field: 'categoryId',
+		})
+
+		return {
+			data: counts.map(({ groupId, count }) => ({
+				categoryId: groupId,
+				count,
+			})),
+		}
 	}
 
 	public async getCategories(
@@ -172,6 +206,21 @@ export default class CategoryController {
 			idField: 'categoryId',
 			id: categoryId,
 			name,
+			requestContext,
+		})
+	}
+
+	public async updateCategoryDescription(
+		categoryId: string,
+		description: unknown,
+		requestContext: RequestContext,
+	): Promise<void> {
+		await ensureSeeIds(requestContext, [SEE.categoriesAdd])
+		await updateRecordDescription({
+			model: Category,
+			idField: 'categoryId',
+			id: categoryId,
+			description,
 			requestContext,
 		})
 	}

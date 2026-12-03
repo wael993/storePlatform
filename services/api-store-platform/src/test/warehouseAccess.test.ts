@@ -14,6 +14,7 @@ import {
 	resolveWarehouseScope,
 	warehouseAclFilter,
 	warehouseFilter,
+	warehouseScopeKey,
 } from '../shared/warehouseAccess'
 import { RequestContext } from '../shared/types'
 
@@ -179,5 +180,16 @@ describe('warehouseAccess', () => {
 		expect(filterByAccessibleProductIds(products, ['p1'])).toEqual([
 			{ productId: 'p1' },
 		])
+	})
+
+	it('names the warehouses an offline copy covers, the same for any order', () => {
+		const reordered = {
+			...clerkCtx,
+			user: { warehouseIds: ['w2', 'w1'] },
+		} as unknown as RequestContext
+
+		expect(warehouseScopeKey(ownerCtx)).toBe('all')
+		expect(warehouseScopeKey(clerkCtx)).toBe('w1,w2')
+		expect(warehouseScopeKey(reordered)).toBe('w1,w2')
 	})
 })

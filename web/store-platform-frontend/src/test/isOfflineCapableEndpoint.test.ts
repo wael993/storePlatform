@@ -20,11 +20,16 @@ describe('isOfflineCapableEndpoint', () => {
 		expect(isOfflineCapableEndpoint('products/p1')).toBe(true)
 	})
 
-	it('keeps party and category renames online while their other writes stay offline-capable', () => {
+	it('keeps party, category, brand and unit renames online while their other writes stay offline-capable', () => {
 		expect(isOfflineCapableEndpoint('customers/c1/name')).toBe(false)
 		expect(isOfflineCapableEndpoint('suppliers/s1/name')).toBe(false)
 		expect(isOfflineCapableEndpoint('partners/p1/name')).toBe(false)
 		expect(isOfflineCapableEndpoint('categories/k1/name')).toBe(false)
+		expect(isOfflineCapableEndpoint('brands/b1/name')).toBe(false)
+		expect(isOfflineCapableEndpoint('units/u1/name')).toBe(false)
+		expect(isOfflineCapableEndpoint('expenses/e1/name')).toBe(false)
+		expect(isOfflineCapableEndpoint('categories/k1/description')).toBe(false)
+		expect(isOfflineCapableEndpoint('brands/b1/description')).toBe(false)
 		expect(isOfflineCapableEndpoint('customers/c1')).toBe(true)
 	})
 })

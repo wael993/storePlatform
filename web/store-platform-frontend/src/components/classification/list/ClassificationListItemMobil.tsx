@@ -15,16 +15,24 @@ import {
 } from '@chakra-ui/react'
 import React from 'react'
 import { useTranslation } from 'react-i18next'
-import { formatDate } from '../../../shared/dateUtils'
+import { useNavigate } from 'react-router-dom'
 import { compareLanguage, withNoValueFallback } from '../../../shared/utils'
 import NotificationCircle from '../../NotificationCircle'
 import StateCircle from '../../StateCircle'
+import { useRowCount } from '../useRowCount'
+import {
+	ClassificationDescriptionField,
+	ClassificationNameField,
+} from './ClassificationEditableFields'
+import type {
+	ClassificationKind,
+	ClassificationRow,
+} from '../classificationKinds'
 import OptionsPopover from '../../modals/OptionsPopover'
 import ConfirmationDialog from '../../ConfirmationDialog'
-import { useDeleteCategoryMutation } from '../../../api/apiStore'
+import { useDeleteClassificationMutation } from '../../../api/apiStore'
 import useCustomToast from '../../common/CustomToast'
 import { useSee } from '../../../shared/hooks/useSee'
-import { SEE } from '../../../shared/seeFlags'
 import {
 	deleteErrorDescription,
 	useMasterDelete,
@@ -76,36 +84,49 @@ const styles = {
 	},
 } satisfies StylesObject
 
-interface CategoryListItemMobilProps {
-	category: Category
+interface ClassificationListItemMobilProps {
+	kind: ClassificationKind
+	row: ClassificationRow
 	isLoading: boolean
 	onSelect: (id: string) => void
-	selectedCategories: string[]
+	selectedIds: string[]
 	isOpen: boolean
 	onToggle: () => void
 }
 
-const CategoryListItemMobil = ({
-	category,
+const ClassificationListItemMobil = ({
+	kind,
+	row,
 	isLoading,
 	onSelect,
-	selectedCategories,
+	selectedIds,
 	isOpen,
 	onToggle,
-}: CategoryListItemMobilProps) => {
+}: ClassificationListItemMobilProps) => {
 	const { t, i18n } = useTranslation()
 	const { isArabic } = compareLanguage(i18n.language)
 	const { canSee } = useSee()
-	const canDelete = canSee(SEE.categoriesDelete)
+	const canDelete = canSee(kind.seeDelete)
+	const canRename = canSee(kind.seeAdd)
 	const showToast = useCustomToast()
-	const { deleteDisabled, deleteTooltip } = useMasterDelete(category)
+	const { deleteDisabled, deleteTooltip } = useMasterDelete(row)
 	const {
 		isOpen: isDeleteOpen,
 		onOpen: onDeleteOpen,
 		onClose: onDeleteClose,
 	} = useDisclosure()
-	const [deleteCategory, { isLoading: isDeleting }] =
-		useDeleteCategoryMutation()
+	const [deleteRow, { isLoading: isDeleting }] =
+		useDeleteClassificationMutation()
+	const navigate = useNavigate()
+	const { canOpen, count } = useRowCount(kind, row.id)
+
+	/** A tap on the name or description opens the products, like a product row opens its product. */
+	const openProducts = (event: React.MouseEvent<HTMLDivElement>) => {
+		if (!canOpen) return
+		event.stopPropagation()
+		if (isLoading) return
+		navigate(kind.routeById(row.id))
+	}
 
 	return (
 		<>
@@ -121,41 +142,49 @@ const CategoryListItemMobil = ({
 											width: '1.5rem',
 											flex: '0 0 auto',
 										}}
+										// the row header is a button: selecting must not also open or close the row
+										onClick={event => event.stopPropagation()}
 									>
 										<Skeleton isLoaded={!isLoading}>
 											<Checkbox
 												onChange={event => {
-													onSelect(category.categoryId)
+													onSelect(row.id)
 													event.stopPropagation()
 												}}
-												isChecked={selectedCategories.includes(
-													category.categoryId,
-												)}
+												isChecked={selectedIds.includes(row.id)}
 												zIndex={2}
 											/>
 										</Skeleton>
 									</Box>
 								) : null}
 
-								<Box sx={{ ...styles.listItemGridItem, flex: 1 }}>
-									<Text sx={styles.titleText}>{t('category.list.name')}</Text>
+								<Box
+									sx={{ ...styles.listItemGridItem, flex: 1 }}
+									onClick={openProducts}
+								>
+									<Text sx={styles.titleText}>{t(kind.texts.name)}</Text>
 									<Skeleton isLoaded={!isLoading}>
 										<Text sx={styles.valueText}>
-											{withNoValueFallback(category.name)}
+											{withNoValueFallback(row.name)}
 										</Text>
 									</Skeleton>
 								</Box>
 
-								<Box sx={{ ...styles.listItemGridItem, flex: 1 }}>
-									<Text sx={styles.titleText}>
-										{t('category.list.description')}
-									</Text>
-									<Skeleton isLoaded={!isLoading}>
-										<Text sx={styles.valueText}>
-											{withNoValueFallback(category.description)}
+								{kind.texts.description && (
+									<Box
+										sx={{ ...styles.listItemGridItem, flex: 1 }}
+										onClick={openProducts}
+									>
+										<Text sx={styles.titleText}>
+											{t(kind.texts.description)}
 										</Text>
-									</Skeleton>
-								</Box>
+										<Skeleton isLoaded={!isLoading}>
+											<Text sx={styles.valueText}>
+												{withNoValueFallback(row.description)}
+											</Text>
+										</Skeleton>
+									</Box>
+								)}
 							</Flex>
 							<AccordionIcon minWidth="3rem" />
 						</AccordionButton>
@@ -167,18 +196,27 @@ const CategoryListItemMobil = ({
 						paddingRight={isArabic ? 16 : 0}
 					>
 						<Grid templateColumns="repeat(2, 1fr)" gap="6">
-							<GridItem sx={styles.listItemGridItem}>
-								<Text sx={styles.titleText}>
-									{t('category.list.createdAt')}
-								</Text>
-								<Skeleton isLoaded={!isLoading}>
-									<Text sx={styles.valueText}>
-										{category.createdAt
-											? formatDate(new Date(category.createdAt))
-											: '-'}
-									</Text>
-								</Skeleton>
-							</GridItem>
+							{/* the pencils live here, not in the header: the header is a button that opens the row */}
+							{canRename && (
+								<GridItem sx={styles.listItemGridItem} colSpan={2}>
+									<Text sx={styles.titleText}>{t(kind.texts.name)}</Text>
+									<ClassificationNameField kind={kind} row={row} />
+								</GridItem>
+							)}
+							{canRename && kind.texts.description && (
+								<GridItem sx={styles.listItemGridItem} colSpan={2}>
+									<Text sx={styles.titleText}>{t(kind.texts.description)}</Text>
+									<ClassificationDescriptionField kind={kind} row={row} />
+								</GridItem>
+							)}
+							{canOpen && (
+								<GridItem sx={styles.listItemGridItem}>
+									<Text sx={styles.titleText}>{t(kind.texts.count)}</Text>
+									<Skeleton isLoaded={!isLoading}>
+										<Text sx={styles.valueText}>{count}</Text>
+									</Skeleton>
+								</GridItem>
+							)}
 						</Grid>
 						<Flex
 							sx={{
@@ -188,7 +226,7 @@ const CategoryListItemMobil = ({
 						>
 							<Skeleton isLoaded={!isLoading}>
 								<NotificationCircle
-									productId={category.categoryId}
+									productId={row.id}
 									showIfNoChanges={true}
 									customStyles={{
 										animationCircle: { width: '1.5rem', height: '1.5rem' },
@@ -208,7 +246,7 @@ const CategoryListItemMobil = ({
 								{canDelete ? (
 									<OptionsPopover
 										onDelete={onDeleteOpen}
-										deleteLabel={t('category.deleteCategory')}
+										deleteLabel={t(kind.texts.delete)}
 										deleteDisabled={deleteDisabled}
 										deleteTooltip={deleteTooltip}
 									/>
@@ -219,17 +257,17 @@ const CategoryListItemMobil = ({
 				</AccordionItem>
 			</Accordion>
 			<ConfirmationDialog
-				header={t('category.deleteCategory')}
-				body={t('category.deleteCategoryConfirm')}
+				header={t(kind.texts.delete)}
+				body={t(kind.texts.deleteConfirm)}
 				isOpen={isDeleteOpen}
 				onClose={onDeleteClose}
 				onConfirm={async () => {
 					try {
-						await deleteCategory(category.categoryId).unwrap()
+						await deleteRow({ resource: kind.resource, id: row.id }).unwrap()
 						onDeleteClose()
 						showToast({
 							status: 'success',
-							description: t('category.deleteCategorySuccess'),
+							description: t(kind.texts.deleteSuccess),
 						})
 					} catch (error) {
 						const err = error as { data?: { message?: string } }
@@ -239,7 +277,7 @@ const CategoryListItemMobil = ({
 							description: deleteErrorDescription(
 								t,
 								err.data?.message,
-								t('category.deleteCategoryError'),
+								t(kind.texts.deleteError),
 							),
 						})
 					}
@@ -252,4 +290,4 @@ const CategoryListItemMobil = ({
 	)
 }
 
-export default CategoryListItemMobil
+export default ClassificationListItemMobil

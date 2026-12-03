@@ -51,6 +51,20 @@ export const DEFAULT_TENANT_ACCESSIBLE_PAGES: TenantAccessiblePage[] = [
 	TENANT_ACCESSIBLE_PAGE.PRODUCTS,
 ]
 
+/** Pages a demo tenant may never get: they cost money (Invoice AI) or write outside the app (Backup). */
+export const DEMO_EXCLUDED_PAGES: TenantAccessiblePage[] = [
+	TENANT_ACCESSIBLE_PAGE.INVOICE_AI,
+	TENANT_ACCESSIBLE_PAGE.BACKUP,
+]
+
+/** A demo shows the whole app, so the guide's sale and customer steps work; stock count stays off as for every new tenant. */
+export const DEMO_ACCESSIBLE_PAGES: TenantAccessiblePage[] =
+	CONFIGURABLE_TENANT_PAGES.filter(
+		page =>
+			!DEMO_EXCLUDED_PAGES.includes(page) &&
+			page !== TENANT_ACCESSIBLE_PAGE.STOCK_COUNT,
+	)
+
 export const SUPER_ADMIN_TENANT_PAGES: TenantAccessiblePage[] = [
 	TENANT_ACCESSIBLE_PAGE.ADD_NEW_TENANT,
 	TENANT_ACCESSIBLE_PAGE.TENANTS_LIST,

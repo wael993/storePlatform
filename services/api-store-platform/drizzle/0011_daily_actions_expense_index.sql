@@ -1,0 +1,1 @@
+CREATE INDEX "daily_actions_tenant_id_expense_id_index" ON "store"."daily_actions" USING btree ("tenant_id","expense_id");

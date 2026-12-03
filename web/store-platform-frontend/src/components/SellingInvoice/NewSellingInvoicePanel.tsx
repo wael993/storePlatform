@@ -17,11 +17,11 @@ import { AddIcon, CloseIcon } from '@chakra-ui/icons'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
-	useGetCustomersQuery,
+	useGetCustomerNamesQuery,
 	useGetInvoiceSettingsQuery,
-	useGetPartnersQuery,
+	useGetPartnerNamesQuery,
 	useGetProjectsQuery,
-	useGetSuppliersQuery,
+	useGetSupplierNamesQuery,
 	useGetSellingInvoiceQuery,
 	usePostSellingInvoiceMutation,
 	useUpdateSellingInvoiceMutation,
@@ -137,7 +137,7 @@ interface NewSellingInvoicePanelProps {
 	onSelectDraftTab?: (tabId: string) => void
 	onCloseDraftTab?: (tabId: string) => void
 	onAddDraftTab?: () => void
-	customers?: Customer[]
+	customers?: CustomerName[]
 	initialCustomerId?: string
 	initialCustomerName?: string
 	initialProjectId?: string
@@ -260,17 +260,17 @@ const NewSellingInvoicePanel = ({
 	const canAddSelling = canSee(SEE.sellingInvoicesSellingButton)
 	const canEditInvoiceDiscount = canSee(SEE.invoicesInvoiceDiscount)
 	const isView = mode === 'view'
-	const { data: fetchedCustomers = [] } = useGetCustomersQuery(undefined, {
+	const { data: fetchedCustomers = [] } = useGetCustomerNamesQuery(undefined, {
 		skip: isView || customersProp !== undefined,
 		refetchOnMountOrArgChange: false,
 	})
 	const { data: partySuppliers = [], isLoading: isSuppliersLoading } =
-		useGetSuppliersQuery(
-			{},
-			{ skip: !isActive || isView, refetchOnMountOrArgChange: false },
-		)
+		useGetSupplierNamesQuery(undefined, {
+			skip: !isActive || isView,
+			refetchOnMountOrArgChange: false,
+		})
 	const { data: partyPartners = [], isLoading: isPartnersLoading } =
-		useGetPartnersQuery(undefined, {
+		useGetPartnerNamesQuery(undefined, {
 			skip: !isActive || isView,
 			refetchOnMountOrArgChange: false,
 		})

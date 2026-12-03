@@ -13,6 +13,7 @@ import SuperAdminLayout from './components/SuperAdminLayout'
 import TenantLayout from './components/TenantLayout'
 import TenantsList from './pages/TenantsList'
 import RenewalRequestsPage from './pages/RenewalRequestsPage'
+import DemoTenantsPage from './pages/DemoTenantsPage'
 import NewsroomPage from './pages/NewsroomPage'
 import NewsroomReleaseNotesPage from './pages/NewsroomReleaseNotesPage'
 import NewsroomReleaseNoteEditorPage from './pages/NewsroomReleaseNoteEditorPage'
@@ -35,7 +36,15 @@ import SupplierPage from './components/supplier/SupplierPage'
 import CustomerPage from './components/customer/CustomerPage'
 import PartnerPage from './components/partner/PartnerPage'
 import CustomerModal from './components/customer/CustomerModal'
-import CategoryPage from './components/category/CategoryPage'
+import ClassificationPage from './components/classification/ClassificationPage'
+import ExpenseTypeEntriesPage from './components/classification/ExpenseTypeEntriesPage'
+import ClassificationProductsPage from './components/classification/ClassificationProductsPage'
+import {
+	BRAND_KIND,
+	EXPENSE_KIND,
+	UNIT_KIND,
+	CATEGORY_KIND,
+} from './components/classification/classificationKinds'
 import SupplierModal from './components/supplier/SupplierModal'
 import PartnerModal from './components/partner/PartnerModal'
 import ProductModal from './components/product/ProductModal'
@@ -211,10 +220,109 @@ const App = () => {
 						{isCategoriesEnabled &&
 							isTenantCategoriesEnabled &&
 							canSee(SEE.categories) && (
-								<Route
-									path={RoutePaths.CATEGORIES}
-									element={<CategoryPage targetType={TargetType.CATEGORY} />}
-								/>
+								<>
+									<Route
+										path={RoutePaths.CATEGORIES}
+										element={
+											// keyed per tab: /categories and /brands render the same page type
+											<ClassificationPage
+												key="categories"
+												kind={CATEGORY_KIND}
+											/>
+										}
+									/>
+									{isProductsEnabled &&
+										isTenantProductsEnabled &&
+										canSee(SEE.products) && (
+											<>
+												<Route
+													path={RoutePaths.SINGLE_CATEGORY}
+													element={
+														<ClassificationProductsPage
+															key="categories"
+															kind={CATEGORY_KIND}
+														/>
+													}
+												>
+													<Route
+														path=":productId"
+														element={
+															<ProductModal targetType={TargetType.PRODUCT} />
+														}
+													/>
+												</Route>
+												{/* brands are read with the products right */}
+												<Route
+													path={RoutePaths.BRANDS}
+													element={
+														<ClassificationPage
+															key="brands"
+															kind={BRAND_KIND}
+														/>
+													}
+												/>
+												<Route
+													path={RoutePaths.SINGLE_BRAND}
+													element={
+														<ClassificationProductsPage
+															key="brands"
+															kind={BRAND_KIND}
+														/>
+													}
+												>
+													<Route
+														path=":productId"
+														element={
+															<ProductModal targetType={TargetType.PRODUCT} />
+														}
+													/>
+												</Route>
+												{/* units too */}
+												<Route
+													path={RoutePaths.UNITS}
+													element={
+														<ClassificationPage key="units" kind={UNIT_KIND} />
+													}
+												/>
+												<Route
+													path={RoutePaths.SINGLE_UNIT}
+													element={
+														<ClassificationProductsPage
+															key="units"
+															kind={UNIT_KIND}
+														/>
+													}
+												>
+													<Route
+														path=":productId"
+														element={
+															<ProductModal targetType={TargetType.PRODUCT} />
+														}
+													/>
+												</Route>
+											</>
+										)}
+									{/* expense types open their entries: the entries right, not the products right */}
+									{isSellingInvoicesEnabled &&
+										isTenantSellingInvoicesEnabled &&
+										canSee(SEE.sellingInvoicesEntriesButton) && (
+											<>
+												<Route
+													path={RoutePaths.EXPENSE_TYPES}
+													element={
+														<ClassificationPage
+															key="expense-types"
+															kind={EXPENSE_KIND}
+														/>
+													}
+												/>
+												<Route
+													path={RoutePaths.SINGLE_EXPENSE_TYPE}
+													element={<ExpenseTypeEntriesPage />}
+												/>
+											</>
+										)}
+								</>
 							)}
 						{isSuppliersEnabled &&
 							isTenantSuppliersEnabled &&
@@ -293,6 +401,10 @@ const App = () => {
 								<Route
 									path={RoutePaths.RENEWAL_REQUESTS}
 									element={<RenewalRequestsPage />}
+								/>
+								<Route
+									path={RoutePaths.DEMO_TENANTS}
+									element={<DemoTenantsPage />}
 								/>
 							</>
 						)}

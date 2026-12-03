@@ -51,10 +51,9 @@ export enum PartnerSortHeaderKey {
 	INTERNAL_CODE = 'internalCode',
 	CREATED_AT = 'createdAt',
 }
-export enum CategorySortHeaderKey {
+export enum ClassificationSortHeaderKey {
 	NAME = 'name',
 	DESCRIPTION = 'description',
-	CREATED_AT = 'createdAt',
 }
 
 export enum ProductState {

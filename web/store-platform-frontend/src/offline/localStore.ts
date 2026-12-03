@@ -379,6 +379,15 @@ export const applyBootstrapPayload = async (
 				SYNC_META_KEYS.offlineRetentionDays,
 				String(payload.offlineRetentionDays ?? OFFLINE_SYNC_RETENTION_DAYS),
 			)
+
+			// "" is a real scope: this user has no warehouses. Skipping it leaves the
+			// old key in place, so every later pull downloads everything again.
+			if (typeof payload.warehouseScopeKey === 'string') {
+				await setSyncMeta(
+					SYNC_META_KEYS.warehouseScopeKey,
+					payload.warehouseScopeKey,
+				)
+			}
 		},
 	)
 
@@ -525,18 +534,29 @@ export const applySyncChanges = async (
 		await setSyncMeta(SYNC_META_KEYS.lastSyncedAt, payload.serverTime)
 	}
 
-	if (payload.userSettings) {
+	// Every pull carries the server's settings; a local edit still in the outbox must win
+	// until it is pushed, or the next offline sale uses the old rate / rules.
+	const unsyncedEntities = new Set(
+		(
+			await offlineDb.outbox
+				.where('status')
+				.anyOf(['pending', 'processing', 'failed'])
+				.toArray()
+		).map(entry => entry.entity),
+	)
+
+	if (payload.userSettings && !unsyncedEntities.has('userSettings')) {
 		await setSyncMeta('userSettings', JSON.stringify(payload.userSettings))
 	}
 
-	if (payload.currencySettings) {
+	if (payload.currencySettings && !unsyncedEntities.has('currencySettings')) {
 		await setSyncMeta(
 			SYNC_META_KEYS.currencySettings,
 			JSON.stringify(payload.currencySettings),
 		)
 	}
 
-	if (payload.invoiceSettings) {
+	if (payload.invoiceSettings && !unsyncedEntities.has('invoiceSettings')) {
 		await setSyncMeta(
 			SYNC_META_KEYS.invoiceSettings,
 			JSON.stringify(payload.invoiceSettings),

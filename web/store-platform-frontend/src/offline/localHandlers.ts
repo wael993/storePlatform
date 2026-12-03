@@ -15,6 +15,7 @@ import {
 	type InvoiceSettingsUpdate,
 	type ProductNotificationsResponse,
 	type ProductNotificationDigestResponse,
+	PARTY_LIST_VIEW_NAMES,
 } from '../api/apiStore'
 import { readOfflineCashBalances } from './offlineCashBalances'
 import { getWorkMode } from './workMode'
@@ -52,6 +53,8 @@ import {
 	listIssuedDayRange,
 	splitPartyBalances,
 	toBusinessDayKey,
+	isBlankId,
+	NO_VALUE_FILTER,
 } from 'store-domain'
 import { config } from '../config'
 import { countCreatedInRange } from '../components/dashboard/overviewKpis'
@@ -366,6 +369,77 @@ const buildSellingInvoicesSummary = async (
 	}
 }
 
+type ProductGroupField = 'categoryId' | 'brandId' | 'unitId'
+
+const PRODUCT_COUNTS_FIELD_BY_PATH: Record<string, ProductGroupField> = {
+	'categories/product-counts': 'categoryId',
+	'brands/product-counts': 'brandId',
+	'units/product-counts': 'unitId',
+}
+
+/** Same as the server's `GET /categories|brands|units/product-counts`: null = none. */
+const countProductsByField = (
+	products: Product[],
+	field: ProductGroupField,
+): Array<{ groupId: string | null; count: number }> => {
+	const countsByGroup = new Map<string | null, number>()
+
+	for (const product of products) {
+		const groupId = isBlankId(product[field]) ? null : (product[field] ?? null)
+
+		countsByGroup.set(groupId, (countsByGroup.get(groupId) ?? 0) + 1)
+	}
+
+	return [...countsByGroup].map(([groupId, count]) => ({ groupId, count }))
+}
+
+/**
+ * Same as the server's `GET /expenses/entry-counts`: entries per expense type, where older entries
+ * stored the type's internal code instead of its id. Types without entries are left out.
+ */
+const countEntriesByExpenseType = (
+	actions: DailyAction[],
+	expenses: Expense[],
+): Array<{ expenseId: string; count: number }> => {
+	const expenseIdByKey = new Map<string, string>()
+
+	for (const expense of expenses) {
+		if (expense.internalCode) {
+			expenseIdByKey.set(expense.internalCode, expense.expenseId)
+		}
+	}
+
+	// the id wins if an id and an internal code ever match
+	for (const expense of expenses) {
+		expenseIdByKey.set(expense.expenseId, expense.expenseId)
+	}
+
+	const countByExpenseId = new Map<string, number>()
+
+	for (const action of actions) {
+		const expenseId = action.expenseId
+			? expenseIdByKey.get(action.expenseId)
+			: undefined
+
+		if (!expenseId) continue
+		countByExpenseId.set(expenseId, (countByExpenseId.get(expenseId) ?? 0) + 1)
+	}
+
+	return [...countByExpenseId].map(([expenseId, count]) => ({
+		expenseId,
+		count,
+	}))
+}
+
+/** `?category=` / `?brand=` / `?unit=`: one of the ids, or no value at all when `NO_VALUE_FILTER` is asked for. */
+const matchesIdFilter = (
+	filterValues: string[],
+	id: string | undefined,
+	legacyName?: string,
+): boolean =>
+	(filterValues.includes(NO_VALUE_FILTER) && isBlankId(id)) ||
+	filterValues.includes(id ?? legacyName ?? '')
+
 const filterProducts = (
 	products: Product[],
 	params: URLSearchParams,
@@ -389,14 +463,19 @@ const filterProducts = (
 
 	const brandFilter = params.get('brand')?.split(',').filter(Boolean)
 	if (brandFilter?.length) {
-		filtered = filtered.filter(p => brandFilter.includes(p.brandId ?? ''))
+		filtered = filtered.filter(p => matchesIdFilter(brandFilter, p.brandId))
 	}
 
 	const categoryFilter = params.get('category')?.split(',').filter(Boolean)
 	if (categoryFilter?.length) {
 		filtered = filtered.filter(p =>
-			categoryFilter.includes(p.categoryId ?? p.categoryName ?? ''),
+			matchesIdFilter(categoryFilter, p.categoryId, p.categoryName),
 		)
+	}
+
+	const unitFilter = params.get('unit')?.split(',').filter(Boolean)
+	if (unitFilter?.length) {
+		filtered = filtered.filter(p => matchesIdFilter(unitFilter, p.unitId))
 	}
 
 	const stateFilter = params.get('state')?.split(',').filter(Boolean)
@@ -1089,6 +1168,8 @@ const handleGenericMutation = async (
 		'supplier',
 		'partner',
 		'category',
+		'brand',
+		'unit',
 		'expense',
 	])
 
@@ -2266,8 +2347,19 @@ export const handleOfflineQuery = async (
 						},
 					}
 				}
+				const customers = await offlineDb.customers.toArray()
+				if (params.get('view') === PARTY_LIST_VIEW_NAMES) {
+					const data: CustomerName[] = customers.map(
+						({ customerId, name, internalCode }) => ({
+							customerId,
+							name,
+							internalCode,
+						}),
+					)
+					return { data: { data, totalCount: data.length } }
+				}
 				const withBalances = customersWithBalances(
-					await offlineDb.customers.toArray(),
+					customers,
 					await loadOfflinePartyBalanceSources(),
 				)
 				return { data: { data: withBalances, totalCount: withBalances.length } }
@@ -2312,8 +2404,19 @@ export const handleOfflineQuery = async (
 						},
 					}
 				}
+				const suppliers = await offlineDb.suppliers.toArray()
+				if (params.get('view') === PARTY_LIST_VIEW_NAMES) {
+					const data: SupplierName[] = suppliers.map(
+						({ supplierId, name, internalCode }) => ({
+							supplierId,
+							name,
+							internalCode,
+						}),
+					)
+					return { data: { data, totalCount: data.length } }
+				}
 				const withBalances = suppliersWithBalances(
-					await offlineDb.suppliers.toArray(),
+					suppliers,
 					await loadOfflinePartyBalanceSources(),
 				)
 				return { data: { data: withBalances, totalCount: withBalances.length } }
@@ -2356,8 +2459,39 @@ export const handleOfflineQuery = async (
 						},
 					}
 				}
-				const data = await offlineDb.partners.toArray()
-				return { data: { data, totalCount: data.length } }
+				const partners = await offlineDb.partners.toArray()
+				if (params.get('view') === PARTY_LIST_VIEW_NAMES) {
+					const data: PartnerName[] = partners.map(
+						({ partnerId, name, internalCode }) => ({
+							partnerId,
+							name,
+							internalCode,
+						}),
+					)
+					return { data: { data, totalCount: data.length } }
+				}
+				return { data: { data: partners, totalCount: partners.length } }
+			}
+
+			// before the `brands/:id` branch below, which would read "product-counts" as an id
+			const field = PRODUCT_COUNTS_FIELD_BY_PATH[path]
+			if (field) {
+				const products = await filterProductsByWarehouseStock(
+					await offlineDb.products.toArray(),
+				)
+				const data = countProductsByField(products, field).map(
+					({ groupId, count }) => ({ [field]: groupId, count }),
+				)
+				return { data: { data } }
+			}
+
+			// before the `expenses/:id` branch below, which would read "entry-counts" as an id
+			if (path === 'expenses/entry-counts') {
+				const data = countEntriesByExpenseType(
+					filterByWarehouseScope(await getLocalDailyActionsForOffline()),
+					await offlineDb.expenses.toArray(),
+				)
+				return { data: { data } }
 			}
 
 			if (path === 'categories') {
@@ -2774,9 +2908,15 @@ export const isOfflineCapableEndpoint = (url: string): boolean => {
 	// movement history lives only on the server; the products/:id handler would answer with the product
 	if (/^products\/[^/]+\/movements$/.test(path)) return false
 	// Renames are online-only; offline they would be queued as an opening-balance update.
-	if (/^(customers|suppliers|partners|categories)\/[^/]+\/name$/.test(path)) {
+	if (
+		/^(customers|suppliers|partners|categories|brands|units|expenses)\/[^/]+\/name$/.test(
+			path,
+		)
+	) {
 		return false
 	}
+	// Description edits are online-only too (same rule as renames).
+	if (/^(categories|brands)\/[^/]+\/description$/.test(path)) return false
 	if (path.startsWith('buying-invoices/extract')) return false
 	if (path.startsWith('buying-invoices/invoice-ai-usage')) return false
 	if (path.startsWith('buying-invoices/confirm-match')) return false

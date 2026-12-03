@@ -25,8 +25,8 @@ import {
 	markOnline,
 	setOnlineFromFetchResult,
 } from '../offline/connectivity'
-import { filterDailyActionsByParams } from '../offline/dailyActionFilters'
-import { offlineDb } from '../offline/db'
+import { handleOfflineQuery } from '../offline/localHandlers'
+import { hydrateWarehouseScopeForUser } from '../shared/warehouseScope'
 import { isOfflineCapableForTenant } from '../offline/localStore'
 import { RootState } from '../store/store'
 import { LabelLayout, LabelTemplate } from '../shared/labelTemplate'
@@ -424,7 +424,11 @@ export interface ProductFiltersQueryParams {
 	brand?: string[]
 	state?: string[]
 	category?: string[]
+	unit?: string[]
 }
+
+/** `customers|suppliers|partners?view=names`: id, name and code only (no balances); served offline too. */
+export const PARTY_LIST_VIEW_NAMES = 'names'
 
 export const NEGATIVE_QUANTITY_DIGEST = 'NEGATIVE_QUANTITY_DIGEST'
 export const MISSING_PURCHASE_PRICE_DIGEST = 'MISSING_PURCHASE_PRICE_DIGEST'
@@ -516,6 +520,8 @@ export interface DailyActionFiltersQueryParams {
 	productName?: string[]
 	supplier?: string[]
 	customer?: string[]
+	/** expense type ids, plus the internal codes older entries stored instead */
+	expense?: string[]
 	invoiceDateFrom?: string
 	invoiceDateTo?: string
 }
@@ -523,6 +529,37 @@ export interface DailyActionFiltersQueryParams {
 export interface ProductPaginationParams {
 	limit?: number
 	offset?: number
+}
+
+/** The master lists shown as tabs on the Classifications page. */
+export type ClassificationResource =
+	'categories' | 'brands' | 'units' | 'expenses'
+
+/** Per row: products (categories, brands, units) or entries (expense types). `groupId: null` = under none. */
+export type ClassificationRowCount = { groupId: string | null; count: number }
+
+type ClassificationCountsResponse = {
+	data: Array<{
+		categoryId?: string | null
+		brandId?: string | null
+		unitId?: string | null
+		expenseId?: string | null
+		count: number
+	}>
+}
+
+const COUNTS_PATH: Record<ClassificationResource, string> = {
+	categories: 'categories/product-counts',
+	brands: 'brands/product-counts',
+	units: 'units/product-counts',
+	expenses: 'expenses/entry-counts',
+}
+
+const BULK_DELETE_BODY_KEY: Record<ClassificationResource, string> = {
+	categories: 'categoryIds',
+	brands: 'brandIds',
+	units: 'unitIds',
+	expenses: 'expenseIds',
 }
 
 export interface ProductsResponse {
@@ -863,6 +900,7 @@ const buildProductFilterQueryParams = (
 	setArrayParam('brand', filters.brand)
 	setArrayParam('state', filters.state)
 	setArrayParam('category', filters.category)
+	setArrayParam('unit', filters.unit)
 
 	if (pagination?.limit !== undefined) {
 		params.limit = pagination.limit
@@ -911,6 +949,7 @@ const buildDailyActionFilterQueryParams = (
 	setArrayParam('productName', filters.productName)
 	setArrayParam('supplier', filters.supplier)
 	setArrayParam('customer', filters.customer)
+	setArrayParam('expense', filters.expense)
 
 	return params
 }
@@ -986,6 +1025,12 @@ const getQuery = (
 			providesTags: ['suppliers'],
 		}),
 
+		getSupplierNames: builder.query<SupplierName[], void>({
+			query: () => ({ url: `suppliers?view=${PARTY_LIST_VIEW_NAMES}` }),
+			transformResponse: (response: APIResponse<SupplierName>) => response.data,
+			providesTags: ['suppliers'],
+		}),
+
 		getSingleSupplier: builder.query<Supplier, string>({
 			query: (supplierId: string) => ({
 				url: `suppliers/${supplierId}`,
@@ -1005,6 +1050,12 @@ const getQuery = (
 				}
 			},
 			transformResponse: (response: CustomersAPIResponse) => response.data,
+			providesTags: ['customers'],
+		}),
+
+		getCustomerNames: builder.query<CustomerName[], void>({
+			query: () => ({ url: `customers?view=${PARTY_LIST_VIEW_NAMES}` }),
+			transformResponse: (response: APIResponse<CustomerName>) => response.data,
 			providesTags: ['customers'],
 		}),
 
@@ -1112,6 +1163,29 @@ const getQuery = (
 			providesTags: ['categories'],
 		}),
 
+		// counted over the products this user may see; follows product and list changes
+		getClassificationCounts: builder.query<
+			ClassificationRowCount[],
+			ClassificationResource
+		>({
+			query: resource => ({ url: COUNTS_PATH[resource] }),
+			transformResponse: (response: ClassificationCountsResponse) =>
+				response.data.map(row => ({
+					groupId:
+						row.categoryId ??
+						row.brandId ??
+						row.unitId ??
+						row.expenseId ??
+						null,
+					count: row.count,
+				})),
+			// expense types count entries, the other lists count products
+			providesTags: (_result, _error, resource) => [
+				resource === 'expenses' ? 'daily-actions' : 'products',
+				resource,
+			],
+		}),
+
 		createCategory: builder.mutation<
 			CreateCategoryAPIResponse,
 			Pick<Category, 'name' | 'description' | 'parentCategoryId'>
@@ -1124,39 +1198,55 @@ const getQuery = (
 			invalidatesTags: ['categories'],
 		}),
 
-		renameCategory: builder.mutation<
+		renameClassification: builder.mutation<
 			void,
-			{ categoryId: string; name: string }
+			{ resource: ClassificationResource; id: string; name: string }
 		>({
-			query: ({ categoryId, name }) => ({
-				url: `categories/${categoryId}/name`,
+			query: ({ resource, id, name }) => ({
+				url: `${resource}/${id}/name`,
 				method: 'PATCH',
 				body: { name },
 			}),
-			invalidatesTags: ['categories'],
+			// products show the group's current name (looked up on read); entries keep the name they saved
+			invalidatesTags: (_result, _error, { resource }) =>
+				resource === 'expenses'
+					? [resource]
+					: [resource, 'products', 'product'],
 		}),
 
-		deleteCategory: builder.mutation<void, string>({
-			query: categoryId => ({
-				url: `categories/${categoryId}`,
+		updateClassificationDescription: builder.mutation<
+			void,
+			{ resource: ClassificationResource; id: string; description: string }
+		>({
+			query: ({ resource, id, description }) => ({
+				url: `${resource}/${id}/description`,
+				method: 'PATCH',
+				body: { description },
+			}),
+			invalidatesTags: (_result, _error, { resource }) => [resource],
+		}),
+
+		deleteClassification: builder.mutation<
+			void,
+			{ resource: ClassificationResource; id: string }
+		>({
+			query: ({ resource, id }) => ({
+				url: `${resource}/${id}`,
 				method: 'DELETE',
 			}),
-			invalidatesTags: ['categories'],
+			invalidatesTags: (_result, _error, { resource }) => [resource],
 		}),
 
-		bulkDeleteCategories: builder.mutation<
-			{
-				deleted: string[]
-				blocked: Array<{ categoryId: string; reason: string }>
-			},
-			string[]
+		bulkDeleteClassifications: builder.mutation<
+			{ deleted: string[]; blocked: Array<{ reason: string }> },
+			{ resource: ClassificationResource; ids: string[] }
 		>({
-			query: categoryIds => ({
-				url: 'categories/bulk-delete',
+			query: ({ resource, ids }) => ({
+				url: `${resource}/bulk-delete`,
 				method: 'POST',
-				body: { categoryIds },
+				body: { [BULK_DELETE_BODY_KEY[resource]]: ids },
 			}),
-			invalidatesTags: ['categories'],
+			invalidatesTags: (_result, _error, { resource }) => [resource],
 		}),
 
 		createBrand: builder.mutation<
@@ -1270,6 +1360,12 @@ const getQuery = (
 			transformResponse: (response: PartnersAPIResponse) => {
 				return response.data
 			},
+			providesTags: ['partners'],
+		}),
+
+		getPartnerNames: builder.query<PartnerName[], void>({
+			query: () => ({ url: `partners?view=${PARTY_LIST_VIEW_NAMES}` }),
+			transformResponse: (response: APIResponse<PartnerName>) => response.data,
 			providesTags: ['partners'],
 		}),
 
@@ -2014,6 +2110,27 @@ const getQuery = (
 			invalidatesTags: ['tenants'],
 		}),
 
+		getDemoTenants: builder.query<DemoTenantSummary[], void>({
+			query: () => ({ url: 'tenants/demos' }),
+			providesTags: ['tenants'],
+		}),
+
+		createDemoTenant: builder.mutation<
+			CreateDemoTenantResponse,
+			CreateDemoTenantRequest
+		>({
+			query: body => ({ url: 'tenants/demos', method: 'POST', body }),
+			invalidatesTags: ['tenants'],
+		}),
+
+		deleteDemoTenant: builder.mutation<void, string>({
+			query: tenantId => ({
+				url: `tenants/demos/${tenantId}`,
+				method: 'DELETE',
+			}),
+			invalidatesTags: ['tenants'],
+		}),
+
 		getSubscription: builder.query<SubscriptionResponse, void>({
 			query: () => ({
 				url: 'subscription',
@@ -2315,16 +2432,25 @@ const getQuery = (
 		>({
 			async queryFn(filters, api, _extraOptions, baseQuery) {
 				const filterParams = filters ?? {}
-				const tenantId = (api.getState() as RootState).user?.user?.tenantId
+				const user = (api.getState() as RootState).user?.user
+				const tenantId = user?.tenantId
 				const capable = await isOfflineCapableForTenant(tenantId)
 
+				// the offline handler applies the warehouse scope and retention, like the server would
 				const loadFromLocal = async () => {
-					const actions = await offlineDb.dailyActions.toArray()
-					return filterDailyActionsByParams(actions, filterParams)
+					// an empty scope hides every entry: load the saved one first, as tryServeOfflineQuery does
+					hydrateWarehouseScopeForUser(tenantId, user?.userId)
+					const local = await handleOfflineQuery({
+						url: 'daily-actions',
+						method: 'GET',
+						params: buildDailyActionFilterQueryParams(filterParams),
+					})
+					if ('error' in local) return { error: local.error }
+					return { data: (local.data as { data: DailyAction[] }).data }
 				}
 
 				if (!getIsOnline() && capable) {
-					return { data: await loadFromLocal() }
+					return loadFromLocal()
 				}
 
 				const result = await baseQuery({
@@ -2341,7 +2467,7 @@ const getQuery = (
 
 				if (result.error.status === 'FETCH_ERROR' && capable) {
 					setOnlineFromFetchResult(true)
-					return { data: await loadFromLocal() }
+					return loadFromLocal()
 				}
 
 				return { error: result.error as FetchBaseQueryError }
@@ -3352,8 +3478,10 @@ export const {
 	usePrefetch,
 	useGetFilterValuesQuery,
 	useGetSuppliersQuery,
+	useGetSupplierNamesQuery,
 	useGetSingleSupplierQuery,
 	useGetCustomersQuery,
+	useGetCustomerNamesQuery,
 	useGetDashboardCustomerCountsQuery,
 	useGetDashboardPartyBalancesQuery,
 	useGetProjectsQuery,
@@ -3365,12 +3493,14 @@ export const {
 	useRenameCustomerMutation,
 	useRenameSupplierMutation,
 	useRenamePartnerMutation,
-	useRenameCategoryMutation,
+	useRenameClassificationMutation,
+	useUpdateClassificationDescriptionMutation,
 	useRenameProjectMutation,
 	useGetCategoriesQuery,
+	useGetClassificationCountsQuery,
 	useCreateCategoryMutation,
-	useDeleteCategoryMutation,
-	useBulkDeleteCategoriesMutation,
+	useDeleteClassificationMutation,
+	useBulkDeleteClassificationsMutation,
 	useCreateBrandMutation,
 	useCreateShelfMutation,
 	useCreateWarehouseMutation,
@@ -3382,6 +3512,7 @@ export const {
 	useGetSingleWarehouseQuery,
 	useGetSingleCustomerQuery,
 	useGetPartnersQuery,
+	useGetPartnerNamesQuery,
 	useGetSinglePartnerQuery,
 	useGetCashAccountBalancesQuery,
 	useGetCashAccountLedgerQuery,
@@ -3472,6 +3603,9 @@ export const {
 	usePutRoleSeeMutation,
 	useUpdateTenantMutation,
 	useDeleteTenantMutation,
+	useGetDemoTenantsQuery,
+	useCreateDemoTenantMutation,
+	useDeleteDemoTenantMutation,
 	useGetSubscriptionQuery,
 	useGetSubscriptionPaymentInfoQuery,
 	useCreateRenewalRequestMutation,

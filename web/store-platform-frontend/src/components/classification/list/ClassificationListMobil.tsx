@@ -1,10 +1,13 @@
 import { Checkbox, Flex } from '@chakra-ui/react'
 import { useState } from 'react'
 import { Virtuoso } from 'react-virtuoso'
-import CategoryListItemMobil from './CategoryListItemMobil'
+import ClassificationListItemMobil from './ClassificationListItemMobil'
+import type {
+	ClassificationKind,
+	ClassificationRow,
+} from '../classificationKinds'
 import { mobileVirtuosoStyle } from '../../../theme/layout'
 import { useSee } from '../../../shared/hooks/useSee'
-import { SEE } from '../../../shared/seeFlags'
 
 const styles = {
 	checkboxWrapper: {
@@ -15,26 +18,28 @@ const styles = {
 	},
 } satisfies StylesObject
 
-interface CategoryListMobilProps {
-	categories: Category[]
+interface ClassificationListMobilProps {
+	kind: ClassificationKind
+	rows: ClassificationRow[]
 	isLoading: boolean
 	onSelect: (id: string) => void
-	selectedCategories: string[]
+	selectedIds: string[]
 	areAllItemsSelected: boolean
 	onAllItemsSelectedChange: () => void
 }
 
-const CategoryListMobil = ({
-	categories,
+const ClassificationListMobil = ({
+	kind,
+	rows,
 	isLoading,
 	onSelect,
-	selectedCategories,
+	selectedIds,
 	areAllItemsSelected,
 	onAllItemsSelectedChange,
-}: CategoryListMobilProps) => {
+}: ClassificationListMobilProps) => {
 	const [openId, setOpenId] = useState<string | null>(null)
 	const { canSee } = useSee()
-	const canDelete = canSee(SEE.categoriesDelete)
+	const canDelete = canSee(kind.seeDelete)
 	const handleToggle = (id: string) =>
 		setOpenId(prev => (prev === id ? null : id))
 
@@ -51,19 +56,20 @@ const CategoryListMobil = ({
 
 			<Virtuoso
 				style={mobileVirtuosoStyle}
-				data={categories}
-				totalCount={categories.length}
-				computeItemKey={(_, category) =>
-					`CategoryListMobil_item_${category.categoryId}`
+				data={rows}
+				totalCount={rows.length}
+				computeItemKey={(_, row) =>
+					`ClassificationListMobil_item_${kind.resource}_${row.id}`
 				}
-				itemContent={(_, category) => (
-					<CategoryListItemMobil
-						category={category}
+				itemContent={(_, row) => (
+					<ClassificationListItemMobil
+						kind={kind}
+						row={row}
 						isLoading={isLoading}
 						onSelect={onSelect}
-						selectedCategories={selectedCategories}
-						isOpen={openId === category.categoryId}
-						onToggle={() => handleToggle(category.categoryId)}
+						selectedIds={selectedIds}
+						isOpen={openId === row.id}
+						onToggle={() => handleToggle(row.id)}
 					/>
 				)}
 			/>
@@ -71,4 +77,4 @@ const CategoryListMobil = ({
 	)
 }
 
-export default CategoryListMobil
+export default ClassificationListMobil

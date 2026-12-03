@@ -10,7 +10,6 @@ import {
 	Spinner,
 	Text,
 	Input,
-	Link,
 } from '@chakra-ui/react'
 import Logo from '../shared/icons/Logo'
 import { useLoginMutation } from '../api/apiStore'
@@ -32,7 +31,6 @@ const Login = () => {
 	const [email, setEmail] = useState('')
 	const [password, setPassword] = useState('')
 	const [error, setError] = useState('')
-	const [resetMessage, setResetMessage] = useState('')
 	const [login, { isLoading: isLoggingLoading }] = useLoginMutation()
 	const navigate = useNavigate()
 	const dispatch = useDispatch()
@@ -101,18 +99,6 @@ const Login = () => {
 		}
 	}
 
-	const handleForgotPassword = () => {
-		setError('')
-		setResetMessage('')
-
-		if (!email) {
-			setError(t('login.emailRequiredFirst'))
-			return
-		}
-
-		setResetMessage(t('login.resetSent'))
-	}
-
 	return (
 		<Flex minH="100vh" align="center" justify="center" bg="gray.100">
 			<Container maxW="md">
@@ -138,15 +124,6 @@ const Login = () => {
 							</Box>
 						)}
 
-						{/* Success Message */}
-						{resetMessage && (
-							<Box bg="green.50" p={3} borderRadius="md">
-								<Text color="green.600" fontSize="sm">
-									{resetMessage}
-								</Text>
-							</Box>
-						)}
-
 						<form onSubmit={handleLogin}>
 							<Stack gap={4}>
 								<Box>
@@ -168,16 +145,6 @@ const Login = () => {
 										placeholder={t('login.passwordPlaceholder')}
 									/>
 								</Box>
-
-								<Flex justify="flex-end">
-									<Link
-										fontSize="sm"
-										color="blue.500"
-										onClick={handleForgotPassword}
-									>
-										{/* {t('login.forgotPassword')} */}
-									</Link>
-								</Flex>
 
 								<Button
 									type="submit"

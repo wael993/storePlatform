@@ -39,3 +39,4 @@ Demo tenant login: `user@app.com` / `W123-456z`. Super admin: `SUPER_ADMIN_EMAIL
 
 - Local, no staging touched: `npm run stress:local` (API on :3002 against the test database).
 - Staging, after a deploy: `STRESS_BASE=https://storeplatform-1.onrender.com STRESS_EMAIL=… STRESS_PASSWORD=… npm run stress`.
+- Capacity (speed under many users, k6): `services/api-store-platform/scripts/load-test.k6.js`; usage and the step-by-step plan are in its header.

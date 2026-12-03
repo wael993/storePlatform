@@ -21,7 +21,7 @@ import {
 	useEditInventoryMutation,
 	useGetBrandsQuery,
 	useGetCategoriesQuery,
-	useGetSuppliersQuery,
+	useGetSupplierNamesQuery,
 	useGetUnitsQuery,
 	useGetCurrencySettingsQuery,
 	useGetWarehousesQuery,
@@ -248,7 +248,7 @@ const AddProductModal = ({
 			skip: !isOpen || !canSeeCategories,
 		})
 	const { data: suppliers = [], isLoading: isSuppliersLoading } =
-		useGetSuppliersQuery({}, { skip: !isOpen || !canSeeSupplier })
+		useGetSupplierNamesQuery(undefined, { skip: !isOpen || !canSeeSupplier })
 	const { data: units = [], isLoading: isUnitsLoading } = useGetUnitsQuery(
 		{},
 		{ skip: !isOpen },

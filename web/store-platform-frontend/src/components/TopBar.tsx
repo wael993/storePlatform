@@ -35,6 +35,7 @@ import AddQuickNewEntryModal from './AddQuickNewEntryModal.tsx'
 import { config } from '../config'
 import { useOfflineSync } from '../shared/hooks/useOfflineSync'
 import { useUser } from '../shared/hooks/useUser'
+import { DemoBadge } from './DemoShop'
 import { useWarehouseScope } from '../shared/hooks/useWarehouseScope'
 import { AsDragGripIcon } from '../shared/icons/DragGrip'
 import { StoreIcon } from '../shared/icons/Store'
@@ -68,6 +69,8 @@ interface TopBarProps {
 	isSettingsVisible?: boolean
 	showImportProducts?: boolean
 	onImportProducts?: () => void
+	/** Set only for a demo shop: shows the Demo badge, which opens the guide. */
+	onDemoBadgeClick?: () => void
 }
 
 const styles = {
@@ -221,6 +224,7 @@ const TopBar = ({
 	isSettingsVisible = false,
 	showImportProducts = false,
 	onImportProducts,
+	onDemoBadgeClick,
 }: TopBarProps) => {
 	const location = useLocation()
 	const navigate = useNavigate()
@@ -302,9 +306,10 @@ const TopBar = ({
 		subscriptionData?.latestRequest?.status === 'rejected'
 			? subscriptionData.latestRequest
 			: null
-	const showSubscriptionWarning = Boolean(
-		subscription && (subscription.warning || subscription.expired),
-	)
+	// a demo sits in the warning window all trial and cannot renew; DemoBanner shows its end date
+	const showSubscriptionWarning =
+		!user?.demo &&
+		Boolean(subscription && (subscription.warning || subscription.expired))
 	const { data: notifications } = useGetProductNotificationsQuery(undefined, {
 		skip: !seeNotifications,
 	})
@@ -340,10 +345,18 @@ const TopBar = ({
 	// 	}
 	// }
 
-	const isOnPath = (path: string) =>
-		location.pathname === path || location.pathname.startsWith(`${path}/`)
+	const isOnPath = (path: string, pathname = location.pathname) =>
+		pathname === path || pathname.startsWith(`${path}/`)
+	// the other Classifications tabs live under its nav item (RoutePaths.CATEGORIES)
+	const navPathname =
+		isOnPath(RoutePaths.BRANDS) ||
+		isOnPath(RoutePaths.UNITS) ||
+		isOnPath(RoutePaths.EXPENSE_TYPES)
+			? RoutePaths.CATEGORIES
+			: location.pathname
 	const activePath =
-		navItems.find(item => isOnPath(item.path))?.path ?? RoutePaths.ROOT
+		navItems.find(item => isOnPath(item.path, navPathname))?.path ??
+		RoutePaths.ROOT
 	const allowedPaths = new Set(navItems.map(item => item.path))
 	if (isSettingsVisible) allowedPaths.add(RoutePaths.SETTINGS)
 	const quickNavItems = quickNavPaths
@@ -384,6 +397,7 @@ const TopBar = ({
 							objectFit="contain"
 							flexShrink={0}
 						/>
+						{onDemoBadgeClick ? <DemoBadge onClick={onDemoBadgeClick} /> : null}
 						{/* <Text
 							fontSize={{ base: 'md', md: 'xl' }}
 							fontWeight="semibold"
@@ -408,7 +422,7 @@ const TopBar = ({
 						gap={2}
 					>
 						{quickNavItems.map(item => {
-							const isActive = isOnPath(item.path)
+							const isActive = isOnPath(item.path, navPathname)
 							const NavIcon = item.icon
 
 							return (
