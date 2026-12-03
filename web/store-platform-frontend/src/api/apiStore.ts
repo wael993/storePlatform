@@ -520,6 +520,8 @@ export interface DailyActionFiltersQueryParams {
 	productName?: string[]
 	supplier?: string[]
 	customer?: string[]
+	/** expense type ids, plus the internal codes older entries stored instead */
+	expense?: string[]
 	invoiceDateFrom?: string
 	invoiceDateTo?: string
 }
@@ -530,24 +532,34 @@ export interface ProductPaginationParams {
 }
 
 /** The master lists shown as tabs on the Classifications page. */
-export type ClassificationResource = 'categories' | 'brands' | 'units'
+export type ClassificationResource =
+	'categories' | 'brands' | 'units' | 'expenses'
 
-/** `groupId: null` = products without a category / brand / unit. */
-export type ProductGroupCount = { groupId: string | null; count: number }
+/** Per row: products (categories, brands, units) or entries (expense types). `groupId: null` = under none. */
+export type ClassificationRowCount = { groupId: string | null; count: number }
 
-type ProductCountsResponse = {
+type ClassificationCountsResponse = {
 	data: Array<{
 		categoryId?: string | null
 		brandId?: string | null
 		unitId?: string | null
+		expenseId?: string | null
 		count: number
 	}>
+}
+
+const COUNTS_PATH: Record<ClassificationResource, string> = {
+	categories: 'categories/product-counts',
+	brands: 'brands/product-counts',
+	units: 'units/product-counts',
+	expenses: 'expenses/entry-counts',
 }
 
 const BULK_DELETE_BODY_KEY: Record<ClassificationResource, string> = {
 	categories: 'categoryIds',
 	brands: 'brandIds',
 	units: 'unitIds',
+	expenses: 'expenseIds',
 }
 
 export interface ProductsResponse {
@@ -937,6 +949,7 @@ const buildDailyActionFilterQueryParams = (
 	setArrayParam('productName', filters.productName)
 	setArrayParam('supplier', filters.supplier)
 	setArrayParam('customer', filters.customer)
+	setArrayParam('expense', filters.expense)
 
 	return params
 }
@@ -1151,17 +1164,26 @@ const getQuery = (
 		}),
 
 		// counted over the products this user may see; follows product and list changes
-		getProductCounts: builder.query<
-			ProductGroupCount[],
+		getClassificationCounts: builder.query<
+			ClassificationRowCount[],
 			ClassificationResource
 		>({
-			query: resource => ({ url: `${resource}/product-counts` }),
-			transformResponse: (response: ProductCountsResponse) =>
+			query: resource => ({ url: COUNTS_PATH[resource] }),
+			transformResponse: (response: ClassificationCountsResponse) =>
 				response.data.map(row => ({
-					groupId: row.categoryId ?? row.brandId ?? row.unitId ?? null,
+					groupId:
+						row.categoryId ??
+						row.brandId ??
+						row.unitId ??
+						row.expenseId ??
+						null,
 					count: row.count,
 				})),
-			providesTags: (_result, _error, resource) => ['products', resource],
+			// expense types count entries, the other lists count products
+			providesTags: (_result, _error, resource) => [
+				resource === 'expenses' ? 'daily-actions' : 'products',
+				resource,
+			],
 		}),
 
 		createCategory: builder.mutation<
@@ -3462,7 +3484,7 @@ export const {
 	useUpdateClassificationDescriptionMutation,
 	useRenameProjectMutation,
 	useGetCategoriesQuery,
-	useGetProductCountsQuery,
+	useGetClassificationCountsQuery,
 	useCreateCategoryMutation,
 	useDeleteClassificationMutation,
 	useBulkDeleteClassificationsMutation,

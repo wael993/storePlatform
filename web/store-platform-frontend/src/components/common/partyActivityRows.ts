@@ -142,8 +142,12 @@ const balanceMagnitude = (total: number, paid: number) =>
  * Project employeeCost and otherCost are +.
  * Supplier: buying and receipt are +, selling and payment are -.
  */
+/** Whose activity a table shows; an expense type has entries only, and no balance. */
+export type ActivityParty =
+	'customer' | 'supplier' | 'partner' | 'project' | 'expense'
+
 export const partyActivityBalanceAmount = (
-	party: 'customer' | 'supplier' | 'partner' | 'project',
+	party: ActivityParty,
 	row: PartyActivity,
 	entryAmount: number,
 ): number => {

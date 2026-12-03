@@ -393,6 +393,44 @@ const countProductsByField = (
 	return [...countsByGroup].map(([groupId, count]) => ({ groupId, count }))
 }
 
+/**
+ * Same as the server's `GET /expenses/entry-counts`: entries per expense type, where older entries
+ * stored the type's internal code instead of its id. Types without entries are left out.
+ */
+const countEntriesByExpenseType = (
+	actions: DailyAction[],
+	expenses: Expense[],
+): Array<{ expenseId: string; count: number }> => {
+	const expenseIdByKey = new Map<string, string>()
+
+	for (const expense of expenses) {
+		if (expense.internalCode) {
+			expenseIdByKey.set(expense.internalCode, expense.expenseId)
+		}
+	}
+
+	// the id wins if an id and an internal code ever match
+	for (const expense of expenses) {
+		expenseIdByKey.set(expense.expenseId, expense.expenseId)
+	}
+
+	const countByExpenseId = new Map<string, number>()
+
+	for (const action of actions) {
+		const expenseId = action.expenseId
+			? expenseIdByKey.get(action.expenseId)
+			: undefined
+
+		if (!expenseId) continue
+		countByExpenseId.set(expenseId, (countByExpenseId.get(expenseId) ?? 0) + 1)
+	}
+
+	return [...countByExpenseId].map(([expenseId, count]) => ({
+		expenseId,
+		count,
+	}))
+}
+
 /** `?category=` / `?brand=` / `?unit=`: one of the ids, or no value at all when `NO_VALUE_FILTER` is asked for. */
 const matchesIdFilter = (
 	filterValues: string[],
@@ -2447,6 +2485,15 @@ export const handleOfflineQuery = async (
 				return { data: { data } }
 			}
 
+			// before the `expenses/:id` branch below, which would read "entry-counts" as an id
+			if (path === 'expenses/entry-counts') {
+				const data = countEntriesByExpenseType(
+					filterByWarehouseScope(await getLocalDailyActionsForOffline()),
+					await offlineDb.expenses.toArray(),
+				)
+				return { data: { data } }
+			}
+
 			if (path === 'categories') {
 				const data = await offlineDb.categories.toArray()
 				return { data: { data, totalCount: data.length } }
@@ -2862,7 +2909,7 @@ export const isOfflineCapableEndpoint = (url: string): boolean => {
 	if (/^products\/[^/]+\/movements$/.test(path)) return false
 	// Renames are online-only; offline they would be queued as an opening-balance update.
 	if (
-		/^(customers|suppliers|partners|categories|brands|units)\/[^/]+\/name$/.test(
+		/^(customers|suppliers|partners|categories|brands|units|expenses)\/[^/]+\/name$/.test(
 			path,
 		)
 	) {

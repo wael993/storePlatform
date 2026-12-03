@@ -1,6 +1,8 @@
 # CAT-4 — Expense types tab: list, rename, delete, see an expense type's entries
 
 **Type:** Feature · **Priority:** Medium · **Labels:** web, api, master-data, permissions, entries
+**Status:** Done (shipped 2026-12-03, steps 0–3 in `84ab6c4`, step 4 in the commit that follows). Delete this ticket
+when you no longer need it.
 **Depends on:** CAT-3 (Units tab) · **Related:** INV-PAGE-1 (paging for Today's Actions)
 
 ## Why
@@ -81,7 +83,7 @@ delete and bulk delete. **Creating stays open** to anyone with the entries right
 ticks them. This tightens today's API (patch and delete were open to every entries user); no screen calls them, so
 no user loses a button.
 
-### Step 4 — web
+### Step 4 — web — Done
 
 1. `EXPENSE_KIND` (`resource: 'expenses'`, `entries` block, no description), routes `/expense-types`,
    `/expense-types/:id`, breadcrumbs, `App.tsx` keyed page, TopBar highlight. Tab shown with the entries right
@@ -157,3 +159,13 @@ no user loses a button.
   `POST /expenses/bulk-delete`. The sync replay of a queued expense `PATCH` now needs `expenses.add` too (no screen
   queues one today). Tests: refused without the rights, `POST /expenses` still works with only the entries right,
   owner defaults (`brandSee.test.ts`).
+- **Step 4 (2026-12-03):** `EXPENSE_KIND` (no `products` block, no description, `useCanOpenEntries`), routes
+  `/expense-types` and `/expense-types/:id`, tab shown with the entries right. `ExpenseTypeEntriesPage`: period menu
+  (`PERIOD_PRESETS`, default this month, `businessToday` moved to `SellingInvoice/utils.ts`), entries from
+  `daily-actions?expense=<id>&expense=<internalCode>` in `PartyActivityTable` with party `expense` (no balance column,
+  no create buttons, no filter chips). `getProductCounts` → `getClassificationCounts` (expenses read
+  `expenses/entry-counts`, tagged `daily-actions`). Offline: entry counts (`countEntriesByExpenseType`) and the
+  `expense` filter from Dexie; rename online-only. The "Add expense type" button follows `expenses.add` on this page;
+  the entry form still creates types for every entries user. Tests: tab gating, offline counts and filter,
+  online-only rename. Arabic lesson in `03-products.md` (openapi, `docs/reference` and `13-users-permissions.md`
+  were updated in steps 2–3). All four steps done.

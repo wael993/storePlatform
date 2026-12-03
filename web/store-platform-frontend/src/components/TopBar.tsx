@@ -347,9 +347,11 @@ const TopBar = ({
 
 	const isOnPath = (path: string, pathname = location.pathname) =>
 		pathname === path || pathname.startsWith(`${path}/`)
-	// the Brands and Units tabs live under the Classifications nav item (RoutePaths.CATEGORIES)
+	// the other Classifications tabs live under its nav item (RoutePaths.CATEGORIES)
 	const navPathname =
-		isOnPath(RoutePaths.BRANDS) || isOnPath(RoutePaths.UNITS)
+		isOnPath(RoutePaths.BRANDS) ||
+		isOnPath(RoutePaths.UNITS) ||
+		isOnPath(RoutePaths.EXPENSE_TYPES)
 			? RoutePaths.CATEGORIES
 			: location.pathname
 	const activePath =

@@ -37,9 +37,11 @@ import CustomerPage from './components/customer/CustomerPage'
 import PartnerPage from './components/partner/PartnerPage'
 import CustomerModal from './components/customer/CustomerModal'
 import ClassificationPage from './components/classification/ClassificationPage'
+import ExpenseTypeEntriesPage from './components/classification/ExpenseTypeEntriesPage'
 import ClassificationProductsPage from './components/classification/ClassificationProductsPage'
 import {
 	BRAND_KIND,
+	EXPENSE_KIND,
 	UNIT_KIND,
 	CATEGORY_KIND,
 } from './components/classification/classificationKinds'
@@ -298,6 +300,26 @@ const App = () => {
 														}
 													/>
 												</Route>
+											</>
+										)}
+									{/* expense types open their entries: the entries right, not the products right */}
+									{isSellingInvoicesEnabled &&
+										isTenantSellingInvoicesEnabled &&
+										canSee(SEE.sellingInvoicesEntriesButton) && (
+											<>
+												<Route
+													path={RoutePaths.EXPENSE_TYPES}
+													element={
+														<ClassificationPage
+															key="expense-types"
+															kind={EXPENSE_KIND}
+														/>
+													}
+												/>
+												<Route
+													path={RoutePaths.SINGLE_EXPENSE_TYPE}
+													element={<ExpenseTypeEntriesPage />}
+												/>
 											</>
 										)}
 								</>

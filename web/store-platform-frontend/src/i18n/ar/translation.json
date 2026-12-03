@@ -803,6 +803,25 @@
 			"error": "تعذر نقل المنتجات المحددة."
 		}
 	},
+	"expenseType": {
+		"add": "إضافة نوع مصروف",
+		"addError": "تعذر إضافة نوع المصروف.",
+		"list": {
+			"name": "نوع المصروف",
+			"entryCount": "القيود"
+		},
+		"deleteExpenseType": "حذف نوع المصروف",
+		"deleteExpenseTypeConfirm": "سيتم حذف نوع المصروف هذا نهائياً. لا يمكن التراجع عن ذلك.",
+		"deleteExpenseTypeSuccess": "تم حذف نوع المصروف.",
+		"deleteExpenseTypeError": "تعذر حذف نوع المصروف هذا.",
+		"deleteSelected": "حذف أنواع المصاريف المحددة",
+		"deleteSelectedConfirm": "سيتم حذف {{count}} من أنواع المصاريف نهائياً. لا يمكن التراجع عن ذلك.",
+		"deleteSelectedSuccess": "تم حذف {{count}} من أنواع المصاريف.",
+		"entries": {
+			"title": "القيود",
+			"empty": "لا توجد قيود لنوع المصروف هذا في هذه الفترة."
+		}
+	},
 	"components": {
 		"partner": {
 			"addPartner": "إضافة شريك",
@@ -1181,6 +1200,7 @@
 			"classifications": "التصنيفات",
 			"brands": "العلامات التجارية",
 			"units": "الوحدات",
+			"expenseTypes": "أنواع المصاريف",
 			"suppliers": "الموردون",
 			"partners": "الشركاء",
 			"partner": "الشريك",

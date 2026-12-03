@@ -95,6 +95,8 @@ export enum BreadCrumbItem {
 	BRAND = 'brand',
 	UNITS = 'units',
 	UNIT = 'unit',
+	EXPENSE_TYPES = 'expenseTypes',
+	EXPENSE_TYPE = 'expenseType',
 	SUPPLIERS = 'suppliers',
 	SUPPLIER = 'supplier',
 	PARTNERS = 'partners',

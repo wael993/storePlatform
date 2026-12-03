@@ -6,8 +6,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 const canOpenProducts = vi.fn(() => true)
 
+const canOpenEntries = vi.fn(() => true)
+
 vi.mock('../components/classification/useCanOpenProducts', () => ({
 	useCanOpenProducts: () => canOpenProducts(),
+}))
+
+vi.mock('../components/classification/useCanOpenEntries', () => ({
+	useCanOpenEntries: () => canOpenEntries(),
 }))
 
 import ClassificationTabs from '../components/classification/ClassificationTabs'
@@ -25,6 +31,10 @@ const renderTabs = () =>
 					/>
 					<Route path={RoutePaths.BRANDS} element={<p>brands page</p>} />
 					<Route path={RoutePaths.UNITS} element={<p>units page</p>} />
+					<Route
+						path={RoutePaths.EXPENSE_TYPES}
+						element={<p>expense types page</p>}
+					/>
 				</Routes>
 			</MemoryRouter>
 		</ChakraProvider>,
@@ -49,8 +59,27 @@ describe('Classifications tabs', () => {
 		expect(screen.getByText('units page')).toBeTruthy()
 	})
 
-	it('shows no tab bar when the user cannot open products (brands and units need that right)', () => {
+	it('opens the Expense types tab on its own route', async () => {
+		renderTabs()
+
+		await userEvent.click(screen.getByRole('tab', { name: 'Expense types' }))
+
+		expect(screen.getByText('expense types page')).toBeTruthy()
+	})
+
+	it('shows Expense types with the entries right alone, and Brands and Units only with the products right', () => {
 		canOpenProducts.mockReturnValueOnce(false)
+		renderTabs()
+
+		expect(screen.getAllByRole('tab').map(tab => tab.textContent)).toEqual([
+			'Categories',
+			'Expense types',
+		])
+	})
+
+	it('shows no tab bar when the user can open neither products nor entries', () => {
+		canOpenProducts.mockReturnValueOnce(false)
+		canOpenEntries.mockReturnValueOnce(false)
 		renderTabs()
 
 		expect(screen.queryByRole('tab')).toBeNull()

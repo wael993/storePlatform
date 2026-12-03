@@ -797,6 +797,25 @@
 			"error": "Could not move the selected products."
 		}
 	},
+	"expenseType": {
+		"add": "Add Expense Type",
+		"addError": "Could not add the expense type.",
+		"list": {
+			"name": "Expense Type",
+			"entryCount": "Entries"
+		},
+		"deleteExpenseType": "Delete expense type",
+		"deleteExpenseTypeConfirm": "This expense type will be permanently deleted. This cannot be undone.",
+		"deleteExpenseTypeSuccess": "Expense type deleted.",
+		"deleteExpenseTypeError": "Could not delete this expense type.",
+		"deleteSelected": "Delete selected expense types",
+		"deleteSelectedConfirm": "{{count}} expense types will be permanently deleted. This cannot be undone.",
+		"deleteSelectedSuccess": "{{count}} expense types deleted.",
+		"entries": {
+			"title": "Entries",
+			"empty": "No entries for this expense type in this period."
+		}
+	},
 	"components": {
 		"invoiceSummary": {
 			"sellingInvoices": "Total selling invoices",
@@ -1175,6 +1194,7 @@
 			"classifications": "Classifications",
 			"brands": "Brands",
 			"units": "Units",
+			"expenseTypes": "Expense types",
 			"suppliers": "Suppliers",
 			"partners": "Partners",
 			"partner": "Partner",

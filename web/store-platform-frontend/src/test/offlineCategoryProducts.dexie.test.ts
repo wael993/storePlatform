@@ -133,4 +133,43 @@ describe('offline category products', () => {
 		expect(bulkDeleteResult).toHaveProperty('error')
 		expect(await offlineDb.outbox.count()).toBe(0)
 	})
+
+	it('counts and lists an expense type’s entries in scope, including older entries that stored its internal code', async () => {
+		await offlineDb.expenses.put({
+			expenseId: 'rent',
+			name: 'Rent',
+			internalCode: 'RENT',
+		} as never)
+		const addEntry = (
+			actionId: string,
+			expenseId: string,
+			warehouseId: string,
+		) =>
+			offlineDb.dailyActions.put({
+				actionId,
+				expenseId,
+				warehouseId,
+				invoiceDate: new Date().toISOString(),
+				syncStatus: 'synced',
+			} as never)
+		await addEntry('a1', 'rent', 'w1')
+		await addEntry('a2', 'RENT', 'w1')
+		await addEntry('a3', 'rent', 'w2')
+
+		expect(
+			await handleOfflineQuery({ url: 'expenses/entry-counts', method: 'GET' }),
+		).toEqual({ data: { data: [{ expenseId: 'rent', count: 2 }] } })
+
+		const entries = await handleOfflineQuery({
+			url: 'daily-actions',
+			method: 'GET',
+			params: { expense: ['rent', 'RENT'] },
+		})
+		if (!('data' in entries)) throw new Error('offline entries failed')
+		expect(
+			(entries.data as { data: DailyAction[] }).data
+				.map(entry => entry.actionId)
+				.sort(),
+		).toEqual(['a1', 'a2'])
+	})
 })

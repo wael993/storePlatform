@@ -16,6 +16,9 @@ vi.mock('../api/apiStore', () => ({
 		],
 		isLoading: false,
 	}),
+	// classificationKinds also builds the expense kind; this modal never shows it
+	useCreateExpenseMutation: () => [vi.fn(), { isLoading: false }],
+	useGetExpensesQuery: () => ({ data: [], isLoading: false }),
 	useCreateUnitMutation: () => [vi.fn(), { isLoading: false }],
 	useGetUnitsQuery: () => ({
 		data: [

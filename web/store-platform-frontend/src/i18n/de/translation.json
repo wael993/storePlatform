@@ -797,6 +797,25 @@
 			"error": "Die ausgewählten Produkte konnten nicht verschoben werden."
 		}
 	},
+	"expenseType": {
+		"add": "Ausgabenart hinzufügen",
+		"addError": "Die Ausgabenart konnte nicht hinzugefügt werden.",
+		"list": {
+			"name": "Ausgabenart",
+			"entryCount": "Buchungen"
+		},
+		"deleteExpenseType": "Ausgabenart löschen",
+		"deleteExpenseTypeConfirm": "Diese Ausgabenart wird dauerhaft gelöscht. Dies kann nicht rückgängig gemacht werden.",
+		"deleteExpenseTypeSuccess": "Ausgabenart gelöscht.",
+		"deleteExpenseTypeError": "Diese Ausgabenart konnte nicht gelöscht werden.",
+		"deleteSelected": "Ausgewählte Ausgabenarten löschen",
+		"deleteSelectedConfirm": "{{count}} Ausgabenarten werden dauerhaft gelöscht. Dies kann nicht rückgängig gemacht werden.",
+		"deleteSelectedSuccess": "{{count}} Ausgabenarten gelöscht.",
+		"entries": {
+			"title": "Buchungen",
+			"empty": "Keine Buchungen für diese Ausgabenart in diesem Zeitraum."
+		}
+	},
 	"components": {
 		"invoiceSummary": {
 			"sellingInvoices": "Verkaufsrechnungen gesamt",
@@ -1175,6 +1194,7 @@
 			"classifications": "Klassifizierungen",
 			"brands": "Marken",
 			"units": "Einheiten",
+			"expenseTypes": "Ausgabenarten",
 			"suppliers": "Lieferanten",
 			"partners": "Partner",
 			"partner": "Partner",

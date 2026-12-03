@@ -2,6 +2,7 @@ import dayjs from 'dayjs'
 import { businessDayKey } from 'store-domain'
 
 import { config } from '../../config'
+import { parseDateInputValue } from '../../shared/dateUtils'
 import type { ActionsPeriod } from './constants'
 import type { InvoiceTableRow } from './entryTableMappers'
 import type {
@@ -71,6 +72,10 @@ export const filterTableRows = (
 			statuses.includes(row.status)
 		)
 	})
+
+/** The business day (what the API calls today), not this device's day. */
+export const businessToday = () =>
+	parseDateInputValue(businessDayKey(new Date(), config.businessTimeZone))
 
 /** From / To of a preset period, `today` being the business day. */
 export const getPeriodRange = (

@@ -4,16 +4,19 @@ import {
 	useCreateBrandMutation,
 	useCreateCategoryMutation,
 	useGetBrandsQuery,
+	useCreateExpenseMutation,
 	useCreateUnitMutation,
 	useGetCategoriesQuery,
+	useGetExpensesQuery,
 	useGetUnitsQuery,
 } from '../../api/apiStore'
 import { BreadCrumbItem } from '../../shared/globalEnums'
 import { buildRoutePath, fullPaths } from '../../shared/routes'
 import { SEE, type SeeId } from '../../shared/seeFlags'
+import { useCanOpenEntries } from './useCanOpenEntries'
 import { useCanOpenProducts } from './useCanOpenProducts'
 
-/** One row of a Classifications tab, whatever the list (category, brand, unit). */
+/** One row of a Classifications tab, whatever the list (category, brand, unit, expense type). */
 export type ClassificationRow = {
 	id: string
 	name: string
@@ -95,7 +98,7 @@ export type ProductGroupingKind = ClassificationKind & {
 	products: ProductGrouping
 }
 
-/** Category, brand and unit rows carry the same fields under their own id name. */
+/** Category, brand, unit and expense type rows carry the same fields under their own id name. */
 const toRows = <T extends Omit<ClassificationRow, 'id'>>(
 	records: T[] | undefined,
 	idOf: (record: T) => string,
@@ -263,9 +266,46 @@ export const UNIT_KIND: ProductGroupingKind = {
 	useCreate: useCreateUnitMutation,
 }
 
+const useExpenseRows = () => {
+	const { data, isLoading } = useGetExpensesQuery()
+	const rows = useMemo(() => toRows(data, expense => expense.expenseId), [data])
+
+	return { rows, isLoading }
+}
+
+/** Expense types group entries, not products: a row opens its entries, read-only (no "No …", no "Move to …"). */
+export const EXPENSE_KIND: ClassificationKind = {
+	resource: 'expenses',
+	listPath: fullPaths.EXPENSE_TYPES,
+	routeById: buildRoutePath.expenseTypeById,
+	listBreadcrumb: BreadCrumbItem.EXPENSE_TYPES,
+	entryBreadcrumb: BreadCrumbItem.EXPENSE_TYPE,
+	seeAdd: SEE.expensesAdd,
+	seeDelete: SEE.expensesDelete,
+	texts: {
+		pageTitle: 'components.pageHeaders.classifications',
+		tab: 'components.pageHeaders.expenseTypes',
+		add: 'expenseType.add',
+		addError: 'expenseType.addError',
+		name: 'expenseType.list.name',
+		count: 'expenseType.list.entryCount',
+		delete: 'expenseType.deleteExpenseType',
+		deleteConfirm: 'expenseType.deleteExpenseTypeConfirm',
+		deleteSuccess: 'expenseType.deleteExpenseTypeSuccess',
+		deleteError: 'expenseType.deleteExpenseTypeError',
+		deleteSelected: 'expenseType.deleteSelected',
+		deleteSelectedConfirm: 'expenseType.deleteSelectedConfirm',
+		deleteSelectedSuccess: 'expenseType.deleteSelectedSuccess',
+	},
+	useCanOpen: useCanOpenEntries,
+	useRows: useExpenseRows,
+	useCreate: useCreateExpenseMutation,
+}
+
 /** Tab order on the Classifications page. */
 export const CLASSIFICATION_KINDS: ClassificationKind[] = [
 	CATEGORY_KIND,
 	BRAND_KIND,
 	UNIT_KIND,
+	EXPENSE_KIND,
 ]

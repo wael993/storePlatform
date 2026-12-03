@@ -58,6 +58,7 @@ export const parseDailyActionFiltersFromParams = (
 		searchText: params.get('searchText')?.trim() || undefined,
 		entryType: splitParam('entryType'),
 		productName: splitParam('productName'),
+		expense: splitParam('expense'),
 		supplier: splitParam('supplier'),
 		customer: splitParam('customer'),
 		invoiceDateFrom: params.get('invoiceDateFrom')?.trim() || undefined,
@@ -74,6 +75,7 @@ export const filterDailyActionsByParams = (
 		productName: filters.productName,
 		supplier: filters.supplier,
 		customer: filters.customer,
+		expense: filters.expense,
 		searchText: filters.searchText?.trim() || undefined,
 		invoiceDateFrom: filters.invoiceDateFrom?.trim() || undefined,
 		invoiceDateTo: filters.invoiceDateTo?.trim() || undefined,
@@ -126,6 +128,15 @@ export const filterDailyActionsByParams = (
 				action.customerId,
 				action.customerName,
 			),
+		)
+	}
+
+	if (normalizedFilters.expense?.length) {
+		const expenseKeys = normalizedFilters.expense
+		filtered = filtered.filter(
+			action =>
+				action.expenseId !== undefined &&
+				expenseKeys.includes(action.expenseId),
 		)
 	}
 
