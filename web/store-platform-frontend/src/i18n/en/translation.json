@@ -598,6 +598,8 @@
 				"categories_delete": "Can delete categories",
 				"brands_add": "Can add and rename brands",
 				"brands_delete": "Can delete brands",
+				"units_add": "Can add and rename units",
+				"units_delete": "Can delete units",
 				"partners": "Can see Partners page",
 				"partners_add": "Can add partners",
 				"partners_delete": "Can delete partners",

@@ -27,6 +27,7 @@ type ProductFilterQuery = {
 	brand?: string[]
 	state?: string[]
 	category?: string[]
+	unit?: string[]
 }
 
 type DailyActionFilterQuery = {
@@ -400,6 +401,35 @@ export default class StoreRoutes extends PlatformValidator {
 			.get(this.authorizationValidator.bind(this), this.getUnits.bind(this))
 			.post(this.authorizationValidator.bind(this), this.postUnit.bind(this))
 
+		// before `units/:id`, which would read these as an id
+		app
+			.route(`${baseRoute}/units/product-counts`)
+			.get(
+				this.authorizationValidator.bind(this),
+				this.getUnitProductCounts.bind(this),
+			)
+
+		app
+			.route(`${baseRoute}/units/bulk-delete`)
+			.post(
+				this.authorizationValidator.bind(this),
+				this.bulkDeleteUnits.bind(this),
+			)
+
+		app
+			.route(`${baseRoute}/units/:id/name`)
+			.patch(
+				this.authorizationValidator.bind(this),
+				this.patchUnitName.bind(this),
+			)
+
+		app
+			.route(`${baseRoute}/units/:id`)
+			.delete(
+				this.authorizationValidator.bind(this),
+				this.deleteUnit.bind(this),
+			)
+
 		app
 			.route(`${baseRoute}/brands`)
 			.get(this.authorizationValidator.bind(this), this.getBrands.bind(this))
@@ -598,6 +628,7 @@ export default class StoreRoutes extends PlatformValidator {
 			brand: parseArrayQueryParam(request.query.brand),
 			state: parseArrayQueryParam(request.query.state),
 			category: parseArrayQueryParam(request.query.category),
+			unit: parseArrayQueryParam(request.query.unit),
 		}
 
 		const paginationQuery: ProductPaginationQuery = {
@@ -912,6 +943,74 @@ export default class StoreRoutes extends PlatformValidator {
 		}
 	}
 
+	private async getUnitProductCounts(
+		request: express.Request,
+		response: express.Response,
+	): Promise<void> {
+		try {
+			const resp = await this.productController.getUnitProductCounts(
+				this.getRequestContext(request),
+			)
+
+			response.status(200).json(resp)
+		} catch (error: unknown) {
+			this.handleClassificationRouteError(error, response)
+		}
+	}
+
+	private async patchUnitName(
+		request: express.Request,
+		response: express.Response,
+	): Promise<void> {
+		try {
+			await this.productController.renameUnit(
+				request.params.id,
+				request.body?.name,
+				this.getRequestContext(request),
+			)
+
+			response.status(204).send()
+		} catch (error: unknown) {
+			this.handleClassificationRouteError(error, response)
+		}
+	}
+
+	private async deleteUnit(
+		request: express.Request,
+		response: express.Response,
+	): Promise<void> {
+		try {
+			await this.productController.deleteUnit(
+				request.params.id,
+				this.getRequestContext(request),
+			)
+
+			response.status(204).send()
+		} catch (error: unknown) {
+			this.handleClassificationRouteError(error, response)
+		}
+	}
+
+	private async bulkDeleteUnits(
+		request: express.Request,
+		response: express.Response,
+	): Promise<void> {
+		const unitIds: unknown[] = Array.isArray(request.body?.unitIds)
+			? request.body.unitIds
+			: []
+
+		try {
+			const resp = await this.productController.bulkDeleteUnits(
+				unitIds.filter((id): id is string => typeof id === 'string'),
+				this.getRequestContext(request),
+			)
+
+			response.status(200).json(resp)
+		} catch (error: unknown) {
+			this.handleClassificationRouteError(error, response)
+		}
+	}
+
 	private async postBrand(
 		request: any,
 		response: express.Response,
@@ -964,7 +1063,7 @@ export default class StoreRoutes extends PlatformValidator {
 		}
 	}
 
-	private handleBrandRouteError(
+	private handleClassificationRouteError(
 		error: unknown,
 		response: express.Response,
 	): void {
@@ -992,7 +1091,7 @@ export default class StoreRoutes extends PlatformValidator {
 
 			response.status(200).json(resp)
 		} catch (error: unknown) {
-			this.handleBrandRouteError(error, response)
+			this.handleClassificationRouteError(error, response)
 		}
 	}
 
@@ -1009,7 +1108,7 @@ export default class StoreRoutes extends PlatformValidator {
 
 			response.status(204).send()
 		} catch (error: unknown) {
-			this.handleBrandRouteError(error, response)
+			this.handleClassificationRouteError(error, response)
 		}
 	}
 
@@ -1026,7 +1125,7 @@ export default class StoreRoutes extends PlatformValidator {
 
 			response.status(204).send()
 		} catch (error: unknown) {
-			this.handleBrandRouteError(error, response)
+			this.handleClassificationRouteError(error, response)
 		}
 	}
 
@@ -1042,7 +1141,7 @@ export default class StoreRoutes extends PlatformValidator {
 
 			response.status(204).send()
 		} catch (error: unknown) {
-			this.handleBrandRouteError(error, response)
+			this.handleClassificationRouteError(error, response)
 		}
 	}
 
@@ -1062,7 +1161,7 @@ export default class StoreRoutes extends PlatformValidator {
 
 			response.status(200).json(resp)
 		} catch (error: unknown) {
-			this.handleBrandRouteError(error, response)
+			this.handleClassificationRouteError(error, response)
 		}
 	}
 

@@ -103,10 +103,13 @@ Roles screen labels `users.roleAccess.items.units_add` / `units_delete`.
 - `docs/reference/master-data-delete.md` and `master-data-rename.md`: unit rows.
 - `docs/elearning/03-products.md` (Arabic): a «الوحدات» section with the no-conversion warning.
 
-## Open questions
+## Decisions (2026-12-03)
 
-1. **Description for units?** The table has no `description` column. Recommended: hide the column for units (no
-   migration). The alternative is a migration adding `description` to `units`, then units behave exactly like brands.
-2. **Delete check:** recommended products only, like brands (entries and invoice lines keep their own unit name, so
-   deleting an unused unit breaks nothing). Blocking also on `daily_actions.unitId` is stricter but stops shops from
-   cleaning up old units.
+1. **No description for units:** the Units tab hides the description column, the description field in the add
+   dialog and the mobile description box. No migration.
+2. **Delete check:** products only, like brands. Entries and invoice lines keep their own unit name, so deleting an
+   unused unit breaks nothing.
+
+## Progress
+
+- Steps 1–2 (API + rights, labels in the roles screen) done; step 3 (web tab) next.

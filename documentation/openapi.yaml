@@ -5472,6 +5472,12 @@ paths:
           description: "Comma-separated category ids. `__none__` = products without a category"
           schema:
             type: string
+        - name: unit
+          in: query
+          required: false
+          description: "Comma-separated unit ids. `__none__` = products without a unit"
+          schema:
+            type: string
         - name: limit
           in: query
           required: false
@@ -7910,6 +7916,174 @@ paths:
               schema:
                 type: object
                 additionalProperties: true
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/data/units/product-counts:
+    get:
+      tags:
+        - MasterData
+      summary: Product count per unit
+      description: >-
+        Same as `GET /brands/product-counts`, per unit: counted over the products the caller may see,
+        `unitId: null` = products without a unit (missing or blank). Not cached.
+      operationId: getApiDataUnitsProduct-counts
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: x-warehouse-scope
+          in: header
+          required: false
+          description: "Comma-separated warehouse ids (working scope)"
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        unitId:
+                          type: string
+                          nullable: true
+                        count:
+                          type: integer
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/data/units/bulk-delete:
+    post:
+      tags:
+        - MasterData
+      summary: Bulk delete units
+      description: >-
+        Partial success. A unit any product of the shop uses stays and comes back in `blocked`
+        (`reason: products`). Online only. Needs the `units.delete` permission.
+      operationId: postApiDataUnitsBulk-delete
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: x-warehouse-scope
+          in: header
+          required: false
+          description: "Comma-separated warehouse ids (working scope)"
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - unitIds
+              properties:
+                unitIds:
+                  type: array
+                  items:
+                    type: string
+      responses:
+        '200':
+          description: "`{ deleted: string[], blocked: [{ unitId, reason }] }`"
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/data/units/{id}/name:
+    patch:
+      tags:
+        - MasterData
+      summary: Rename unit
+      description: >-
+        Online only. Trims the name and refuses an empty name or one another
+        unit of the tenant already uses (case-insensitive). Products show the
+        new name at once (they store only `unitId`); entries and invoice lines keep
+        the unit name they saved. Needs the `units.add` permission.
+      operationId: patchApiDataUnitsIdName
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Unit id
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - name
+              properties:
+                name:
+                  type: string
+      responses:
+        '204':
+          description: Renamed
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/data/units/{id}:
+    delete:
+      tags:
+        - MasterData
+      summary: Delete unit
+      description: >-
+        Refused (409, message `products`) while any product of the shop uses the unit. Online only.
+        Needs the `units.delete` permission.
+      operationId: deleteApiDataUnitsId
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Unit id
+          schema:
+            type: string
+        - name: x-warehouse-scope
+          in: header
+          required: false
+          description: "Comma-separated warehouse ids (working scope)"
+          schema:
+            type: string
+      responses:
+        '204':
+          description: No content
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':

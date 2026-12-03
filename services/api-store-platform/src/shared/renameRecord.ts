@@ -8,7 +8,13 @@ import type { RequestContext } from './types'
 
 interface RenameRecordInput {
 	model: Model
-	idField: 'customerId' | 'supplierId' | 'partnerId' | 'categoryId' | 'brandId'
+	idField:
+		| 'customerId'
+		| 'supplierId'
+		| 'partnerId'
+		| 'categoryId'
+		| 'brandId'
+		| 'unitId'
 	id: string
 	name: unknown
 	requestContext: RequestContext

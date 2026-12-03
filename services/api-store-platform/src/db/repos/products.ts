@@ -7,6 +7,9 @@ import { products } from '../schema'
 /** `groupId: null` = products without that field (no category / no brand). */
 export type ProductGroupCount = { groupId: string | null; count: number }
 
+/** Product columns that group products on the Classifications page. */
+export type ProductGroupField = 'categoryId' | 'brandId' | 'unitId'
+
 /**
  * Products per category or brand. `productIds` = the products the caller may see
  * (`loadAccessibleProductIds`); null = all of the tenant's products.
@@ -18,7 +21,7 @@ export const countProductsByField = async ({
 }: {
 	tenantId: string
 	productIds: string[] | null
-	field: 'categoryId' | 'brandId'
+	field: ProductGroupField
 }): Promise<ProductGroupCount[]> => {
 	if (productIds?.length === 0) return []
 
@@ -58,7 +61,7 @@ export const findUsedGroupIds = async ({
 	ids,
 }: {
 	tenantId: string
-	field: 'categoryId' | 'brandId'
+	field: ProductGroupField
 	ids: string[]
 }): Promise<Set<string>> => {
 	if (ids.length === 0) return new Set()

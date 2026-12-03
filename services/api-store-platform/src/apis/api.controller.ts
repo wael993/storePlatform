@@ -245,7 +245,11 @@ import {
 	stampDeleteAvailability,
 } from '../shared/deleteBlock'
 import { renameRecord, updateRecordDescription } from '../shared/renameRecord'
-import { countProductsByField, findUsedGroupIds } from '../db/repos/products'
+import {
+	countProductsByField,
+	findUsedGroupIds,
+	type ProductGroupField,
+} from '../db/repos/products'
 import { redisCache } from '../shared/cache/redisCache'
 import {
 	getSubscriptionConfig,
@@ -303,6 +307,7 @@ type ProductFilterQuery = {
 	brand?: string[]
 	state?: string[]
 	category?: string[]
+	unit?: string[]
 }
 
 type DailyActionFilterQuery = {
@@ -563,7 +568,7 @@ export default class ProductController {
 
 	/** `field` is one of `values`; `NO_VALUE_FILTER` among them also matches products without the field. */
 	private buildIdFilterClause(
-		field: 'categoryId' | 'brandId',
+		field: ProductGroupField,
 		values?: string[],
 	): Record<string, unknown> | null {
 		const includesNone = values?.includes(NO_VALUE_FILTER) ?? false
@@ -1163,6 +1168,7 @@ export default class ProductController {
 		for (const idFilter of [
 			this.buildIdFilterClause('brandId', filters.brand),
 			this.buildIdFilterClause('categoryId', filters.category),
+			this.buildIdFilterClause('unitId', filters.unit),
 		]) {
 			if (idFilter) productQueryClauses.push(idFilter)
 		}
@@ -4966,7 +4972,148 @@ export default class ProductController {
 			},
 		)
 
-		return response
+		// outside the cache: product writes do not invalidate it
+		return {
+			...response,
+			data: stampDeleteAvailability(
+				response.data,
+				row => row.unitId,
+				await this.findUnitDeleteBlocks(
+					tenantId,
+					response.data.map(row => row.unitId),
+				),
+			),
+		}
+	}
+
+	/** Same as `getBrandProductCounts`, per unit (`unitId: null` = no unit). Not cached. */
+	public async getUnitProductCounts(
+		requestContext: RequestContext,
+	): Promise<{ data: Array<{ unitId: string | null; count: number }> }> {
+		await ensureTenantAccess(requestContext, COLLECTION_NAMES.UNITS)
+		await ensureTenantAccess(requestContext, COLLECTION_NAMES.PRODUCTS)
+		const tenantId = this.getTenantId(requestContext)
+		const counts = await countProductsByField({
+			tenantId,
+			productIds: await loadAccessibleProductIds(requestContext, tenantId),
+			field: 'unitId',
+		})
+
+		return {
+			data: counts.map(({ groupId, count }) => ({ unitId: groupId, count })),
+		}
+	}
+
+	/** Changes the unit record only: entries and invoice lines keep the unit name they saved. */
+	public async renameUnit(
+		unitId: string,
+		name: unknown,
+		requestContext: RequestContext,
+	): Promise<void> {
+		await ensureSeeIds(requestContext, [SEE.unitsAdd])
+		await renameRecord({
+			model: Unit,
+			idField: 'unitId',
+			id: unitId,
+			name,
+			requestContext,
+		})
+	}
+
+	/**
+	 * A unit any product of the shop uses cannot be deleted (master-data-delete.md).
+	 * Entries and invoice lines are no block: they keep their own copy of the unit name.
+	 */
+	private async findUnitDeleteBlocks(
+		tenantId: string,
+		unitIds: string[],
+	): Promise<Map<string, string>> {
+		const usedUnitIds = await findUsedGroupIds({
+			tenantId,
+			field: 'unitId',
+			ids: [...new Set(unitIds.filter(Boolean))],
+		})
+
+		return new Map(
+			[...usedUnitIds].map(unitId => [unitId, DeleteBlockReason.products]),
+		)
+	}
+
+	public async deleteUnit(
+		unitId: string,
+		requestContext: RequestContext,
+	): Promise<void> {
+		await ensureSeeIds(requestContext, [SEE.unitsDelete])
+		const tenantId = this.getTenantId(requestContext)
+		const reason = (await this.findUnitDeleteBlocks(tenantId, [unitId])).get(
+			unitId,
+		)
+
+		if (reason) {
+			throw new BusinessLogicError(
+				ERROR_CODES.BUSINESS_LOGIC.GENERAL_BUSINESS_LOGIC_ERROR,
+				reason,
+			)
+		}
+
+		await this.documentController.deleteDocument(
+			{ collectionName: COLLECTION_NAMES.UNITS, id: unitId },
+			requestContext,
+			Unit,
+		)
+
+		await redisCache.invalidate(tenantId)
+	}
+
+	/** Partial success: used units stay and come back in `blocked`. */
+	public async bulkDeleteUnits(
+		unitIds: string[],
+		requestContext: RequestContext,
+	): Promise<{
+		deleted: string[]
+		blocked: Array<{ unitId: string; reason: string }>
+	}> {
+		await ensureSeeIds(requestContext, [SEE.unitsDelete])
+		const tenantId = this.getTenantId(requestContext)
+		const ids = [...new Set(unitIds.filter(Boolean))]
+		const blockedById = await this.findUnitDeleteBlocks(tenantId, ids)
+		const deleted: string[] = []
+		const blocked: Array<{ unitId: string; reason: string }> = []
+
+		for (const unitId of ids) {
+			const reason = blockedById.get(unitId)
+
+			if (reason) {
+				blocked.push({ unitId, reason })
+
+				continue
+			}
+
+			try {
+				await this.documentController.deleteDocument(
+					{ collectionName: COLLECTION_NAMES.UNITS, id: unitId },
+					requestContext,
+					Unit,
+				)
+
+				deleted.push(unitId)
+			} catch (error) {
+				logger.warn('Unit could not be deleted.', {
+					entity: EntityType.DATABASE,
+					tenantId,
+					unitId,
+					error,
+				})
+
+				blocked.push({ unitId, reason: 'Unit could not be deleted.' })
+			}
+		}
+
+		if (deleted.length) {
+			await redisCache.invalidate(tenantId)
+		}
+
+		return { deleted, blocked }
 	}
 
 	public async postUnit(
