@@ -369,10 +369,18 @@ const buildSellingInvoicesSummary = async (
 	}
 }
 
-/** Same as the server's `GET /categories|brands/product-counts`: null = none. */
+type ProductGroupField = 'categoryId' | 'brandId' | 'unitId'
+
+const PRODUCT_COUNTS_FIELD_BY_PATH: Record<string, ProductGroupField> = {
+	'categories/product-counts': 'categoryId',
+	'brands/product-counts': 'brandId',
+	'units/product-counts': 'unitId',
+}
+
+/** Same as the server's `GET /categories|brands|units/product-counts`: null = none. */
 const countProductsByField = (
 	products: Product[],
-	field: 'categoryId' | 'brandId',
+	field: ProductGroupField,
 ): Array<{ groupId: string | null; count: number }> => {
 	const countsByGroup = new Map<string | null, number>()
 
@@ -385,7 +393,7 @@ const countProductsByField = (
 	return [...countsByGroup].map(([groupId, count]) => ({ groupId, count }))
 }
 
-/** `?category=` / `?brand=`: one of the ids, or no value at all when `NO_VALUE_FILTER` is asked for. */
+/** `?category=` / `?brand=` / `?unit=`: one of the ids, or no value at all when `NO_VALUE_FILTER` is asked for. */
 const matchesIdFilter = (
 	filterValues: string[],
 	id: string | undefined,
@@ -425,6 +433,11 @@ const filterProducts = (
 		filtered = filtered.filter(p =>
 			matchesIdFilter(categoryFilter, p.categoryId, p.categoryName),
 		)
+	}
+
+	const unitFilter = params.get('unit')?.split(',').filter(Boolean)
+	if (unitFilter?.length) {
+		filtered = filtered.filter(p => matchesIdFilter(unitFilter, p.unitId))
 	}
 
 	const stateFilter = params.get('state')?.split(',').filter(Boolean)
@@ -1118,6 +1131,7 @@ const handleGenericMutation = async (
 		'partner',
 		'category',
 		'brand',
+		'unit',
 		'expense',
 	])
 
@@ -2422,11 +2436,8 @@ export const handleOfflineQuery = async (
 			}
 
 			// before the `brands/:id` branch below, which would read "product-counts" as an id
-			if (
-				path === 'categories/product-counts' ||
-				path === 'brands/product-counts'
-			) {
-				const field = path.startsWith('brands') ? 'brandId' : 'categoryId'
+			const field = PRODUCT_COUNTS_FIELD_BY_PATH[path]
+			if (field) {
 				const products = await filterProductsByWarehouseStock(
 					await offlineDb.products.toArray(),
 				)
@@ -2851,7 +2862,9 @@ export const isOfflineCapableEndpoint = (url: string): boolean => {
 	if (/^products\/[^/]+\/movements$/.test(path)) return false
 	// Renames are online-only; offline they would be queued as an opening-balance update.
 	if (
-		/^(customers|suppliers|partners|categories|brands)\/[^/]+\/name$/.test(path)
+		/^(customers|suppliers|partners|categories|brands|units)\/[^/]+\/name$/.test(
+			path,
+		)
 	) {
 		return false
 	}

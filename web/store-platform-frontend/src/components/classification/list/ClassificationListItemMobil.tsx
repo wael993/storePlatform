@@ -163,17 +163,21 @@ const ClassificationListItemMobil = ({
 									</Skeleton>
 								</Box>
 
-								<Box
-									sx={{ ...styles.listItemGridItem, flex: 1 }}
-									onClick={openProducts}
-								>
-									<Text sx={styles.titleText}>{t(kind.texts.description)}</Text>
-									<Skeleton isLoaded={!isLoading}>
-										<Text sx={styles.valueText}>
-											{withNoValueFallback(row.description)}
+								{kind.texts.description && (
+									<Box
+										sx={{ ...styles.listItemGridItem, flex: 1 }}
+										onClick={openProducts}
+									>
+										<Text sx={styles.titleText}>
+											{t(kind.texts.description)}
 										</Text>
-									</Skeleton>
-								</Box>
+										<Skeleton isLoaded={!isLoading}>
+											<Text sx={styles.valueText}>
+												{withNoValueFallback(row.description)}
+											</Text>
+										</Skeleton>
+									</Box>
+								)}
 							</Flex>
 							<AccordionIcon minWidth="3rem" />
 						</AccordionButton>

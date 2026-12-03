@@ -24,6 +24,8 @@ export const RoutePaths = {
 	SINGLE_CATEGORY: withBasePath('/categories/:id'),
 	BRANDS: withBasePath('/brands'),
 	SINGLE_BRAND: withBasePath('/brands/:id'),
+	UNITS: withBasePath('/units'),
+	SINGLE_UNIT: withBasePath('/units/:id'),
 	SUPPLIERS: withBasePath('/suppliers'),
 	SINGLE_SUPPLIER: withBasePath('/suppliers/:supplierId'),
 	PARTNERS: withBasePath('/partners'),
@@ -52,6 +54,7 @@ export const buildRoutePath = {
 	categoryById: (categoryId: string) =>
 		withBasePath(`/categories/${categoryId}`),
 	brandById: (brandId: string) => withBasePath(`/brands/${brandId}`),
+	unitById: (unitId: string) => withBasePath(`/units/${unitId}`),
 	customerById: (customerId: string) =>
 		withBasePath(`/customers/${customerId}`),
 	projectById: (projectId: string) => withBasePath(`/projects/${projectId}`),
@@ -75,6 +78,7 @@ export const fullPaths = {
 	CUSTOMERS: RoutePaths.CUSTOMERS,
 	CATEGORIES: RoutePaths.CATEGORIES,
 	BRANDS: RoutePaths.BRANDS,
+	UNITS: RoutePaths.UNITS,
 	SUPPLIERS: RoutePaths.SUPPLIERS,
 	PARTNERS: RoutePaths.PARTNERS,
 	USERS: RoutePaths.USERS,
@@ -137,6 +141,7 @@ export const getRouteLabel = (path: string, fallback = '') => {
 		[RoutePaths.CUSTOMERS]: routeLabelKeys.CUSTOMERS,
 		[RoutePaths.CATEGORIES]: routeLabelKeys.CATEGORIES,
 		[RoutePaths.BRANDS]: routeLabelKeys.CATEGORIES,
+		[RoutePaths.UNITS]: routeLabelKeys.CATEGORIES,
 		[RoutePaths.SUPPLIERS]: routeLabelKeys.SUPPLIERS,
 		[RoutePaths.PARTNERS]: routeLabelKeys.PARTNERS,
 		[RoutePaths.USERS]: routeLabelKeys.USERS,
@@ -608,6 +613,40 @@ export const generateBreadcrumbs = (params?: BreadcrumbParams) => {
 			isCurrentPage: true,
 		},
 	]
+	const units: BreadcrumbItem[] = [
+		{
+			id: 'store-platform',
+			name: t(routeLabelKeys.STORE_PLATFORM),
+			href: fullPaths.ROOT,
+			isCurrentPage: false,
+		},
+		{
+			id: 'units',
+			name: t(routeLabelKeys.CATEGORIES),
+			href: fullPaths.UNITS,
+			isCurrentPage: true,
+		},
+	]
+	const unit: BreadcrumbItem[] = [
+		{
+			id: 'store-platform',
+			name: t(routeLabelKeys.STORE_PLATFORM),
+			href: fullPaths.ROOT,
+			isCurrentPage: false,
+		},
+		{
+			id: 'units',
+			name: t(routeLabelKeys.CATEGORIES),
+			href: fullPaths.UNITS,
+			isCurrentPage: false,
+		},
+		{
+			id: 'unit',
+			name: name ?? '',
+			href: id ? buildRoutePath.unitById(id) : '',
+			isCurrentPage: true,
+		},
+	]
 	const product: BreadcrumbItem[] = [
 		{
 			id: 'store-platform',
@@ -690,6 +729,8 @@ export const generateBreadcrumbs = (params?: BreadcrumbParams) => {
 		category,
 		brands,
 		brand,
+		units,
+		unit,
 		customer,
 		suppliers,
 		supplier,

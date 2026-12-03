@@ -112,4 +112,4 @@ Roles screen labels `users.roleAccess.items.units_add` / `units_delete`.
 
 ## Progress
 
-- Steps 1–2 (API + rights, labels in the roles screen) done; step 3 (web tab) next.
+- Steps 1–3 done (2026-12-03): API, rights, Units tab. Ticket can be deleted once committed.

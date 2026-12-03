@@ -96,4 +96,41 @@ describe('offline category products', () => {
 		expect(deleteResult).toHaveProperty('error')
 		expect(await offlineDb.outbox.count()).toBe(0)
 	})
+
+	it('counts and filters units the same way, and refuses to delete a unit offline without queueing it', async () => {
+		await offlineDb.products.update('tea', { unitId: 'kg' } as never)
+		await offlineDb.products.update('bread', { unitId: 'kg' } as never)
+
+		expect(
+			await handleOfflineQuery({ url: 'units/product-counts', method: 'GET' }),
+		).toEqual({
+			data: {
+				data: expect.arrayContaining([
+					{ unitId: 'kg', count: 2 },
+					{ unitId: null, count: 1 },
+				]),
+			},
+		})
+
+		const noUnit = await handleOfflineQuery({
+			url: 'products',
+			method: 'GET',
+			params: { unit: [NO_VALUE_FILTER] },
+		})
+		if (!('data' in noUnit)) throw new Error('offline products failed')
+		expect(
+			(noUnit.data as { products: Product[] }).products.map(
+				product => product.productId,
+			),
+		).toEqual(['salt'])
+
+		const bulkDeleteResult = await handleOfflineQuery({
+			url: 'units/bulk-delete',
+			method: 'POST',
+			body: { unitIds: ['kg'] },
+		})
+
+		expect(bulkDeleteResult).toHaveProperty('error')
+		expect(await offlineDb.outbox.count()).toBe(0)
+	})
 })

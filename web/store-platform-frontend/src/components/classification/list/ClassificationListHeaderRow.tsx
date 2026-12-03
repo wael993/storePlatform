@@ -108,11 +108,15 @@ const ClassificationListHeaderRow = ({
 			width: CLASSIFICATION_LIST_WIDTHS_MAP_IN_REM.NAME,
 			sortKey: ClassificationSortHeaderKey.NAME,
 		},
-		{
-			label: t(kind.texts.description),
-			width: CLASSIFICATION_LIST_WIDTHS_MAP_IN_REM.DESCRIPTION,
-			sortKey: ClassificationSortHeaderKey.DESCRIPTION,
-		},
+		...(kind.texts.description
+			? [
+					{
+						label: t(kind.texts.description),
+						width: CLASSIFICATION_LIST_WIDTHS_MAP_IN_REM.DESCRIPTION,
+						sortKey: ClassificationSortHeaderKey.DESCRIPTION,
+					},
+				]
+			: []),
 
 		...(canOpenProducts
 			? [

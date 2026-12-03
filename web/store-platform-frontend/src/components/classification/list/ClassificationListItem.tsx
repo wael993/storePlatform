@@ -218,27 +218,29 @@ const ClassificationListItem = ({
 					</Skeleton>
 				</Flex>
 			</Td>
-			<Td sx={styles.tableRow}>
-				<Flex sx={styles.cellContentWrapper}>
-					<Skeleton isLoaded={!isLoading} width="100%">
-						<EditableCellField
-							value={row.description ?? ''}
-							ariaLabel={t(kind.texts.description)}
-							onEdit={saveDescription}
-							isEditable={canSee(kind.seeAdd) && isOnline}
-							isLoading={isSavingDescription}
-							customStyles={nameFieldStyles}
-							inputHeight="1.85rem"
-							numberInputHeight="1.85rem"
-							fontColor="#1E1E1E"
-						>
-							{row.description ? undefined : (
-								<Text sx={{ ...styles.text, fontWeight: 500 }}>-</Text>
-							)}
-						</EditableCellField>
-					</Skeleton>
-				</Flex>
-			</Td>
+			{kind.texts.description && (
+				<Td sx={styles.tableRow}>
+					<Flex sx={styles.cellContentWrapper}>
+						<Skeleton isLoaded={!isLoading} width="100%">
+							<EditableCellField
+								value={row.description ?? ''}
+								ariaLabel={t(kind.texts.description)}
+								onEdit={saveDescription}
+								isEditable={canSee(kind.seeAdd) && isOnline}
+								isLoading={isSavingDescription}
+								customStyles={nameFieldStyles}
+								inputHeight="1.85rem"
+								numberInputHeight="1.85rem"
+								fontColor="#1E1E1E"
+							>
+								{row.description ? undefined : (
+									<Text sx={{ ...styles.text, fontWeight: 500 }}>-</Text>
+								)}
+							</EditableCellField>
+						</Skeleton>
+					</Flex>
+				</Td>
+			)}
 
 			{canOpenProducts && (
 				<Td sx={styles.tableRow}>

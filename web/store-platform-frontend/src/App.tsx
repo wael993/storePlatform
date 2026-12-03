@@ -40,6 +40,7 @@ import ClassificationPage from './components/classification/ClassificationPage'
 import ClassificationProductsPage from './components/classification/ClassificationProductsPage'
 import {
 	BRAND_KIND,
+	UNIT_KIND,
 	CATEGORY_KIND,
 } from './components/classification/classificationKinds'
 import SupplierModal from './components/supplier/SupplierModal'
@@ -264,6 +265,29 @@ const App = () => {
 														<ClassificationProductsPage
 															key="brands"
 															kind={BRAND_KIND}
+														/>
+													}
+												>
+													<Route
+														path=":productId"
+														element={
+															<ProductModal targetType={TargetType.PRODUCT} />
+														}
+													/>
+												</Route>
+												{/* units too */}
+												<Route
+													path={RoutePaths.UNITS}
+													element={
+														<ClassificationPage key="units" kind={UNIT_KIND} />
+													}
+												/>
+												<Route
+													path={RoutePaths.SINGLE_UNIT}
+													element={
+														<ClassificationProductsPage
+															key="units"
+															kind={UNIT_KIND}
 														/>
 													}
 												>

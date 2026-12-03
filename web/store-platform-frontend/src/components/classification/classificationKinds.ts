@@ -4,13 +4,15 @@ import {
 	useCreateBrandMutation,
 	useCreateCategoryMutation,
 	useGetBrandsQuery,
+	useCreateUnitMutation,
 	useGetCategoriesQuery,
+	useGetUnitsQuery,
 } from '../../api/apiStore'
 import { BreadCrumbItem } from '../../shared/globalEnums'
 import { buildRoutePath, fullPaths } from '../../shared/routes'
 import { SEE, type SeeId } from '../../shared/seeFlags'
 
-/** One row of a Classifications tab, whatever the list (category, brand). */
+/** One row of a Classifications tab, whatever the list (category, brand, unit). */
 export type ClassificationRow = {
 	id: string
 	name: string
@@ -26,7 +28,8 @@ type ClassificationTexts = {
 	add: string
 	addError: string
 	name: string
-	description: string
+	/** none = the list has no description (units): no column, no field */
+	description?: string
 	productCount: string
 	none: string
 	delete: string
@@ -58,9 +61,9 @@ type CreateClassificationTrigger = (body: {
 export type ClassificationKind = {
 	resource: ClassificationResource
 	/** `GET /products` filter parameter */
-	productFilter: 'category' | 'brand'
+	productFilter: 'category' | 'brand' | 'unit'
 	/** product field changed by "Move to …" (bulk edit) */
-	productField: 'categoryId' | 'brandId'
+	productField: 'categoryId' | 'brandId' | 'unitId'
 	/** the tab's own page */
 	listPath: string
 	routeById: (id: string) => string
@@ -76,7 +79,7 @@ export type ClassificationKind = {
 	]
 }
 
-/** Brand and category rows carry the same fields under their own id name. */
+/** Category, brand and unit rows carry the same fields under their own id name. */
 const toRows = <T extends Omit<ClassificationRow, 'id'>>(
 	records: T[] | undefined,
 	idOf: (record: T) => string,
@@ -184,5 +187,50 @@ export const BRAND_KIND: ClassificationKind = {
 	useCreate: useCreateBrandMutation,
 }
 
+const useUnitRows = () => {
+	const { data, isLoading } = useGetUnitsQuery({})
+	const rows = useMemo(() => toRows(data, unit => unit.unitId), [data])
+
+	return { rows, isLoading }
+}
+
+export const UNIT_KIND: ClassificationKind = {
+	resource: 'units',
+	productFilter: 'unit',
+	productField: 'unitId',
+	listPath: fullPaths.UNITS,
+	routeById: buildRoutePath.unitById,
+	listBreadcrumb: BreadCrumbItem.UNITS,
+	entryBreadcrumb: BreadCrumbItem.UNIT,
+	seeAdd: SEE.unitsAdd,
+	seeDelete: SEE.unitsDelete,
+	texts: {
+		pageTitle: 'components.pageHeaders.classifications',
+		tab: 'components.pageHeaders.units',
+		add: 'unit.add',
+		addError: 'unit.addError',
+		name: 'unit.list.name',
+		productCount: 'unit.list.productCount',
+		none: 'unit.noUnit',
+		delete: 'unit.deleteUnit',
+		deleteConfirm: 'unit.deleteUnitConfirm',
+		deleteSuccess: 'unit.deleteUnitSuccess',
+		deleteError: 'unit.deleteUnitError',
+		deleteSelected: 'unit.deleteSelected',
+		deleteSelectedConfirm: 'unit.deleteSelectedConfirm',
+		deleteSelectedSuccess: 'unit.deleteSelectedSuccess',
+		moveAction: 'unit.move.action',
+		moveTitle: 'unit.move.title',
+		moveHint: 'unit.move.hint',
+		moveTarget: 'unit.move.target',
+		moveConfirm: 'unit.move.confirm',
+		moveSuccess: 'unit.move.success',
+		movePartial: 'unit.move.partial',
+		moveError: 'unit.move.error',
+	},
+	useRows: useUnitRows,
+	useCreate: useCreateUnitMutation,
+}
+
 /** Tab order on the Classifications page. */
-export const CLASSIFICATION_KINDS = [CATEGORY_KIND, BRAND_KIND]
+export const CLASSIFICATION_KINDS = [CATEGORY_KIND, BRAND_KIND, UNIT_KIND]

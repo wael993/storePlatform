@@ -290,6 +290,8 @@ interface Unit {
 		displayName: string
 		updatedAt: string
 	}
+	isDeletable?: boolean
+	deleteBlockReason?: string | null
 }
 
 interface Product {

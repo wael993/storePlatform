@@ -193,16 +193,18 @@ const ClassificationPage = ({ kind }: { kind: ClassificationKind }) => {
 									setFormData(prev => ({ ...prev, name: event.target.value }))
 								}
 							/>
-							<Textarea
-								placeholder={t(kind.texts.description)}
-								value={formData.description}
-								onChange={event =>
-									setFormData(prev => ({
-										...prev,
-										description: event.target.value,
-									}))
-								}
-							/>
+							{kind.texts.description && (
+								<Textarea
+									placeholder={t(kind.texts.description)}
+									value={formData.description}
+									onChange={event =>
+										setFormData(prev => ({
+											...prev,
+											description: event.target.value,
+										}))
+									}
+								/>
+							)}
 							<Button
 								colorScheme="blue"
 								isLoading={isCreating}

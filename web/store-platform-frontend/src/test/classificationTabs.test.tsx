@@ -24,6 +24,7 @@ const renderTabs = () =>
 						element={<ClassificationTabs current={CATEGORY_KIND} />}
 					/>
 					<Route path={RoutePaths.BRANDS} element={<p>brands page</p>} />
+					<Route path={RoutePaths.UNITS} element={<p>units page</p>} />
 				</Routes>
 			</MemoryRouter>
 		</ChakraProvider>,
@@ -40,7 +41,15 @@ describe('Classifications tabs', () => {
 		expect(screen.getByText('brands page')).toBeTruthy()
 	})
 
-	it('shows no tab bar when the user cannot open products (brands need that right)', () => {
+	it('opens the Units tab on its own route', async () => {
+		renderTabs()
+
+		await userEvent.click(screen.getByRole('tab', { name: 'Units' }))
+
+		expect(screen.getByText('units page')).toBeTruthy()
+	})
+
+	it('shows no tab bar when the user cannot open products (brands and units need that right)', () => {
 		canOpenProducts.mockReturnValueOnce(false)
 		renderTabs()
 

@@ -16,6 +16,14 @@ vi.mock('../api/apiStore', () => ({
 		],
 		isLoading: false,
 	}),
+	useCreateUnitMutation: () => [vi.fn(), { isLoading: false }],
+	useGetUnitsQuery: () => ({
+		data: [
+			{ unitId: 'kg', name: 'Kg' },
+			{ unitId: 'piece', name: 'Piece' },
+		],
+		isLoading: false,
+	}),
 	useCreateBrandMutation: () => [vi.fn(), { isLoading: false }],
 	useGetBrandsQuery: () => ({
 		data: [
@@ -53,6 +61,7 @@ import MoveToClassificationModal from '../components/classification/MoveToClassi
 import {
 	BRAND_KIND,
 	CATEGORY_KIND,
+	UNIT_KIND,
 } from '../components/classification/classificationKinds'
 
 const products = [
@@ -143,6 +152,23 @@ describe('move to category', () => {
 		expect(bulkEdit).toHaveBeenCalledWith({
 			productIds: ['tea', 'coffee'],
 			brandId: 'nova',
+		})
+	})
+
+	it('on a unit page changes only the unit and says quantities are not converted', async () => {
+		bulkEdit.mockReturnValue({
+			unwrap: () =>
+				Promise.resolve({ updated: ['tea', 'coffee'], blocked: [] }),
+		})
+		renderModal(vi.fn(), { kind: UNIT_KIND, currentId: 'kg' })
+
+		expect(screen.getByText(/are not converted/)).toBeTruthy()
+		await userEvent.click(screen.getByRole('button', { name: 'Piece' }))
+		await userEvent.click(screen.getByRole('button', { name: 'Move' }))
+
+		expect(bulkEdit).toHaveBeenCalledWith({
+			productIds: ['tea', 'coffee'],
+			unitId: 'piece',
 		})
 	})
 })

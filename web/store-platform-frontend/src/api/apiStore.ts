@@ -424,6 +424,7 @@ export interface ProductFiltersQueryParams {
 	brand?: string[]
 	state?: string[]
 	category?: string[]
+	unit?: string[]
 }
 
 /** `customers|suppliers|partners?view=names`: id, name and code only (no balances); served offline too. */
@@ -529,15 +530,16 @@ export interface ProductPaginationParams {
 }
 
 /** The master lists shown as tabs on the Classifications page. */
-export type ClassificationResource = 'categories' | 'brands'
+export type ClassificationResource = 'categories' | 'brands' | 'units'
 
-/** `groupId: null` = products without a category / brand. */
+/** `groupId: null` = products without a category / brand / unit. */
 export type ProductGroupCount = { groupId: string | null; count: number }
 
 type ProductCountsResponse = {
 	data: Array<{
 		categoryId?: string | null
 		brandId?: string | null
+		unitId?: string | null
 		count: number
 	}>
 }
@@ -545,6 +547,7 @@ type ProductCountsResponse = {
 const BULK_DELETE_BODY_KEY: Record<ClassificationResource, string> = {
 	categories: 'categoryIds',
 	brands: 'brandIds',
+	units: 'unitIds',
 }
 
 export interface ProductsResponse {
@@ -885,6 +888,7 @@ const buildProductFilterQueryParams = (
 	setArrayParam('brand', filters.brand)
 	setArrayParam('state', filters.state)
 	setArrayParam('category', filters.category)
+	setArrayParam('unit', filters.unit)
 
 	if (pagination?.limit !== undefined) {
 		params.limit = pagination.limit
@@ -1154,7 +1158,7 @@ const getQuery = (
 			query: resource => ({ url: `${resource}/product-counts` }),
 			transformResponse: (response: ProductCountsResponse) =>
 				response.data.map(row => ({
-					groupId: row.categoryId ?? row.brandId ?? null,
+					groupId: row.categoryId ?? row.brandId ?? row.unitId ?? null,
 					count: row.count,
 				})),
 			providesTags: (_result, _error, resource) => ['products', resource],

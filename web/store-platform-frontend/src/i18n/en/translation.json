@@ -769,6 +769,32 @@
 			"error": "Could not move the selected products."
 		}
 	},
+	"unit": {
+		"add": "Add Unit",
+		"addError": "Could not add the unit.",
+		"list": {
+			"name": "Unit Name",
+			"productCount": "Products"
+		},
+		"deleteUnit": "Delete unit",
+		"deleteUnitConfirm": "This unit will be permanently deleted. This cannot be undone.",
+		"deleteUnitSuccess": "Unit deleted.",
+		"deleteUnitError": "Could not delete this unit.",
+		"deleteSelected": "Delete selected units",
+		"deleteSelectedConfirm": "{{count}} units will be permanently deleted. This cannot be undone.",
+		"deleteSelectedSuccess": "{{count}} units deleted.",
+		"noUnit": "No unit",
+		"move": {
+			"action": "Move to unit…",
+			"title": "Move to another unit",
+			"hint": "{{count}} selected products get the new unit. Quantities, prices and costs are not converted: they stay the same numbers. History stays as it is.",
+			"target": "New unit",
+			"confirm": "Move",
+			"success": "{{count}} products moved.",
+			"partial": "{{count}} products moved. Not moved: {{blocked}}",
+			"error": "Could not move the selected products."
+		}
+	},
 	"components": {
 		"invoiceSummary": {
 			"sellingInvoices": "Total selling invoices",
@@ -1146,6 +1172,7 @@
 			"categories": "Categories",
 			"classifications": "Classifications",
 			"brands": "Brands",
+			"units": "Units",
 			"suppliers": "Suppliers",
 			"partners": "Partners",
 			"partner": "Partner",
