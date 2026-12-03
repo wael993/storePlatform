@@ -44,6 +44,7 @@ import {
 	businessDayEnd,
 	businessDayStart,
 	isDayKey,
+	NO_CATEGORY_FILTER_VALUE,
 } from '../shared/store-domain'
 import {
 	BusinessLogicError,
@@ -1121,8 +1122,12 @@ export default class ProductController {
 			filters.supplier,
 		)
 		const brandRegexList = this.buildCaseInsensitiveRegexList(filters.brand)
+		const includesNoCategory =
+			filters.category?.includes(NO_CATEGORY_FILTER_VALUE) ?? false
 		const categoryRegexList = this.buildCaseInsensitiveRegexList(
-			filters.category,
+			filters.category?.filter(
+				category => category !== NO_CATEGORY_FILTER_VALUE,
+			),
 		)
 		const statuses = (filters.state ?? [])
 			.map(state => state.trim())
@@ -1148,9 +1153,17 @@ export default class ProductController {
 			})
 		}
 
-		if (categoryRegexList.length > 0) {
+		if (categoryRegexList.length > 0 || includesNoCategory) {
 			productQueryClauses.push({
-				categoryId: { $in: categoryRegexList },
+				$or: [
+					...(categoryRegexList.length > 0
+						? [{ categoryId: { $in: categoryRegexList } }]
+						: []),
+					// same rule as hasNoCategory: missing, empty or only spaces
+					...(includesNoCategory
+						? [{ categoryId: null }, { categoryId: /^\s*$/ }]
+						: []),
+				],
 			})
 		}
 

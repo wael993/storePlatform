@@ -19,6 +19,7 @@ import { formatDate } from '../../../shared/dateUtils'
 import { compareLanguage, withNoValueFallback } from '../../../shared/utils'
 import NotificationCircle from '../../NotificationCircle'
 import StateCircle from '../../StateCircle'
+import CategoryProductCountLink from '../CategoryProductCountLink'
 import OptionsPopover from '../../modals/OptionsPopover'
 import ConfirmationDialog from '../../ConfirmationDialog'
 import { useDeleteCategoryMutation } from '../../../api/apiStore'
@@ -179,6 +180,14 @@ const CategoryListItemMobil = ({
 									</Text>
 								</Skeleton>
 							</GridItem>
+							{canSee(SEE.products) && (
+								<GridItem sx={styles.listItemGridItem}>
+									<Text sx={styles.titleText}>
+										{t('category.list.productCount')}
+									</Text>
+									<CategoryProductCountLink categoryId={category.categoryId} />
+								</GridItem>
+							)}
 						</Grid>
 						<Flex
 							sx={{

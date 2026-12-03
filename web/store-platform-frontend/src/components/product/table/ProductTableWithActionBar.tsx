@@ -13,11 +13,14 @@ import WarehouseTransferModal from '../WarehouseTransferModal'
 interface ProductTableWithActionBarProps {
 	products?: Product[]
 	isLoading: boolean
+	/** Passed on to the action bar on a category page (see ProductTableActionBar). */
+	moveFromCategoryId?: string
 }
 
 const ProductTableWithActionBar = ({
 	products,
 	isLoading,
+	moveFromCategoryId,
 }: ProductTableWithActionBarProps) => {
 	const { t } = useTranslation()
 	const { isMobile } = compareBreakpoint(useBreakpoints())
@@ -123,6 +126,7 @@ const ProductTableWithActionBar = ({
 							.filter(Boolean) as Product[]) ?? []
 					}
 					onMovementProducts={onMovementProducts}
+					moveFromCategoryId={moveFromCategoryId}
 				/>
 			)}
 			{isMobile ? (

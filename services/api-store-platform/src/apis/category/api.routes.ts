@@ -90,6 +90,14 @@ export default class CategoryRoutes {
 				this.postCategory.bind(this),
 			)
 
+		// before `categories/:id`, which would read "product-counts" as an id
+		app
+			.route(`${baseRoute}/categories/product-counts`)
+			.get(
+				this.authorizationValidator.bind(this),
+				this.getCategoryProductCounts.bind(this),
+			)
+
 		app
 			.route(`${baseRoute}/categories/bulk-delete`)
 			.post(
@@ -121,6 +129,22 @@ export default class CategoryRoutes {
 
 		try {
 			const resp = await this.categoryController.getCategories(requestContext)
+
+			response.status(200).json(resp)
+		} catch (error: unknown) {
+			this.handleRouteError(error, 409, response)
+		}
+	}
+
+	private async getCategoryProductCounts(
+		request: CategoryHttpRequest,
+		response: express.Response,
+	): Promise<void> {
+		const requestContext = this.getRequestContext(request)
+
+		try {
+			const resp =
+				await this.categoryController.getCategoryProductCounts(requestContext)
 
 			response.status(200).json(resp)
 		} catch (error: unknown) {

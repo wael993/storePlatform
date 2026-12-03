@@ -14,7 +14,12 @@ import {
 	DeleteBlockReason,
 	stampDeleteAvailability,
 } from '../../shared/deleteBlock'
-import { getTenantContext } from '../../shared/tenant'
+import { ensureTenantAccess, getTenantContext } from '../../shared/tenant'
+import { loadAccessibleProductIds } from '../../shared/warehouseAccess'
+import {
+	type CategoryProductCount,
+	countProductsByCategory,
+} from '../../db/repos/products'
 import { resolveSyncClientId } from '../../shared/uuid'
 import {
 	CategoriesResponse,
@@ -40,6 +45,26 @@ export default class CategoryController {
 		const tenantId = this.getTenantId(requestContext)
 
 		await redisCache.invalidate(tenantId)
+	}
+
+	/**
+	 * Products per category for the Categories page, counted over the products this user may see, so a count
+	 * matches the list that opens. Not cached: it depends on the caller's warehouse scope.
+	 */
+	public async getCategoryProductCounts(
+		requestContext: RequestContext,
+	): Promise<{ data: CategoryProductCount[] }> {
+		await ensureTenantAccess(requestContext, COLLECTION_NAMES.CATEGORIES)
+		await ensureTenantAccess(requestContext, COLLECTION_NAMES.PRODUCTS)
+		const { tenantId } = getTenantContext(requestContext)
+		const accessibleProductIds = await loadAccessibleProductIds(
+			requestContext,
+			tenantId,
+		)
+
+		return {
+			data: await countProductsByCategory(tenantId, accessibleProductIds),
+		}
 	}
 
 	public async getCategories(

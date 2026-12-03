@@ -26,6 +26,8 @@ import { generateBreadcrumbs } from '../../shared/routes'
 import { BreadCrumbItem, TargetType } from '../../shared/globalEnums'
 import CustomBreadcrumb from '../CustomBreadcrumb'
 import CategoryListWithActionBar from './list/CategoryListWithActionBar'
+import CategoryProductCountLink from './CategoryProductCountLink'
+import { NO_CATEGORY_FILTER_VALUE } from 'store-domain'
 import {
 	useCreateCategoryMutation,
 	useGetCategoriesQuery,
@@ -146,6 +148,12 @@ const CategoryPage = (_props: CategoryPageProps) => {
 
 			{isCategoriesLoading && <Spinner />}
 			<Box sx={styles.divider} />
+			<Box paddingX="1rem" paddingY="0.75rem">
+				<CategoryProductCountLink
+					categoryId={NO_CATEGORY_FILTER_VALUE}
+					label={t('category.noCategory')}
+				/>
+			</Box>
 
 			<CategoryListWithActionBar
 				categories={categories as Category[]}

@@ -716,7 +716,8 @@
 		"list": {
 			"name": "Kategoriename",
 			"description": "Beschreibung",
-			"createdAt": "Erstellt am"
+			"createdAt": "Erstellt am",
+			"productCount": "Produkte"
 		},
 		"deleteCategory": "Kategorie löschen",
 		"deleteCategoryConfirm": "Diese Kategorie wird dauerhaft gelöscht. Dies kann nicht rückgängig gemacht werden.",
@@ -724,7 +725,18 @@
 		"deleteCategoryError": "Diese Kategorie konnte nicht gelöscht werden.",
 		"deleteSelected": "Ausgewählte Kategorien löschen",
 		"deleteSelectedConfirm": "{{count}} Kategorien werden dauerhaft gelöscht. Dies kann nicht rückgängig gemacht werden.",
-		"deleteSelectedSuccess": "{{count}} Kategorien gelöscht."
+		"deleteSelectedSuccess": "{{count}} Kategorien gelöscht.",
+		"noCategory": "Ohne Kategorie",
+		"move": {
+			"action": "In Kategorie verschieben…",
+			"title": "In eine andere Kategorie verschieben",
+			"hint": "{{count}} ausgewählte Produkte erhalten die neue Kategorie. Bestand, Preise und Verlauf bleiben unverändert.",
+			"target": "Neue Kategorie",
+			"confirm": "Verschieben",
+			"success": "{{count}} Produkte verschoben.",
+			"partial": "{{count}} Produkte verschoben. Nicht verschoben: {{blocked}}",
+			"error": "Die ausgewählten Produkte konnten nicht verschoben werden."
+		}
 	},
 	"components": {
 		"invoiceSummary": {

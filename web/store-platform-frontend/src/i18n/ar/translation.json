@@ -722,7 +722,8 @@
 		"list": {
 			"name": "اسم الفئة",
 			"description": "الوصف",
-			"createdAt": "تاريخ الإنشاء"
+			"createdAt": "تاريخ الإنشاء",
+			"productCount": "المنتجات"
 		},
 		"deleteCategory": "حذف الفئة",
 		"deleteCategoryConfirm": "سيتم حذف هذه الفئة نهائياً. لا يمكن التراجع عن ذلك.",
@@ -730,7 +731,18 @@
 		"deleteCategoryError": "تعذر حذف هذه الفئة.",
 		"deleteSelected": "حذف الفئات المحددة",
 		"deleteSelectedConfirm": "سيتم حذف {{count}} فئات نهائياً. لا يمكن التراجع عن ذلك.",
-		"deleteSelectedSuccess": "تم حذف {{count}} فئات."
+		"deleteSelectedSuccess": "تم حذف {{count}} فئات.",
+		"noCategory": "بدون فئة",
+		"move": {
+			"action": "نقل إلى فئة…",
+			"title": "النقل إلى فئة أخرى",
+			"hint": "سيتم نقل {{count}} من المنتجات المحددة إلى الفئة الجديدة. المخزون والأسعار والسجل تبقى كما هي.",
+			"target": "الفئة الجديدة",
+			"confirm": "نقل",
+			"success": "تم نقل {{count}} من المنتجات.",
+			"partial": "تم نقل {{count}} من المنتجات. لم يتم نقل: {{blocked}}",
+			"error": "تعذر نقل المنتجات المحددة."
+		}
 	},
 	"components": {
 		"partner": {

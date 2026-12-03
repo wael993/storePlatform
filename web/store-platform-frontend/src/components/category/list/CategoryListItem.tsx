@@ -27,6 +27,7 @@ import EditableNameCell from '../../list/EditableNameCell'
 import OptionsPopover from '../../modals/OptionsPopover'
 import NotificationCircle from '../../NotificationCircle'
 import StateCircle from '../../StateCircle'
+import CategoryProductCountLink from '../CategoryProductCountLink'
 
 const styles = {
 	tableRow: {
@@ -190,6 +191,13 @@ const CategoryListItem = ({
 				</Flex>
 			</Td>
 
+			{canSee(SEE.products) && (
+				<Td sx={styles.tableRow}>
+					<Flex sx={styles.cellContentWrapper}>
+						<CategoryProductCountLink categoryId={category.categoryId} />
+					</Flex>
+				</Td>
+			)}
 			<Td sx={styles.tableRow}>
 				<Flex
 					sx={{

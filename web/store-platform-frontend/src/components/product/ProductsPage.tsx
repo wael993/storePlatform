@@ -23,6 +23,7 @@ import useAllowedActions from '../../shared/hooks/useAllowedActions'
 import { useSee } from '../../shared/hooks/useSee'
 import { SEE } from '../../shared/seeFlags'
 import TableWithActionBar from './table/ProductTableWithActionBar'
+import ProductListPager from './ProductListPager'
 import { ListColumnConfigProvider } from '../list/columnConfig/ListColumnConfigProvider'
 import { useProductColumnCatalog } from './table/productColumns'
 import { hoverFocusActiveButtonStyles } from '../../theme/styles'
@@ -241,31 +242,12 @@ const ProductsPage = (_targetType: ProductsPageProps) => {
 					isLoading={isLoading}
 				/>
 
-				{!isLoading && totalPages > 1 && (
-					<HStack justify="center" mt="2rem" gap="1rem">
-						<Button
-							onClick={() => setCurrentPage(p => Math.max(0, p - 1))}
-							isDisabled={currentPage === 0}
-							size="sm"
-						>
-							{t('pagination.previous')}
-						</Button>
-						<Text fontSize="sm">
-							{t('pagination.pageOf', {
-								currentPage: currentPage + 1,
-								totalPages,
-							})}
-						</Text>
-						<Button
-							onClick={() =>
-								setCurrentPage(p => Math.min(totalPages - 1, p + 1))
-							}
-							isDisabled={currentPage >= totalPages - 1}
-							size="sm"
-						>
-							{t('pagination.next')}
-						</Button>
-					</HStack>
+				{!isLoading && (
+					<ProductListPager
+						currentPage={currentPage}
+						totalPages={totalPages}
+						onPageChange={setCurrentPage}
+					/>
 				)}
 
 				<AddProductModal

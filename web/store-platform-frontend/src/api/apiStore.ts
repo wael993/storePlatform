@@ -528,6 +528,9 @@ export interface ProductPaginationParams {
 	offset?: number
 }
 
+/** `GET /categories/product-counts` row; `categoryId: null` = products without a category. */
+export type CategoryProductCount = { categoryId: string | null; count: number }
+
 export interface ProductsResponse {
 	products: Product[]
 	totalCount: number
@@ -1125,6 +1128,14 @@ const getQuery = (
 			}),
 			transformResponse: (response: CategoriesAPIResponse) => response.data,
 			providesTags: ['categories'],
+		}),
+
+		// counted over the products this user may see; follows product and category changes
+		getCategoryProductCounts: builder.query<CategoryProductCount[], void>({
+			query: () => ({ url: 'categories/product-counts' }),
+			transformResponse: (response: { data: CategoryProductCount[] }) =>
+				response.data,
+			providesTags: ['products', 'categories'],
 		}),
 
 		createCategory: builder.mutation<
@@ -3412,6 +3423,7 @@ export const {
 	useRenameCategoryMutation,
 	useRenameProjectMutation,
 	useGetCategoriesQuery,
+	useGetCategoryProductCountsQuery,
 	useCreateCategoryMutation,
 	useDeleteCategoryMutation,
 	useBulkDeleteCategoriesMutation,

@@ -813,6 +813,50 @@ paths:
           $ref: '#/components/responses/Conflict'
         '500':
           $ref: '#/components/responses/InternalError'
+  /api/data/categories/product-counts:
+    get:
+      tags:
+        - Categories
+      summary: Product count per category
+      description: >-
+        Products per category, counted over the products the caller may see (an employee: products
+        stocked in their warehouses), so the number matches the list `GET /products?category=<id>` returns.
+        `categoryId: null` = products without a category (missing or blank). Not cached.
+        Needs `categories` and `products`.
+      operationId: getApiDataCategoriesProduct-counts
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: x-warehouse-scope
+          in: header
+          required: false
+          description: "Comma-separated warehouse ids (working scope)"
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        categoryId:
+                          type: string
+                          nullable: true
+                        count:
+                          type: integer
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /api/data/categories/{id}/name:
     patch:
       tags:
@@ -5179,7 +5223,7 @@ paths:
         - name: category
           in: query
           required: false
-          description: "Comma-separated category ids"
+          description: "Comma-separated category ids. `__none__` = products without a category"
           schema:
             type: string
         - name: limit

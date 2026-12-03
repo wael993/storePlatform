@@ -101,6 +101,15 @@ const CategoryListHeaderRow = ({
 			sortKey: CategorySortHeaderKey.DESCRIPTION,
 		},
 
+		...(canSee(SEE.products)
+			? [
+					{
+						label: t('category.list.productCount'),
+						width: CATEGORY_LIST_WIDTHS_MAP_IN_REM.PRODUCT_COUNT,
+						sortKey: null,
+					},
+				]
+			: []),
 		{
 			label: t('category.list.createdAt'),
 			width: CATEGORY_LIST_WIDTHS_MAP_IN_REM.CREATED_AT,

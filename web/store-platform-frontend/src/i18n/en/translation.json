@@ -716,7 +716,8 @@
 		"list": {
 			"name": "Category Name",
 			"description": "Description",
-			"createdAt": "Created At"
+			"createdAt": "Created At",
+			"productCount": "Products"
 		},
 		"deleteCategory": "Delete category",
 		"deleteCategoryConfirm": "This category will be permanently deleted. This cannot be undone.",
@@ -724,7 +725,18 @@
 		"deleteCategoryError": "Could not delete this category.",
 		"deleteSelected": "Delete selected categories",
 		"deleteSelectedConfirm": "{{count}} categories will be permanently deleted. This cannot be undone.",
-		"deleteSelectedSuccess": "{{count}} categories deleted."
+		"deleteSelectedSuccess": "{{count}} categories deleted.",
+		"noCategory": "No category",
+		"move": {
+			"action": "Move to category…",
+			"title": "Move to another category",
+			"hint": "{{count}} selected products get the new category. Stock, prices and history stay as they are.",
+			"target": "New category",
+			"confirm": "Move",
+			"success": "{{count}} products moved.",
+			"partial": "{{count}} products moved. Not moved: {{blocked}}",
+			"error": "Could not move the selected products."
+		}
 	},
 	"components": {
 		"invoiceSummary": {

@@ -27,7 +27,6 @@ import useAllowedActions from '../../../shared/hooks/useAllowedActions'
 import { useWarehouseScope } from '../../../shared/hooks/useWarehouseScope'
 import { useSee } from '../../../shared/hooks/useSee'
 import { SEE } from '../../../shared/seeFlags'
-import { buildRoutePath } from '../../../shared/routes'
 import { displayProductBarcode } from '../../../shared/productBarcode'
 import {
 	compareLanguage,
@@ -170,7 +169,7 @@ const ProductTableMobil = ({
 	const onNavigate = (event: React.MouseEvent<HTMLDivElement>) => {
 		event.stopPropagation()
 		if (isLoading) return
-		navigate(buildRoutePath.productById(product.productId))
+		navigate(product.productId)
 	}
 
 	return (

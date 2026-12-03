@@ -21,6 +21,7 @@ export const RoutePaths = {
 	CUSTOMERS: withBasePath('/customers'),
 	SINGLE_CUSTOMER: withBasePath('/customers/:customerId'),
 	CATEGORIES: withBasePath('/categories'),
+	SINGLE_CATEGORY: withBasePath('/categories/:categoryId'),
 	SUPPLIERS: withBasePath('/suppliers'),
 	SINGLE_SUPPLIER: withBasePath('/suppliers/:supplierId'),
 	PARTNERS: withBasePath('/partners'),
@@ -46,6 +47,8 @@ export const RoutePaths = {
 
 export const buildRoutePath = {
 	productById: (productId: string) => withBasePath(`/products/${productId}`),
+	categoryById: (categoryId: string) =>
+		withBasePath(`/categories/${categoryId}`),
 	customerById: (customerId: string) =>
 		withBasePath(`/customers/${customerId}`),
 	projectById: (projectId: string) => withBasePath(`/projects/${projectId}`),
@@ -545,6 +548,26 @@ export const generateBreadcrumbs = (params?: BreadcrumbParams) => {
 			isCurrentPage: true,
 		},
 	]
+	const category: BreadcrumbItem[] = [
+		{
+			id: 'store-platform',
+			name: t(routeLabelKeys.STORE_PLATFORM),
+			href: fullPaths.ROOT,
+			isCurrentPage: false,
+		},
+		{
+			id: 'categories',
+			name: t(routeLabelKeys.CATEGORIES),
+			href: fullPaths.CATEGORIES,
+			isCurrentPage: false,
+		},
+		{
+			id: 'category',
+			name: name ?? '',
+			href: id ? buildRoutePath.categoryById(id) : '',
+			isCurrentPage: true,
+		},
+	]
 	const product: BreadcrumbItem[] = [
 		{
 			id: 'store-platform',
@@ -624,6 +647,7 @@ export const generateBreadcrumbs = (params?: BreadcrumbParams) => {
 		project,
 		customers,
 		categories,
+		category,
 		customer,
 		suppliers,
 		supplier,

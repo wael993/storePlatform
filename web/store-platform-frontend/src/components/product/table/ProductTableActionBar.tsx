@@ -1,4 +1,5 @@
 import {
+	Button,
 	IconButton,
 	Flex,
 	Text,
@@ -21,6 +22,7 @@ import {
 } from '../../../shared/deleteBlock'
 import { AsEditIcon } from '../../icons/Edit'
 import BulkEditModal from '../BulkEditModal'
+import MoveToCategoryModal from '../MoveToCategoryModal'
 
 const styles = {
 	mainFlexWrapper: {
@@ -55,11 +57,14 @@ const styles = {
 interface ProductTableActionBarProps {
 	selectedProducts: Product[]
 	onMovementProducts: (products: Product[]) => void
+	/** Set on a category page: shows "Move to category…" for the products listed under it. */
+	moveFromCategoryId?: string
 }
 
 const ProductTableActionBar = ({
 	selectedProducts,
 	onMovementProducts,
+	moveFromCategoryId,
 }: ProductTableActionBarProps) => {
 	const { t } = useTranslation()
 	const {
@@ -76,6 +81,11 @@ const ProductTableActionBar = ({
 		isOpen: isBulkEditModalOpen,
 		onOpen: onOpenBulkEditModal,
 		onClose: onCloseBulkEditModal,
+	} = useDisclosure()
+	const {
+		isOpen: isMoveToCategoryOpen,
+		onOpen: onOpenMoveToCategory,
+		onClose: onCloseMoveToCategory,
 	} = useDisclosure()
 	const showToast = useCustomToast()
 	const [bulkDelete, { isLoading: isDeleting }] =
@@ -137,6 +147,16 @@ const ProductTableActionBar = ({
 			</Text>
 
 			<Flex sx={styles.iconWrapper}>
+				{canBulkEdit && moveFromCategoryId !== undefined ? (
+					<Button
+						size="sm"
+						sx={styles.iconButton}
+						isDisabled={!selectedProducts.length}
+						onClick={onOpenMoveToCategory}
+					>
+						{t('category.move.action')}
+					</Button>
+				) : null}
 				{canBulkEdit ? (
 					<IconButton
 						sx={styles.iconButton}
@@ -203,6 +223,14 @@ const ProductTableActionBar = ({
 				}
 				operationalWarehouseId={operationalWarehouseId ?? undefined}
 			/>
+			{moveFromCategoryId !== undefined ? (
+				<MoveToCategoryModal
+					isOpen={isMoveToCategoryOpen}
+					onClose={onCloseMoveToCategory}
+					selectedProducts={selectedProducts}
+					currentCategoryId={moveFromCategoryId}
+				/>
+			) : null}
 		</Flex>
 	)
 }

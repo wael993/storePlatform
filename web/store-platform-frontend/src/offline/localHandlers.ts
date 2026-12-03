@@ -16,6 +16,7 @@ import {
 	type ProductNotificationsResponse,
 	type ProductNotificationDigestResponse,
 	PARTY_LIST_VIEW_NAMES,
+	type CategoryProductCount,
 } from '../api/apiStore'
 import { readOfflineCashBalances } from './offlineCashBalances'
 import { getWorkMode } from './workMode'
@@ -53,6 +54,8 @@ import {
 	listIssuedDayRange,
 	splitPartyBalances,
 	toBusinessDayKey,
+	hasNoCategory,
+	NO_CATEGORY_FILTER_VALUE,
 } from 'store-domain'
 import { config } from '../config'
 import { countCreatedInRange } from '../components/dashboard/overviewKpis'
@@ -367,6 +370,29 @@ const buildSellingInvoicesSummary = async (
 	}
 }
 
+/** Same as the server's `GET /categories/product-counts`: null = no category. */
+const countProductsByCategory = (
+	products: Product[],
+): CategoryProductCount[] => {
+	const countsByCategory = new Map<string | null, number>()
+
+	for (const product of products) {
+		const categoryId = hasNoCategory(product.categoryId)
+			? null
+			: (product.categoryId ?? null)
+
+		countsByCategory.set(
+			categoryId,
+			(countsByCategory.get(categoryId) ?? 0) + 1,
+		)
+	}
+
+	return [...countsByCategory].map(([categoryId, count]) => ({
+		categoryId,
+		count,
+	}))
+}
+
 const filterProducts = (
 	products: Product[],
 	params: URLSearchParams,
@@ -395,8 +421,11 @@ const filterProducts = (
 
 	const categoryFilter = params.get('category')?.split(',').filter(Boolean)
 	if (categoryFilter?.length) {
-		filtered = filtered.filter(p =>
-			categoryFilter.includes(p.categoryId ?? p.categoryName ?? ''),
+		const includesNoCategory = categoryFilter.includes(NO_CATEGORY_FILTER_VALUE)
+		filtered = filtered.filter(
+			p =>
+				(includesNoCategory && hasNoCategory(p.categoryId)) ||
+				categoryFilter.includes(p.categoryId ?? p.categoryName ?? ''),
 		)
 	}
 
@@ -2391,6 +2420,13 @@ export const handleOfflineQuery = async (
 					return { data: { data, totalCount: data.length } }
 				}
 				return { data: { data: partners, totalCount: partners.length } }
+			}
+
+			if (path === 'categories/product-counts') {
+				const products = await filterProductsByWarehouseStock(
+					await offlineDb.products.toArray(),
+				)
+				return { data: { data: countProductsByCategory(products) } }
 			}
 
 			if (path === 'categories') {
