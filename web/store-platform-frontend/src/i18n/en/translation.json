@@ -596,6 +596,8 @@
 				"categories": "Can see Categories page",
 				"categories_add": "Can add categories",
 				"categories_delete": "Can delete categories",
+				"brands_add": "Can add and rename brands",
+				"brands_delete": "Can delete brands",
 				"partners": "Can see Partners page",
 				"partners_add": "Can add partners",
 				"partners_delete": "Can delete partners",

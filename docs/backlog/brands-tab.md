@@ -140,6 +140,13 @@ get them until the owner ticks them, which is the safe default. Add both to the 
   `isOfflineCapableEndpoint`, `brand` in the master-delete set). Tests: `brands.pg.test.ts`, offline brand counts
   and refused offline delete. Docs: openapi, master-data-delete / -rename.
 
+- **Step 3 done (2026-12-03):** web `seeFlags` has `brandsAdd` / `brandsDelete`. The roles screen needs no code: it
+  draws the server catalog, so the two rights show as sub-rows under Categories with their own checkbox, labelled
+  "Can add and rename brands" / "Can delete brands" (en, ar, de). Unticking Categories clears them (tree rule, also
+  enforced on save by `sanitizeSeeIdsForSave`). Owners get them; saved employee roles do not until ticked
+  (`brandSee.test.ts`). Arabic lesson `13-users-permissions.md` mentions them. The `SEE.categories` label
+  ("Can see Categories page") changes with the page name in step 4.
+
 ## Done when
 
 - [ ] Step 1 merged with Categories unchanged.
