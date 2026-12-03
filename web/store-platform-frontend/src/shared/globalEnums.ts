@@ -91,6 +91,8 @@ export enum BreadCrumbItem {
 	CUSTOMER = 'customer',
 	CATEGORIES = 'categories',
 	CATEGORY = 'category',
+	BRANDS = 'brands',
+	BRAND = 'brand',
 	SUPPLIERS = 'suppliers',
 	SUPPLIER = 'supplier',
 	PARTNERS = 'partners',

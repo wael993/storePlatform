@@ -227,4 +227,35 @@ describe.skipIf(!enabled)('brands (Postgres)', () => {
 			'salt',
 		])
 	})
+
+	it('sets a brand description trimmed, clears it when empty, and refuses anything but text', async () => {
+		const tenantId = await seedTenant()
+		const owner = contextFor(tenantId)
+		const descriptionOf = async () =>
+			(await pgFindOne(Brand, tenantId, { brandId: 'nova' }))?.description
+
+		await productController.updateBrandDescription('nova', '  Shoes  ', owner)
+		expect(await descriptionOf()).toBe('Shoes')
+
+		await productController.updateBrandDescription('nova', ' ', owner)
+		expect(await descriptionOf()).toBeFalsy()
+
+		await expect(
+			productController.updateBrandDescription('nova', 42, owner),
+		).rejects.toThrow('Description must be text.')
+	})
+
+	it('needs the add right to edit a description (brands.add, categories.add)', async () => {
+		const tenantId = await seedTenant()
+		const productsOnly = contextFor(tenantId, { see: [SEE.products] })
+		const categories = new CategoryController(new DocumentController())
+
+		await expect(
+			productController.updateBrandDescription('nova', 'x', productsOnly),
+		).rejects.toThrow('Role cannot see this resource.')
+
+		await expect(
+			categories.updateCategoryDescription('drinks', 'x', productsOnly),
+		).rejects.toThrow('Role cannot see this resource.')
+	})
 })

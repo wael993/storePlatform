@@ -377,7 +377,7 @@
 			"dashboardDescription": "Business overview KPIs and activity.",
 			"suppliersDescription": "Supplier directory and details.",
 			"customersDescription": "Customer directory and details.",
-			"categoriesDescription": "Product category directory.",
+			"categoriesDescription": "Product categories and brands.",
 			"partnersDescription": "Partner directory and details.",
 			"projectsDescription": "Project directory and details.",
 			"inventoryDescription": "Stock and inventory tracking.",
@@ -593,7 +593,7 @@
 				"dashboard_online_click": "Can click Online",
 				"dashboard_cashTotal": "Can see Total Cash",
 				"dashboard_cashTotal_click": "Can click Total Cash",
-				"categories": "Can see Categories page",
+				"categories": "Can see Classifications page",
 				"categories_add": "Can add categories",
 				"categories_delete": "Can delete categories",
 				"brands_add": "Can add and rename brands",
@@ -718,7 +718,6 @@
 		"list": {
 			"name": "Category Name",
 			"description": "Description",
-			"createdAt": "Created At",
 			"productCount": "Products"
 		},
 		"deleteCategory": "Delete category",
@@ -734,6 +733,34 @@
 			"title": "Move to another category",
 			"hint": "{{count}} selected products get the new category. Stock, prices and history stay as they are.",
 			"target": "New category",
+			"confirm": "Move",
+			"success": "{{count}} products moved.",
+			"partial": "{{count}} products moved. Not moved: {{blocked}}",
+			"error": "Could not move the selected products."
+		},
+		"addError": "Could not add the category."
+	},
+	"brand": {
+		"add": "Add Brand",
+		"addError": "Could not add the brand.",
+		"list": {
+			"name": "Brand Name",
+			"description": "Description",
+			"productCount": "Products"
+		},
+		"deleteBrand": "Delete brand",
+		"deleteBrandConfirm": "This brand will be permanently deleted. This cannot be undone.",
+		"deleteBrandSuccess": "Brand deleted.",
+		"deleteBrandError": "Could not delete this brand.",
+		"deleteSelected": "Delete selected brands",
+		"deleteSelectedConfirm": "{{count}} brands will be permanently deleted. This cannot be undone.",
+		"deleteSelectedSuccess": "{{count}} brands deleted.",
+		"noBrand": "No brand",
+		"move": {
+			"action": "Move to brand…",
+			"title": "Move to another brand",
+			"hint": "{{count}} selected products get the new brand. Stock, prices and history stay as they are.",
+			"target": "New brand",
 			"confirm": "Move",
 			"success": "{{count}} products moved.",
 			"partial": "{{count}} products moved. Not moved: {{blocked}}",
@@ -1115,6 +1142,8 @@
 			"users": "Users",
 			"customers": "Customers",
 			"categories": "Categories",
+			"classifications": "Classifications",
+			"brands": "Brands",
 			"suppliers": "Suppliers",
 			"partners": "Partners",
 			"partner": "Partner",
@@ -1727,7 +1756,8 @@
 		"paymentEntry": "Payment Entry",
 		"receiptEntry": "Receipt Entry",
 		"expenseEntry": "Expense Entry",
-		"date": "Date"
+		"date": "Date",
+		"descriptionSaveFailed": "Could not save the description."
 	},
 	"deleteBlock": {
 		"offline": "Delete is available when you are online.",

@@ -1,11 +1,13 @@
 import { useMemo } from 'react'
 import {
 	type ClassificationResource,
+	useCreateBrandMutation,
 	useCreateCategoryMutation,
+	useGetBrandsQuery,
 	useGetCategoriesQuery,
 } from '../../api/apiStore'
 import { BreadCrumbItem } from '../../shared/globalEnums'
-import { buildRoutePath } from '../../shared/routes'
+import { buildRoutePath, fullPaths } from '../../shared/routes'
 import { SEE, type SeeId } from '../../shared/seeFlags'
 
 /** One row of a Classifications tab, whatever the list (category, brand). */
@@ -13,7 +15,6 @@ export type ClassificationRow = {
 	id: string
 	name: string
 	description?: string
-	createdAt?: string
 	isDeletable?: boolean
 	deleteBlockReason?: string | null
 }
@@ -21,10 +22,11 @@ export type ClassificationRow = {
 /** i18n keys of one tab; every tab has the same set. */
 type ClassificationTexts = {
 	pageTitle: string
+	tab: string
 	add: string
+	addError: string
 	name: string
 	description: string
-	createdAt: string
 	productCount: string
 	none: string
 	delete: string
@@ -59,6 +61,8 @@ export type ClassificationKind = {
 	productFilter: 'category' | 'brand'
 	/** product field changed by "Move to …" (bulk edit) */
 	productField: 'categoryId' | 'brandId'
+	/** the tab's own page */
+	listPath: string
 	routeById: (id: string) => string
 	listBreadcrumb: BreadCrumbItem
 	entryBreadcrumb: BreadCrumbItem
@@ -72,18 +76,23 @@ export type ClassificationKind = {
 	]
 }
 
+/** Brand and category rows carry the same fields under their own id name. */
+const toRows = <T extends Omit<ClassificationRow, 'id'>>(
+	records: T[] | undefined,
+	idOf: (record: T) => string,
+): ClassificationRow[] =>
+	(records ?? []).map(record => ({
+		id: idOf(record),
+		name: record.name,
+		description: record.description,
+		isDeletable: record.isDeletable,
+		deleteBlockReason: record.deleteBlockReason,
+	}))
+
 const useCategoryRows = () => {
 	const { data, isLoading } = useGetCategoriesQuery()
 	const rows = useMemo(
-		() =>
-			(data ?? []).map(category => ({
-				id: category.categoryId,
-				name: category.name,
-				description: category.description,
-				createdAt: category.createdAt,
-				isDeletable: category.isDeletable,
-				deleteBlockReason: category.deleteBlockReason,
-			})),
+		() => toRows(data, category => category.categoryId),
 		[data],
 	)
 
@@ -94,17 +103,19 @@ export const CATEGORY_KIND: ClassificationKind = {
 	resource: 'categories',
 	productFilter: 'category',
 	productField: 'categoryId',
+	listPath: fullPaths.CATEGORIES,
 	routeById: buildRoutePath.categoryById,
 	listBreadcrumb: BreadCrumbItem.CATEGORIES,
 	entryBreadcrumb: BreadCrumbItem.CATEGORY,
 	seeAdd: SEE.categoriesAdd,
 	seeDelete: SEE.categoriesDelete,
 	texts: {
-		pageTitle: 'components.pageHeaders.categories',
+		pageTitle: 'components.pageHeaders.classifications',
+		tab: 'components.pageHeaders.categories',
 		add: 'common.addCategory',
+		addError: 'category.addError',
 		name: 'category.list.name',
 		description: 'category.list.description',
-		createdAt: 'category.list.createdAt',
 		productCount: 'category.list.productCount',
 		none: 'category.noCategory',
 		delete: 'category.deleteCategory',
@@ -126,3 +137,52 @@ export const CATEGORY_KIND: ClassificationKind = {
 	useRows: useCategoryRows,
 	useCreate: useCreateCategoryMutation,
 }
+
+const useBrandRows = () => {
+	const { data, isLoading } = useGetBrandsQuery()
+	const rows = useMemo(() => toRows(data, brand => brand.brandId), [data])
+
+	return { rows, isLoading }
+}
+
+export const BRAND_KIND: ClassificationKind = {
+	resource: 'brands',
+	productFilter: 'brand',
+	productField: 'brandId',
+	listPath: fullPaths.BRANDS,
+	routeById: buildRoutePath.brandById,
+	listBreadcrumb: BreadCrumbItem.BRANDS,
+	entryBreadcrumb: BreadCrumbItem.BRAND,
+	seeAdd: SEE.brandsAdd,
+	seeDelete: SEE.brandsDelete,
+	texts: {
+		pageTitle: 'components.pageHeaders.classifications',
+		tab: 'components.pageHeaders.brands',
+		add: 'brand.add',
+		addError: 'brand.addError',
+		name: 'brand.list.name',
+		description: 'brand.list.description',
+		productCount: 'brand.list.productCount',
+		none: 'brand.noBrand',
+		delete: 'brand.deleteBrand',
+		deleteConfirm: 'brand.deleteBrandConfirm',
+		deleteSuccess: 'brand.deleteBrandSuccess',
+		deleteError: 'brand.deleteBrandError',
+		deleteSelected: 'brand.deleteSelected',
+		deleteSelectedConfirm: 'brand.deleteSelectedConfirm',
+		deleteSelectedSuccess: 'brand.deleteSelectedSuccess',
+		moveAction: 'brand.move.action',
+		moveTitle: 'brand.move.title',
+		moveHint: 'brand.move.hint',
+		moveTarget: 'brand.move.target',
+		moveConfirm: 'brand.move.confirm',
+		moveSuccess: 'brand.move.success',
+		movePartial: 'brand.move.partial',
+		moveError: 'brand.move.error',
+	},
+	useRows: useBrandRows,
+	useCreate: useCreateBrandMutation,
+}
+
+/** Tab order on the Classifications page. */
+export const CLASSIFICATION_KINDS = [CATEGORY_KIND, BRAND_KIND]

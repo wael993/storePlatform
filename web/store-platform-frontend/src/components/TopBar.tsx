@@ -345,10 +345,15 @@ const TopBar = ({
 	// 	}
 	// }
 
-	const isOnPath = (path: string) =>
-		location.pathname === path || location.pathname.startsWith(`${path}/`)
+	const isOnPath = (path: string, pathname = location.pathname) =>
+		pathname === path || pathname.startsWith(`${path}/`)
+	// the Brands tab lives under the Classifications nav item (RoutePaths.CATEGORIES)
+	const navPathname = isOnPath(RoutePaths.BRANDS)
+		? RoutePaths.CATEGORIES
+		: location.pathname
 	const activePath =
-		navItems.find(item => isOnPath(item.path))?.path ?? RoutePaths.ROOT
+		navItems.find(item => isOnPath(item.path, navPathname))?.path ??
+		RoutePaths.ROOT
 	const allowedPaths = new Set(navItems.map(item => item.path))
 	if (isSettingsVisible) allowedPaths.add(RoutePaths.SETTINGS)
 	const quickNavItems = quickNavPaths
@@ -414,7 +419,7 @@ const TopBar = ({
 						gap={2}
 					>
 						{quickNavItems.map(item => {
-							const isActive = isOnPath(item.path)
+							const isActive = isOnPath(item.path, navPathname)
 							const NavIcon = item.icon
 
 							return (

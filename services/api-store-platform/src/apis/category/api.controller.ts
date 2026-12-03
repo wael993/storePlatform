@@ -9,7 +9,10 @@ import { redisCache } from '../../shared/cache/redisCache'
 import { COLLECTION_NAMES } from '../../shared/general'
 import { SEE } from '../../shared/seeCatalog'
 import { ensureSeeIds } from '../../shared/seePermissions'
-import { renameRecord } from '../../shared/renameRecord'
+import {
+	renameRecord,
+	updateRecordDescription,
+} from '../../shared/renameRecord'
 import {
 	DeleteBlockReason,
 	stampDeleteAvailability,
@@ -203,6 +206,21 @@ export default class CategoryController {
 			idField: 'categoryId',
 			id: categoryId,
 			name,
+			requestContext,
+		})
+	}
+
+	public async updateCategoryDescription(
+		categoryId: string,
+		description: unknown,
+		requestContext: RequestContext,
+	): Promise<void> {
+		await ensureSeeIds(requestContext, [SEE.categoriesAdd])
+		await updateRecordDescription({
+			model: Category,
+			idField: 'categoryId',
+			id: categoryId,
+			description,
 			requestContext,
 		})
 	}

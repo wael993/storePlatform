@@ -113,7 +113,7 @@ const TenantLayout = () => {
 			? { label: 'Reports', path: RoutePaths.REPORTS }
 			: null,
 		isCategoriesEnabled && isTenantCategoriesEnabled && canSee(SEE.categories)
-			? { label: 'Categories', path: RoutePaths.CATEGORIES }
+			? { label: 'Classifications', path: RoutePaths.CATEGORIES }
 			: null,
 		isPartnersEnabled && isTenantPartnersEnabled && canSee(SEE.partners)
 			? { label: 'Partners', path: RoutePaths.PARTNERS }

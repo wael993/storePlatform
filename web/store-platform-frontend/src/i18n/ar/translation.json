@@ -383,7 +383,7 @@
 			"dashboardDescription": "نظرة عامة على مؤشرات النشاط والأداء.",
 			"suppliersDescription": "دليل الموردين والتفاصيل.",
 			"customersDescription": "دليل الزبائن والتفاصيل.",
-			"categoriesDescription": "دليل فئات المنتجات.",
+			"categoriesDescription": "الفئات والعلامات التجارية للمنتجات.",
 			"partnersDescription": "دليل الشركاء والتفاصيل.",
 			"projectsDescription": "دليل المشاريع والتفاصيل.",
 			"inventoryDescription": "تتبع المخزون والمستودعات.",
@@ -599,7 +599,7 @@
 				"dashboard_online_click": " النقر على المدفوعات الإلكترونية",
 				"dashboard_cashTotal": " رؤية إجمالي النقد",
 				"dashboard_cashTotal_click": " النقر على إجمالي النقد",
-				"categories": " صفحة الفئات",
+				"categories": "صفحة التصنيفات",
 				"categories_add": "يمكن إضافة فئات",
 				"categories_delete": "يمكن حذف الفئات",
 				"brands_add": "يمكن إضافة العلامات التجارية وإعادة تسميتها",
@@ -724,7 +724,6 @@
 		"list": {
 			"name": "اسم الفئة",
 			"description": "الوصف",
-			"createdAt": "تاريخ الإنشاء",
 			"productCount": "المنتجات"
 		},
 		"deleteCategory": "حذف الفئة",
@@ -740,6 +739,34 @@
 			"title": "النقل إلى فئة أخرى",
 			"hint": "سيتم نقل {{count}} من المنتجات المحددة إلى الفئة الجديدة. المخزون والأسعار والسجل تبقى كما هي.",
 			"target": "الفئة الجديدة",
+			"confirm": "نقل",
+			"success": "تم نقل {{count}} من المنتجات.",
+			"partial": "تم نقل {{count}} من المنتجات. لم يتم نقل: {{blocked}}",
+			"error": "تعذر نقل المنتجات المحددة."
+		},
+		"addError": "تعذر إضافة الفئة."
+	},
+	"brand": {
+		"add": "إضافة علامة تجارية",
+		"addError": "تعذر إضافة العلامة التجارية.",
+		"list": {
+			"name": "اسم العلامة التجارية",
+			"description": "الوصف",
+			"productCount": "المنتجات"
+		},
+		"deleteBrand": "حذف العلامة التجارية",
+		"deleteBrandConfirm": "سيتم حذف هذه العلامة التجارية نهائياً. لا يمكن التراجع عن ذلك.",
+		"deleteBrandSuccess": "تم حذف العلامة التجارية.",
+		"deleteBrandError": "تعذر حذف هذه العلامة التجارية.",
+		"deleteSelected": "حذف العلامات التجارية المحددة",
+		"deleteSelectedConfirm": "سيتم حذف {{count}} من العلامات التجارية نهائياً. لا يمكن التراجع عن ذلك.",
+		"deleteSelectedSuccess": "تم حذف {{count}} من العلامات التجارية.",
+		"noBrand": "بدون علامة تجارية",
+		"move": {
+			"action": "نقل إلى علامة تجارية…",
+			"title": "النقل إلى علامة تجارية أخرى",
+			"hint": "سيتم نقل {{count}} من المنتجات المحددة إلى العلامة التجارية الجديدة. المخزون والأسعار والسجل تبقى كما هي.",
+			"target": "العلامة التجارية الجديدة",
 			"confirm": "نقل",
 			"success": "تم نقل {{count}} من المنتجات.",
 			"partial": "تم نقل {{count}} من المنتجات. لم يتم نقل: {{blocked}}",
@@ -1121,6 +1148,8 @@
 			"users": "المستخدمون",
 			"customers": "الزبائن",
 			"categories": "الفئات",
+			"classifications": "التصنيفات",
+			"brands": "العلامات التجارية",
 			"suppliers": "الموردون",
 			"partners": "الشركاء",
 			"partner": "الشريك",
@@ -1733,7 +1762,8 @@
 		"paymentEntry": "حركة دفع",
 		"receiptEntry": "حركة قبض",
 		"expenseEntry": "حركة نفقات",
-		"date": "التاريخ"
+		"date": "التاريخ",
+		"descriptionSaveFailed": "تعذر حفظ الوصف."
 	},
 	"deleteBlock": {
 		"offline": "الحذف متاح عند الاتصال بالإنترنت.",

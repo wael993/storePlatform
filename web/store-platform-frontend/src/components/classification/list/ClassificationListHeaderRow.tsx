@@ -7,8 +7,8 @@ import {
 } from '../../list/shared/globalEnums'
 import { useResources } from '../../../shared/hooks/useResources'
 import { useSee } from '../../../shared/hooks/useSee'
-import { SEE } from '../../../shared/seeFlags'
 import type { ClassificationKind } from '../classificationKinds'
+import { useCanOpenProducts } from '../useCanOpenProducts'
 import TableSort from '../../common/CustomTableSort'
 import { CLASSIFICATION_LIST_WIDTHS_MAP_IN_REM } from '../../list/shared/constants'
 import { isTruthy } from '../../list/shared/utils'
@@ -72,6 +72,7 @@ const ClassificationListHeaderRow = ({
 	const { isActionAllowed } = useResources()
 	const { canSee } = useSee()
 	const showCheckbox = canSee(kind.seeDelete)
+	const canOpenProducts = useCanOpenProducts()
 
 	const handleSort = (
 		sortingCell: ClassificationSortHeaderKey,
@@ -113,7 +114,7 @@ const ClassificationListHeaderRow = ({
 			sortKey: ClassificationSortHeaderKey.DESCRIPTION,
 		},
 
-		...(canSee(SEE.products)
+		...(canOpenProducts
 			? [
 					{
 						label: t(kind.texts.productCount),
@@ -122,13 +123,6 @@ const ClassificationListHeaderRow = ({
 					},
 				]
 			: []),
-		{
-			label: t(kind.texts.createdAt),
-			width: CLASSIFICATION_LIST_WIDTHS_MAP_IN_REM.CREATED_AT,
-			sortKey: ClassificationSortHeaderKey.CREATED_AT,
-			align: 'right' as const,
-		},
-
 		{
 			label: null,
 			width: CLASSIFICATION_LIST_WIDTHS_MAP_IN_REM.STICKY_RIGHT,
@@ -189,14 +183,7 @@ const ClassificationListHeaderRow = ({
 						onMouseEnter={() => setHoveredIndex(index)}
 						onMouseLeave={() => setHoveredIndex(null)}
 					>
-						<Flex
-							alignItems={'center'}
-							justifyContent={header.align === 'right' ? 'flex-end' : undefined}
-							sx={{
-								...styles.tableHeaderText,
-								...(header.align === 'right' ? { paddingRight: '1.5rem' } : {}),
-							}}
-						>
+						<Flex alignItems={'center'} sx={styles.tableHeaderText}>
 							<Text sx={styles.tableHeaderText}>{header.label}</Text>
 							{(hoveredIndex === index || sortField === header.sortKey) &&
 								header.sortKey && (

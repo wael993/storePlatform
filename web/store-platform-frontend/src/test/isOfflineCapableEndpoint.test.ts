@@ -26,6 +26,8 @@ describe('isOfflineCapableEndpoint', () => {
 		expect(isOfflineCapableEndpoint('partners/p1/name')).toBe(false)
 		expect(isOfflineCapableEndpoint('categories/k1/name')).toBe(false)
 		expect(isOfflineCapableEndpoint('brands/b1/name')).toBe(false)
+		expect(isOfflineCapableEndpoint('categories/k1/description')).toBe(false)
+		expect(isOfflineCapableEndpoint('brands/b1/description')).toBe(false)
 		expect(isOfflineCapableEndpoint('customers/c1')).toBe(true)
 	})
 })

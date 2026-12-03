@@ -38,7 +38,10 @@ import PartnerPage from './components/partner/PartnerPage'
 import CustomerModal from './components/customer/CustomerModal'
 import ClassificationPage from './components/classification/ClassificationPage'
 import ClassificationProductsPage from './components/classification/ClassificationProductsPage'
-import { CATEGORY_KIND } from './components/classification/classificationKinds'
+import {
+	BRAND_KIND,
+	CATEGORY_KIND,
+} from './components/classification/classificationKinds'
 import SupplierModal from './components/supplier/SupplierModal'
 import PartnerModal from './components/partner/PartnerModal'
 import ProductModal from './components/product/ProductModal'
@@ -217,24 +220,61 @@ const App = () => {
 								<>
 									<Route
 										path={RoutePaths.CATEGORIES}
-										element={<ClassificationPage kind={CATEGORY_KIND} />}
+										element={
+											// keyed per tab: /categories and /brands render the same page type
+											<ClassificationPage
+												key="categories"
+												kind={CATEGORY_KIND}
+											/>
+										}
 									/>
 									{isProductsEnabled &&
 										isTenantProductsEnabled &&
 										canSee(SEE.products) && (
-											<Route
-												path={RoutePaths.SINGLE_CATEGORY}
-												element={
-													<ClassificationProductsPage kind={CATEGORY_KIND} />
-												}
-											>
+											<>
 												<Route
-													path=":productId"
+													path={RoutePaths.SINGLE_CATEGORY}
 													element={
-														<ProductModal targetType={TargetType.PRODUCT} />
+														<ClassificationProductsPage
+															key="categories"
+															kind={CATEGORY_KIND}
+														/>
+													}
+												>
+													<Route
+														path=":productId"
+														element={
+															<ProductModal targetType={TargetType.PRODUCT} />
+														}
+													/>
+												</Route>
+												{/* brands are read with the products right */}
+												<Route
+													path={RoutePaths.BRANDS}
+													element={
+														<ClassificationPage
+															key="brands"
+															kind={BRAND_KIND}
+														/>
 													}
 												/>
-											</Route>
+												<Route
+													path={RoutePaths.SINGLE_BRAND}
+													element={
+														<ClassificationProductsPage
+															key="brands"
+															kind={BRAND_KIND}
+														/>
+													}
+												>
+													<Route
+														path=":productId"
+														element={
+															<ProductModal targetType={TargetType.PRODUCT} />
+														}
+													/>
+												</Route>
+											</>
 										)}
 								</>
 							)}

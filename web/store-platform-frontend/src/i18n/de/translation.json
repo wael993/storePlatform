@@ -377,7 +377,7 @@
 			"dashboardDescription": "Geschäftsübersicht mit KPIs und Aktivität.",
 			"suppliersDescription": "Lieferantenverzeichnis und Details.",
 			"customersDescription": "Kundenverzeichnis und Details.",
-			"categoriesDescription": "Produktkategorieverzeichnis.",
+			"categoriesDescription": "Produktkategorien und Marken.",
 			"partnersDescription": "Partnerverzeichnis und Details.",
 			"projectsDescription": "Projektverzeichnis und Details.",
 			"inventoryDescription": "Bestands- und Inventarverfolgung.",
@@ -593,7 +593,7 @@
 				"dashboard_online_click": "Online anklicken",
 				"dashboard_cashTotal": "Gesamtes Bargeld sehen",
 				"dashboard_cashTotal_click": "Gesamtes Bargeld anklicken",
-				"categories": "Kategorien sehen",
+				"categories": "Klassifizierungen sehen",
 				"categories_add": "Kategorien hinzufügen",
 				"categories_delete": "Kategorien löschen",
 				"brands_add": "Marken hinzufügen und umbenennen",
@@ -718,7 +718,6 @@
 		"list": {
 			"name": "Kategoriename",
 			"description": "Beschreibung",
-			"createdAt": "Erstellt am",
 			"productCount": "Produkte"
 		},
 		"deleteCategory": "Kategorie löschen",
@@ -734,6 +733,34 @@
 			"title": "In eine andere Kategorie verschieben",
 			"hint": "{{count}} ausgewählte Produkte erhalten die neue Kategorie. Bestand, Preise und Verlauf bleiben unverändert.",
 			"target": "Neue Kategorie",
+			"confirm": "Verschieben",
+			"success": "{{count}} Produkte verschoben.",
+			"partial": "{{count}} Produkte verschoben. Nicht verschoben: {{blocked}}",
+			"error": "Die ausgewählten Produkte konnten nicht verschoben werden."
+		},
+		"addError": "Die Kategorie konnte nicht hinzugefügt werden."
+	},
+	"brand": {
+		"add": "Marke hinzufügen",
+		"addError": "Die Marke konnte nicht hinzugefügt werden.",
+		"list": {
+			"name": "Markenname",
+			"description": "Beschreibung",
+			"productCount": "Produkte"
+		},
+		"deleteBrand": "Marke löschen",
+		"deleteBrandConfirm": "Diese Marke wird dauerhaft gelöscht. Dies kann nicht rückgängig gemacht werden.",
+		"deleteBrandSuccess": "Marke gelöscht.",
+		"deleteBrandError": "Diese Marke konnte nicht gelöscht werden.",
+		"deleteSelected": "Ausgewählte Marken löschen",
+		"deleteSelectedConfirm": "{{count}} Marken werden dauerhaft gelöscht. Dies kann nicht rückgängig gemacht werden.",
+		"deleteSelectedSuccess": "{{count}} Marken gelöscht.",
+		"noBrand": "Ohne Marke",
+		"move": {
+			"action": "Zu Marke verschieben…",
+			"title": "Zu einer anderen Marke verschieben",
+			"hint": "{{count}} ausgewählte Produkte erhalten die neue Marke. Bestand, Preise und Verlauf bleiben unverändert.",
+			"target": "Neue Marke",
 			"confirm": "Verschieben",
 			"success": "{{count}} Produkte verschoben.",
 			"partial": "{{count}} Produkte verschoben. Nicht verschoben: {{blocked}}",
@@ -1115,6 +1142,8 @@
 			"users": "Benutzer",
 			"customers": "Kunden",
 			"categories": "Kategorien",
+			"classifications": "Klassifizierungen",
+			"brands": "Marken",
 			"suppliers": "Lieferanten",
 			"partners": "Partner",
 			"partner": "Partner",
@@ -1727,7 +1756,8 @@
 		"paymentEntry": "Zahlungseintrag",
 		"receiptEntry": "Zahlungseingang",
 		"expenseEntry": "Ausgabeeintrag",
-		"date": "Datum"
+		"date": "Datum",
+		"descriptionSaveFailed": "Die Beschreibung konnte nicht gespeichert werden."
 	},
 	"deleteBlock": {
 		"offline": "Löschen ist nur online möglich.",

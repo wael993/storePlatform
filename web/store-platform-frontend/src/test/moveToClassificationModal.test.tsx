@@ -16,6 +16,14 @@ vi.mock('../api/apiStore', () => ({
 		],
 		isLoading: false,
 	}),
+	useCreateBrandMutation: () => [vi.fn(), { isLoading: false }],
+	useGetBrandsQuery: () => ({
+		data: [
+			{ brandId: 'acme', name: 'Acme' },
+			{ brandId: 'nova', name: 'Nova' },
+		],
+		isLoading: false,
+	}),
 }))
 
 vi.mock('../components/common/CustomToast', () => ({
@@ -42,22 +50,28 @@ vi.mock('../components/DropdownLabel', () => ({
 }))
 
 import MoveToClassificationModal from '../components/classification/MoveToClassificationModal'
-import { CATEGORY_KIND } from '../components/classification/classificationKinds'
+import {
+	BRAND_KIND,
+	CATEGORY_KIND,
+} from '../components/classification/classificationKinds'
 
 const products = [
 	{ productId: 'tea', name: 'Tea' },
 	{ productId: 'coffee', name: 'Coffee' },
 ] as Product[]
 
-const renderModal = (onClose = vi.fn()) => {
+const renderModal = (
+	onClose = vi.fn(),
+	{ kind, currentId } = { kind: CATEGORY_KIND, currentId: 'drinks' },
+) => {
 	render(
 		<ChakraProvider>
 			<MoveToClassificationModal
-				kind={CATEGORY_KIND}
+				kind={kind}
 				isOpen
 				onClose={onClose}
 				selectedProducts={products}
-				currentId="drinks"
+				currentId={currentId}
 			/>
 		</ChakraProvider>,
 	)
@@ -113,5 +127,22 @@ describe('move to category', () => {
 				description: '1 products moved. Not moved: Coffee: Product not found',
 			}),
 		)
+	})
+
+	it('on a brand page changes only the brand', async () => {
+		bulkEdit.mockReturnValue({
+			unwrap: () =>
+				Promise.resolve({ updated: ['tea', 'coffee'], blocked: [] }),
+		})
+		renderModal(vi.fn(), { kind: BRAND_KIND, currentId: 'acme' })
+
+		expect(screen.queryByRole('button', { name: 'Acme' })).toBeNull()
+		await userEvent.click(screen.getByRole('button', { name: 'Nova' }))
+		await userEvent.click(screen.getByRole('button', { name: 'Move' }))
+
+		expect(bulkEdit).toHaveBeenCalledWith({
+			productIds: ['tea', 'coffee'],
+			brandId: 'nova',
+		})
 	})
 })

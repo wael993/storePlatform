@@ -11,7 +11,7 @@
 | --- | --- | --- |
 | 1 | البداية: تسجيل الدخول، الصفحة الرئيسية، الشريط العلوي | [01-getting-started.md](01-getting-started.md) |
 | 2 | المستودعات والعملات والصناديق | [02-warehouses-currencies-cash.md](02-warehouses-currencies-cash.md) |
-| 3 | المنتجات والفئات واستيراد Excel ونقل المخزون | [03-products.md](03-products.md) |
+| 3 | المنتجات والتصنيفات (الفئات والعلامات التجارية) واستيراد Excel ونقل المخزون | [03-products.md](03-products.md) |
 | 4 | فواتير البيع | [04-selling-invoices.md](04-selling-invoices.md) |
 | 5 | فواتير الشراء والقراءة بالذكاء الاصطناعي | [05-buying-invoices.md](05-buying-invoices.md) |
 | 6 | السندات: قبض، دفع، نفقات، تحويل، صرافة | [06-entries.md](06-entries.md) |

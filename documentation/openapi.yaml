@@ -305,6 +305,46 @@ paths:
           $ref: '#/components/responses/Conflict'
         '500':
           $ref: '#/components/responses/InternalError'
+  /api/data/brands/{id}/description:
+    patch:
+      tags:
+        - MasterData
+      summary: Edit brand description
+      description: >-
+        Online only. Trims the text; an empty text or null clears the
+        description. Refuses anything that is not text. Needs the
+        `brands.add` permission.
+      operationId: patchApiDataBrandsIdDescription
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Brand id
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                description:
+                  type: string
+                  nullable: true
+      responses:
+        '204':
+          description: Saved
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /api/data/brands/{id}:
     get:
       tags:
@@ -1057,6 +1097,46 @@ paths:
       responses:
         '204':
           description: Renamed
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/data/categories/{id}/description:
+    patch:
+      tags:
+        - Categories
+      summary: Edit category description
+      description: >-
+        Online only. Trims the text; an empty text or null clears the
+        description. Refuses anything that is not text. Needs the
+        `categories.add` permission.
+      operationId: patchApiDataCategoriesIdDescription
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Category id
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                description:
+                  type: string
+                  nullable: true
+      responses:
+        '204':
+          description: Saved
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':

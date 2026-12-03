@@ -54,7 +54,6 @@ export enum PartnerSortHeaderKey {
 export enum ClassificationSortHeaderKey {
 	NAME = 'name',
 	DESCRIPTION = 'description',
-	CREATED_AT = 'createdAt',
 }
 
 export enum ProductState {

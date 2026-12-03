@@ -11,10 +11,10 @@ import ConfirmationDialog from '../../ConfirmationDialog'
 import {
 	useDeleteClassificationMutation,
 	useRenameClassificationMutation,
+	useUpdateClassificationDescriptionMutation,
 } from '../../../api/apiStore'
 import useCustomToast from '../../common/CustomToast'
 import { useSee } from '../../../shared/hooks/useSee'
-import { SEE } from '../../../shared/seeFlags'
 import type {
 	ClassificationKind,
 	ClassificationRow,
@@ -26,12 +26,14 @@ import {
 import { CLASSIFICATION_LIST_WIDTHS_MAP_IN_REM } from '../../list/shared/constants'
 import { hoverFocusActiveButtonStyles } from '../../../theme/styles'
 import { listStyles } from '../../../shared/styles'
-import { formatDate } from '../../../shared/dateUtils'
-import EditableNameCell from '../../list/EditableNameCell'
+import EditableNameCell, { nameFieldStyles } from '../../list/EditableNameCell'
 import OptionsPopover from '../../modals/OptionsPopover'
 import NotificationCircle from '../../NotificationCircle'
 import StateCircle from '../../StateCircle'
-import ClassificationProductCountLink from '../ClassificationProductCountLink'
+import EditableCellField from '../../list/EditableCellField'
+import { useIsOnline } from '../../../shared/hooks/useIsOnline'
+import { getApiErrorMessage } from '../../../offline/getApiErrorMessage'
+import { useProductCount } from '../useProductCount'
 
 const styles = {
 	tableRow: {
@@ -132,6 +134,34 @@ const ClassificationListItem = ({
 		useDeleteClassificationMutation()
 	const [renameRow, { isLoading: isRenaming }] =
 		useRenameClassificationMutation()
+	const [updateDescription, { isLoading: isSavingDescription }] =
+		useUpdateClassificationDescriptionMutation()
+	const isOnline = useIsOnline()
+	const {
+		canOpenProducts,
+		productCount,
+		isLoading: isCountLoading,
+	} = useProductCount(kind, row.id)
+
+	const saveDescription = async (editedDescription: string) => {
+		if (editedDescription.trim() === (row.description ?? '')) return
+
+		try {
+			await updateDescription({
+				resource: kind.resource,
+				id: row.id,
+				description: editedDescription,
+			}).unwrap()
+		} catch (error) {
+			showToast({
+				status: 'error',
+				description: getApiErrorMessage(
+					error,
+					t('common.descriptionSaveFailed'),
+				),
+			})
+		}
+	}
 
 	return (
 		<>
@@ -190,40 +220,37 @@ const ClassificationListItem = ({
 			</Td>
 			<Td sx={styles.tableRow}>
 				<Flex sx={styles.cellContentWrapper}>
-					<Skeleton isLoaded={!isLoading}>
-						<Text sx={{ ...styles.text, fontWeight: 500 }}>
-							{row.description ?? '-'}
-						</Text>
+					<Skeleton isLoaded={!isLoading} width="100%">
+						<EditableCellField
+							value={row.description ?? ''}
+							ariaLabel={t(kind.texts.description)}
+							onEdit={saveDescription}
+							isEditable={canSee(kind.seeAdd) && isOnline}
+							isLoading={isSavingDescription}
+							customStyles={nameFieldStyles}
+							inputHeight="1.85rem"
+							numberInputHeight="1.85rem"
+							fontColor="#1E1E1E"
+						>
+							{row.description ? undefined : (
+								<Text sx={{ ...styles.text, fontWeight: 500 }}>-</Text>
+							)}
+						</EditableCellField>
 					</Skeleton>
 				</Flex>
 			</Td>
 
-			{canSee(SEE.products) && (
+			{canOpenProducts && (
 				<Td sx={styles.tableRow}>
 					<Flex sx={styles.cellContentWrapper}>
-						<ClassificationProductCountLink kind={kind} id={row.id} />
+						<Skeleton isLoaded={!isLoading && !isCountLoading}>
+							<Text sx={{ ...styles.text, fontWeight: 500 }}>
+								{productCount}
+							</Text>
+						</Skeleton>
 					</Flex>
 				</Td>
 			)}
-			<Td sx={styles.tableRow}>
-				<Flex
-					sx={{
-						...styles.cellContentWrapper,
-						flexDirection: 'column',
-						justifyContent: 'center',
-						alignItems: 'start',
-					}}
-				>
-					<Skeleton isLoaded={!isLoading}>
-						<Text sx={styles.text}>
-							{row.createdAt ? formatDate(new Date(row.createdAt)) : ''}
-						</Text>
-						<Text sx={styles.text}>
-							{row.createdAt ? formatDate(new Date(row.createdAt)) : ''}
-						</Text>
-					</Skeleton>
-				</Flex>
-			</Td>
 
 			<Td sx={{ ...styles.tableRow, ...styles.rightStickyContainer, right: 1 }}>
 				<Flex sx={styles.rightStickyContainerContent}>

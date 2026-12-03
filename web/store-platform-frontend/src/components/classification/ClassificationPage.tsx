@@ -18,6 +18,8 @@ import {
 	VStack,
 } from '@chakra-ui/react'
 import { useState } from 'react'
+import { FiTag } from 'react-icons/fi'
+import { useNavigate } from 'react-router-dom'
 import { AddSquareIcon } from '../icons/AddSquare'
 import { useTranslation } from 'react-i18next'
 import { compareLanguage } from '../../shared/utils'
@@ -25,8 +27,11 @@ import { hoverFocusActiveButtonStyles } from '../../theme/styles'
 import { generateBreadcrumbs } from '../../shared/routes'
 import CustomBreadcrumb from '../CustomBreadcrumb'
 import ClassificationListWithActionBar from './list/ClassificationListWithActionBar'
-import ClassificationProductCountLink from './ClassificationProductCountLink'
+import { useProductCount } from './useProductCount'
 import type { ClassificationKind } from './classificationKinds'
+import ClassificationTabs from './ClassificationTabs'
+import useCustomToast from '../common/CustomToast'
+import { getApiErrorMessage } from '../../offline/getApiErrorMessage'
 import { NO_VALUE_FILTER } from 'store-domain'
 import { useSee } from '../../shared/hooks/useSee'
 
@@ -89,17 +94,28 @@ const ClassificationPage = ({ kind }: { kind: ClassificationKind }) => {
 	const { isArabic } = compareLanguage(i18n.language)
 	const { canSee } = useSee()
 	const { isOpen, onOpen, onClose } = useDisclosure()
+	const showToast = useCustomToast()
 
 	const { rows, isLoading: isRowsLoading } = kind.useRows()
 	const [createRow, { isLoading: isCreating }] = kind.useCreate()
+	const navigate = useNavigate()
+	const { canOpenProducts, productCount: productCountWithoutEntry } =
+		useProductCount(kind, NO_VALUE_FILTER)
 
 	const handleCreate = async () => {
-		await createRow({
-			name: formData.name.trim(),
-			description: formData.description.trim() || undefined,
-		}).unwrap()
-		setFormData({ name: '', description: '' })
-		onClose()
+		try {
+			await createRow({
+				name: formData.name.trim(),
+				description: formData.description.trim() || undefined,
+			}).unwrap()
+			setFormData({ name: '', description: '' })
+			onClose()
+		} catch (error) {
+			showToast({
+				status: 'error',
+				description: getApiErrorMessage(error, t(kind.texts.addError)),
+			})
+		}
 	}
 
 	return (
@@ -113,7 +129,7 @@ const ClassificationPage = ({ kind }: { kind: ClassificationKind }) => {
 
 			<HStack
 				justify="space-between"
-				mb={{ base: '1.5rem', md: '4rem' }}
+				mb={{ base: '1rem', md: '2rem' }}
 				flexWrap={{ base: 'wrap', md: 'nowrap' }}
 				gap={{ base: 3, md: 0 }}
 			>
@@ -131,16 +147,24 @@ const ClassificationPage = ({ kind }: { kind: ClassificationKind }) => {
 					</Button>
 				)}
 			</HStack>
+			<ClassificationTabs current={kind} />
 
 			{isRowsLoading && <Spinner />}
 			<Box sx={styles.divider} />
-			<Box paddingX="1rem" paddingY="0.75rem">
-				<ClassificationProductCountLink
-					kind={kind}
-					id={NO_VALUE_FILTER}
-					label={t(kind.texts.none)}
-				/>
-			</Box>
+			{canOpenProducts && (
+				<Box paddingX="1rem" paddingY="0.75rem">
+					<Button
+						leftIcon={<FiTag />}
+						onClick={() => navigate(kind.routeById(NO_VALUE_FILTER))}
+						sx={styles.addButton}
+						variant="ghost"
+					>
+						<Text sx={styles.addButtonText}>
+							{`${t(kind.texts.none)}: ${productCountWithoutEntry}`}
+						</Text>
+					</Button>
+				</Box>
+			)}
 
 			<ClassificationListWithActionBar
 				kind={kind}

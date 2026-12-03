@@ -428,6 +428,13 @@ export default class StoreRoutes extends PlatformValidator {
 			)
 
 		app
+			.route(`${baseRoute}/brands/:id/description`)
+			.patch(
+				this.authorizationValidator.bind(this),
+				this.patchBrandDescription.bind(this),
+			)
+
+		app
 			.route(`${baseRoute}/brands/:id`)
 			.get(this.authorizationValidator.bind(this), this.getBrand.bind(this))
 			.delete(
@@ -997,6 +1004,23 @@ export default class StoreRoutes extends PlatformValidator {
 			await this.productController.renameBrand(
 				request.params.id,
 				request.body?.name,
+				this.getRequestContext(request),
+			)
+
+			response.status(204).send()
+		} catch (error: unknown) {
+			this.handleBrandRouteError(error, response)
+		}
+	}
+
+	private async patchBrandDescription(
+		request: express.Request,
+		response: express.Response,
+	): Promise<void> {
+		try {
+			await this.productController.updateBrandDescription(
+				request.params.id,
+				request.body?.description,
 				this.getRequestContext(request),
 			)
 

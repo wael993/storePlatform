@@ -244,7 +244,7 @@ import {
 	findExpenseDeleteBlocks,
 	stampDeleteAvailability,
 } from '../shared/deleteBlock'
-import { renameRecord } from '../shared/renameRecord'
+import { renameRecord, updateRecordDescription } from '../shared/renameRecord'
 import { countProductsByField, findUsedGroupIds } from '../db/repos/products'
 import { redisCache } from '../shared/cache/redisCache'
 import {
@@ -5119,6 +5119,21 @@ export default class ProductController {
 			idField: 'brandId',
 			id: brandId,
 			name,
+			requestContext,
+		})
+	}
+
+	public async updateBrandDescription(
+		brandId: string,
+		description: unknown,
+		requestContext: RequestContext,
+	): Promise<void> {
+		await ensureSeeIds(requestContext, [SEE.brandsAdd])
+		await updateRecordDescription({
+			model: Brand,
+			idField: 'brandId',
+			id: brandId,
+			description,
 			requestContext,
 		})
 	}

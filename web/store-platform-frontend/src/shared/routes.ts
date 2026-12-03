@@ -22,6 +22,8 @@ export const RoutePaths = {
 	SINGLE_CUSTOMER: withBasePath('/customers/:customerId'),
 	CATEGORIES: withBasePath('/categories'),
 	SINGLE_CATEGORY: withBasePath('/categories/:id'),
+	BRANDS: withBasePath('/brands'),
+	SINGLE_BRAND: withBasePath('/brands/:id'),
 	SUPPLIERS: withBasePath('/suppliers'),
 	SINGLE_SUPPLIER: withBasePath('/suppliers/:supplierId'),
 	PARTNERS: withBasePath('/partners'),
@@ -49,6 +51,7 @@ export const buildRoutePath = {
 	productById: (productId: string) => withBasePath(`/products/${productId}`),
 	categoryById: (categoryId: string) =>
 		withBasePath(`/categories/${categoryId}`),
+	brandById: (brandId: string) => withBasePath(`/brands/${brandId}`),
 	customerById: (customerId: string) =>
 		withBasePath(`/customers/${customerId}`),
 	projectById: (projectId: string) => withBasePath(`/projects/${projectId}`),
@@ -71,6 +74,7 @@ export const fullPaths = {
 	PROJECTS: RoutePaths.PROJECTS,
 	CUSTOMERS: RoutePaths.CUSTOMERS,
 	CATEGORIES: RoutePaths.CATEGORIES,
+	BRANDS: RoutePaths.BRANDS,
 	SUPPLIERS: RoutePaths.SUPPLIERS,
 	PARTNERS: RoutePaths.PARTNERS,
 	USERS: RoutePaths.USERS,
@@ -99,7 +103,8 @@ export const routeLabelKeys = {
 	PROJECTS: 'components.pageHeaders.projects',
 	CUSTOMERS: 'components.pageHeaders.customers',
 	CUSTOMER: 'components.pageHeaders.customer',
-	CATEGORIES: 'components.pageHeaders.categories',
+	// the page holds the Categories and Brands tabs
+	CATEGORIES: 'components.pageHeaders.classifications',
 	SUPPLIERS: 'components.pageHeaders.suppliers',
 	SUPPLIER: 'components.pageHeaders.supplier',
 	PARTNERS: 'components.pageHeaders.partners',
@@ -131,6 +136,7 @@ export const getRouteLabel = (path: string, fallback = '') => {
 		[RoutePaths.PROJECTS]: routeLabelKeys.PROJECTS,
 		[RoutePaths.CUSTOMERS]: routeLabelKeys.CUSTOMERS,
 		[RoutePaths.CATEGORIES]: routeLabelKeys.CATEGORIES,
+		[RoutePaths.BRANDS]: routeLabelKeys.CATEGORIES,
 		[RoutePaths.SUPPLIERS]: routeLabelKeys.SUPPLIERS,
 		[RoutePaths.PARTNERS]: routeLabelKeys.PARTNERS,
 		[RoutePaths.USERS]: routeLabelKeys.USERS,
@@ -568,6 +574,40 @@ export const generateBreadcrumbs = (params?: BreadcrumbParams) => {
 			isCurrentPage: true,
 		},
 	]
+	const brands: BreadcrumbItem[] = [
+		{
+			id: 'store-platform',
+			name: t(routeLabelKeys.STORE_PLATFORM),
+			href: fullPaths.ROOT,
+			isCurrentPage: false,
+		},
+		{
+			id: 'brands',
+			name: t(routeLabelKeys.CATEGORIES),
+			href: fullPaths.BRANDS,
+			isCurrentPage: true,
+		},
+	]
+	const brand: BreadcrumbItem[] = [
+		{
+			id: 'store-platform',
+			name: t(routeLabelKeys.STORE_PLATFORM),
+			href: fullPaths.ROOT,
+			isCurrentPage: false,
+		},
+		{
+			id: 'brands',
+			name: t(routeLabelKeys.CATEGORIES),
+			href: fullPaths.BRANDS,
+			isCurrentPage: false,
+		},
+		{
+			id: 'brand',
+			name: name ?? '',
+			href: id ? buildRoutePath.brandById(id) : '',
+			isCurrentPage: true,
+		},
+	]
 	const product: BreadcrumbItem[] = [
 		{
 			id: 'store-platform',
@@ -648,6 +688,8 @@ export const generateBreadcrumbs = (params?: BreadcrumbParams) => {
 		customers,
 		categories,
 		category,
+		brands,
+		brand,
 		customer,
 		suppliers,
 		supplier,

@@ -14,6 +14,14 @@ interface RenameRecordInput {
 	requestContext: RequestContext
 }
 
+const updatedByOf = (requestContext: RequestContext) => ({
+	_id: requestContext.userId as string,
+	displayName:
+		`${requestContext.user?.firstName ?? ''} ${requestContext.user?.lastName ?? ''}`.trim(),
+	role: requestContext.user?.role ?? requestContext.role,
+	updatedAt: new Date(),
+})
+
 const escapeRegex = (value: string): string =>
 	value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
@@ -59,13 +67,57 @@ export const renameRecord = async ({
 		{
 			$set: {
 				name: newName,
-				updatedBy: {
-					_id: requestContext.userId as string,
-					displayName:
-						`${requestContext.user?.firstName ?? ''} ${requestContext.user?.lastName ?? ''}`.trim(),
-					role: requestContext.user?.role ?? requestContext.role,
-					updatedAt: new Date(),
-				},
+				updatedBy: updatedByOf(requestContext),
+			},
+		},
+	)
+
+	if (!updated) {
+		throw new BusinessLogicError(
+			ERROR_CODES.DOCUMENTS.DOCUMENT_UPDATE_ERROR,
+			'Record not found.',
+		)
+	}
+
+	await redisCache.invalidate(tenantId)
+}
+
+interface UpdateDescriptionInput {
+	model: Model
+	idField: 'categoryId' | 'brandId'
+	id: string
+	description: unknown
+	requestContext: RequestContext
+}
+
+/**
+ * Sets the description of a category or brand, same rules as create: trimmed, empty = no description.
+ * The caller checks the SEE permission first.
+ */
+export const updateRecordDescription = async ({
+	model,
+	idField,
+	id,
+	description,
+	requestContext,
+}: UpdateDescriptionInput): Promise<void> => {
+	if (description != null && typeof description !== 'string') {
+		throw new BusinessLogicError(
+			ERROR_CODES.BUSINESS_LOGIC.GENERAL_BUSINESS_LOGIC_ERROR,
+			'Description must be text.',
+		)
+	}
+
+	const { tenantId } = getTenantContext(requestContext)
+	const updated = await pgFindOneAndUpdate(
+		model,
+		tenantId,
+		{ [idField]: id },
+		{
+			$set: {
+				// null clears the column
+				description: description?.trim() || null,
+				updatedBy: updatedByOf(requestContext),
 			},
 		},
 	)

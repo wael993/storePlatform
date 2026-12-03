@@ -15,11 +15,11 @@ import {
 } from '@chakra-ui/react'
 import React from 'react'
 import { useTranslation } from 'react-i18next'
-import { formatDate } from '../../../shared/dateUtils'
+import { useNavigate } from 'react-router-dom'
 import { compareLanguage, withNoValueFallback } from '../../../shared/utils'
 import NotificationCircle from '../../NotificationCircle'
 import StateCircle from '../../StateCircle'
-import ClassificationProductCountLink from '../ClassificationProductCountLink'
+import { useProductCount } from '../useProductCount'
 import type {
 	ClassificationKind,
 	ClassificationRow,
@@ -29,7 +29,6 @@ import ConfirmationDialog from '../../ConfirmationDialog'
 import { useDeleteClassificationMutation } from '../../../api/apiStore'
 import useCustomToast from '../../common/CustomToast'
 import { useSee } from '../../../shared/hooks/useSee'
-import { SEE } from '../../../shared/seeFlags'
 import {
 	deleteErrorDescription,
 	useMasterDelete,
@@ -113,6 +112,16 @@ const ClassificationListItemMobil = ({
 	} = useDisclosure()
 	const [deleteRow, { isLoading: isDeleting }] =
 		useDeleteClassificationMutation()
+	const navigate = useNavigate()
+	const { canOpenProducts, productCount } = useProductCount(kind, row.id)
+
+	/** A tap on the name or description opens the products, like a product row opens its product. */
+	const openProducts = (event: React.MouseEvent<HTMLDivElement>) => {
+		if (!canOpenProducts) return
+		event.stopPropagation()
+		if (isLoading) return
+		navigate(kind.routeById(row.id))
+	}
 
 	return (
 		<>
@@ -142,7 +151,10 @@ const ClassificationListItemMobil = ({
 									</Box>
 								) : null}
 
-								<Box sx={{ ...styles.listItemGridItem, flex: 1 }}>
+								<Box
+									sx={{ ...styles.listItemGridItem, flex: 1 }}
+									onClick={openProducts}
+								>
 									<Text sx={styles.titleText}>{t(kind.texts.name)}</Text>
 									<Skeleton isLoaded={!isLoading}>
 										<Text sx={styles.valueText}>
@@ -151,7 +163,10 @@ const ClassificationListItemMobil = ({
 									</Skeleton>
 								</Box>
 
-								<Box sx={{ ...styles.listItemGridItem, flex: 1 }}>
+								<Box
+									sx={{ ...styles.listItemGridItem, flex: 1 }}
+									onClick={openProducts}
+								>
 									<Text sx={styles.titleText}>{t(kind.texts.description)}</Text>
 									<Skeleton isLoaded={!isLoading}>
 										<Text sx={styles.valueText}>
@@ -170,20 +185,14 @@ const ClassificationListItemMobil = ({
 						paddingRight={isArabic ? 16 : 0}
 					>
 						<Grid templateColumns="repeat(2, 1fr)" gap="6">
-							<GridItem sx={styles.listItemGridItem}>
-								<Text sx={styles.titleText}>{t(kind.texts.createdAt)}</Text>
-								<Skeleton isLoaded={!isLoading}>
-									<Text sx={styles.valueText}>
-										{row.createdAt ? formatDate(new Date(row.createdAt)) : '-'}
-									</Text>
-								</Skeleton>
-							</GridItem>
-							{canSee(SEE.products) && (
+							{canOpenProducts && (
 								<GridItem sx={styles.listItemGridItem}>
 									<Text sx={styles.titleText}>
 										{t(kind.texts.productCount)}
 									</Text>
-									<ClassificationProductCountLink kind={kind} id={row.id} />
+									<Skeleton isLoaded={!isLoading}>
+										<Text sx={styles.valueText}>{productCount}</Text>
+									</Skeleton>
 								</GridItem>
 							)}
 						</Grid>

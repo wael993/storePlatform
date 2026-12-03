@@ -1,5 +1,7 @@
 import { Tr } from '@chakra-ui/react'
-import { useState } from 'react'
+import { type MouseEvent, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { useCanOpenProducts } from '../useCanOpenProducts'
 import ClassificationListItem from './ClassificationListItem'
 import type {
 	ClassificationKind,
@@ -24,10 +26,22 @@ const ClassificationListRow = ({
 	isLoading,
 }: ClassificationListRowProps) => {
 	const [isHovered, setIsHovered] = useState(false)
+	const navigate = useNavigate()
+	const canOpenProducts = useCanOpenProducts()
 	const styles: StylesObject = {
 		row: {
 			backgroundColor: isHovered ? '#F9F9F9' : '#FFFFFF',
+			cursor: canOpenProducts ? 'pointer' : 'default',
 		},
+	}
+
+	/** Opens the row's products, like a product row opens its product. */
+	const openProducts = (event: MouseEvent<HTMLTableRowElement>) => {
+		// clicks in the delete menu / dialog bubble here through their portal: they are not inside the row
+		if (!event.currentTarget.contains(event.target as Node)) return
+		if (!canOpenProducts || isLoading) return
+
+		navigate(kind.routeById(row.id))
 	}
 
 	return (
@@ -36,6 +50,7 @@ const ClassificationListRow = ({
 			sx={styles.row}
 			onMouseEnter={() => setIsHovered(true)}
 			onMouseLeave={() => setIsHovered(false)}
+			onClick={openProducts}
 		>
 			<ClassificationListItem
 				key={row.id}

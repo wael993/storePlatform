@@ -147,9 +147,17 @@ get them until the owner ticks them, which is the safe default. Add both to the 
   (`brandSee.test.ts`). Arabic lesson `13-users-permissions.md` mentions them. The `SEE.categories` label
   ("Can see Categories page") changes with the page name in step 4.
 
+- **Step 4 done (2026-12-03):** `BRAND_KIND` + `CLASSIFICATION_KINDS` in `classificationKinds.ts`; tab bar
+  `ClassificationTabs` (tabs are the routes `/categories`, `/brands`; Brands only with `useCanOpenProducts`). Routes
+  `/brands`, `/brands/:id` (+ `:productId` → `ProductModal`), keyed per tab so the shared page never keeps state across
+  tabs. Page name "Classifications" via `components.pageHeaders.classifications` (nav, breadcrumbs, tenant page list,
+  role label); the side menu highlights it on `/brands` too (`TopBar` `navPathname`). Adding a category or brand now
+  shows an error toast instead of failing silently. Tests: `classificationTabs.test.tsx`, brand case in
+  `moveToClassificationModal.test.tsx`. Arabic lessons 01, 03, 13 and the README use «التصنيفات».
+
 ## Done when
 
-- [ ] Step 1 merged with Categories unchanged.
-- [ ] Brands can be listed, renamed, deleted when unused, and their products seen and moved, online (move also offline).
-- [ ] Rename/delete refused on the server without the new rights.
-- [ ] Docs above updated; ticket deleted.
+- [x] Step 1 merged with Categories unchanged.
+- [x] Brands can be listed, renamed, deleted when unused, and their products seen and moved, online (move also offline).
+- [x] Rename/delete refused on the server without the new rights.
+- [x] Docs above updated. - [ ] Ticket deleted (once shipped).

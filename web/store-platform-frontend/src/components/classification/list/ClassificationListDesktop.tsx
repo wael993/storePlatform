@@ -11,7 +11,6 @@ import React, {
 import { TableVirtuoso } from 'react-virtuoso'
 import DraggableScrollContainer from '../../common/DraggableScrollContainer'
 import {
-	compareDatesForSorting,
 	compareStringsForSorting,
 	getTableWidth,
 } from '../../list/shared/utils'
@@ -41,7 +40,6 @@ const skeletonRow: ClassificationRow = {
 	id: 'skeleton-id-2',
 	name: 'dummy-2',
 	description: 'dummy description',
-	createdAt: '2024-01-01T00:00:00.000Z',
 }
 
 const styles: StylesObject = {
@@ -188,9 +186,6 @@ const ClassificationListDesktop = memo(
 							b.description,
 							sortOrder,
 						)
-					}
-					case ClassificationSortHeaderKey.CREATED_AT: {
-						return compareDatesForSorting(a.createdAt, b.createdAt, sortOrder)
 					}
 					default:
 						return 0

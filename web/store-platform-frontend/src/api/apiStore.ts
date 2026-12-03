@@ -1184,6 +1184,18 @@ const getQuery = (
 			invalidatesTags: (_result, _error, { resource }) => [resource],
 		}),
 
+		updateClassificationDescription: builder.mutation<
+			void,
+			{ resource: ClassificationResource; id: string; description: string }
+		>({
+			query: ({ resource, id, description }) => ({
+				url: `${resource}/${id}/description`,
+				method: 'PATCH',
+				body: { description },
+			}),
+			invalidatesTags: (_result, _error, { resource }) => [resource],
+		}),
+
 		deleteClassification: builder.mutation<
 			void,
 			{ resource: ClassificationResource; id: string }
@@ -3443,6 +3455,7 @@ export const {
 	useRenameSupplierMutation,
 	useRenamePartnerMutation,
 	useRenameClassificationMutation,
+	useUpdateClassificationDescriptionMutation,
 	useRenameProjectMutation,
 	useGetCategoriesQuery,
 	useGetProductCountsQuery,

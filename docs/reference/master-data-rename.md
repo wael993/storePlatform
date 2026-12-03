@@ -43,3 +43,12 @@ has its own path so it can never touch money fields.
   otherwise be queued as a customer/supplier update).
 - A refused name (HTTP 422: empty or already in use) shows `common.renameRefused`; any other
   failure (network, server) shows `common.renameFailed`. Both keep the old name.
+
+## Description (categories, brands)
+
+`PATCH /api/data/categories/:id/description` and `PATCH /api/data/brands/:id/description`
+`{ description }`, same permission as the rename (`categories.add` / `brands.add`).
+Online only, like the rename (`isOfflineCapableEndpoint` returns `false` for
+`(categories|brands)/:id/description`). The text is trimmed; an empty text or `null`
+clears it; anything that is not text is refused. Code: `updateRecordDescription` in
+`shared/renameRecord.ts`. A failed save shows `common.descriptionSaveFailed` and keeps the old text.

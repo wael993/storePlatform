@@ -113,6 +113,13 @@ export default class CategoryRoutes {
 			)
 
 		app
+			.route(`${baseRoute}/categories/:id/description`)
+			.patch(
+				this.authorizationValidator.bind(this),
+				this.patchCategoryDescription.bind(this),
+			)
+
+		app
 			.route(`${baseRoute}/categories/:id`)
 			.get(this.authorizationValidator.bind(this), this.getCategory.bind(this))
 			.delete(
@@ -199,6 +206,25 @@ export default class CategoryRoutes {
 			await this.categoryController.renameCategory(
 				request.params.id,
 				request.body?.name,
+				requestContext,
+			)
+
+			response.status(204).send()
+		} catch (error: unknown) {
+			this.handleRouteError(error, 409, response)
+		}
+	}
+
+	private async patchCategoryDescription(
+		request: CategoryHttpRequest,
+		response: express.Response,
+	): Promise<void> {
+		const requestContext = this.getRequestContext(request)
+
+		try {
+			await this.categoryController.updateCategoryDescription(
+				request.params.id,
+				request.body?.description,
 				requestContext,
 			)
 
