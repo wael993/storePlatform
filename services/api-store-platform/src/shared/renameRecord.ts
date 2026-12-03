@@ -33,18 +33,18 @@ const escapeRegex = (value: string): string =>
 	value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
 /**
- * Renames one master record (customer, supplier, partner, category, brand).
- * Invoices and daily actions keep the name they snapshotted at create.
- * The caller checks the SEE permission first.
+ * The trimmed new name, refused when empty or when another record of the tenant has it
+ * (case-insensitive, same rule as create). Every path that changes a name uses it.
  */
-export const renameRecord = async ({
+export const requireFreeName = async ({
 	model,
 	idField,
 	id,
 	name,
-	requestContext,
-}: RenameRecordInput): Promise<void> => {
-	const { tenantId } = getTenantContext(requestContext)
+	tenantId,
+}: Omit<RenameRecordInput, 'requestContext'> & {
+	tenantId: string
+}): Promise<string> => {
 	const newName = typeof name === 'string' ? name.trim() : ''
 
 	if (!newName) {
@@ -54,7 +54,6 @@ export const renameRecord = async ({
 		)
 	}
 
-	// Same case-insensitive uniqueness rule as create, ignoring the record itself.
 	const duplicate = await pgFindOne(model, tenantId, {
 		[idField]: { $ne: id },
 		name: new RegExp(`^${escapeRegex(newName)}$`, 'i'),
@@ -66,6 +65,24 @@ export const renameRecord = async ({
 			'Name already exists in this tenant.',
 		)
 	}
+
+	return newName
+}
+
+/**
+ * Renames one master record (customer, supplier, partner, category, brand, unit, expense type).
+ * Invoices and daily actions keep the name they snapshotted at create.
+ * The caller checks the SEE permission first.
+ */
+export const renameRecord = async ({
+	model,
+	idField,
+	id,
+	name,
+	requestContext,
+}: RenameRecordInput): Promise<void> => {
+	const { tenantId } = getTenantContext(requestContext)
+	const newName = await requireFreeName({ model, idField, id, name, tenantId })
 
 	const updated = await pgFindOneAndUpdate(
 		model,

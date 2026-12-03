@@ -7686,7 +7686,7 @@ paths:
                   type: string
                 shopCode:
                   type: string
-                  pattern: '^[a-z0-9-]{3,30}$'
+                  pattern: '^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]$'
                 password:
                   type: string
                   description: Same rules as Add tenant.

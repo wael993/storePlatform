@@ -1959,7 +1959,7 @@
 		"deleteFailed": "Der Demo-Shop konnte nicht gelöscht werden.",
 		"validation": {
 			"nameRequired": "Shop-Name ist erforderlich.",
-			"shopCode": "3 bis 30 Zeichen: a–z, 0–9 und -.",
+			"shopCode": "3 bis 30 Zeichen: a–z, 0–9 und -, nicht am Anfang oder Ende.",
 			"endsOnAfterToday": "Das Enddatum muss nach heute liegen."
 		},
 		"shopTypes": {

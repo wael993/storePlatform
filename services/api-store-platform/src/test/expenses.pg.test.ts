@@ -157,6 +157,22 @@ describe.skipIf(!enabled)('expenses (Postgres)', () => {
 		expect(rent?.internalCode).toBe('RENT')
 	})
 
+	it('refuses a patch that gives an expense type a name another one has', async () => {
+		const tenantId = await seedTenant()
+
+		await expect(
+			productController.patchExpense(
+				'water',
+				{ name: ' power ' },
+				ownerOf(tenantId),
+			),
+		).rejects.toThrow('Name already exists in this tenant.')
+
+		expect(
+			(await pgFindOne(Expense, tenantId, { expenseId: 'water' }))?.name,
+		).toBe('Water')
+	})
+
 	it('changes the internal code when the patch sends one', async () => {
 		const tenantId = await seedTenant()
 

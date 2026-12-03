@@ -247,7 +247,11 @@ import {
 	findExpenseDeleteBlocks,
 	stampDeleteAvailability,
 } from '../shared/deleteBlock'
-import { renameRecord, updateRecordDescription } from '../shared/renameRecord'
+import {
+	renameRecord,
+	requireFreeName,
+	updateRecordDescription,
+} from '../shared/renameRecord'
 import {
 	countProductsByField,
 	findUsedGroupIds,
@@ -519,8 +523,8 @@ export default class ProductController {
 			(await canSeeResource(requestContext, COLLECTION_NAMES.SUPPLIERS))
 				? loadPartyNames(requestContext, 'supplier')
 				: emptyNamed,
-			this.getBrands(requestContext),
-			this.getUnits(requestContext),
+			this.loadBrands(requestContext),
+			this.loadUnits(requestContext),
 			this.getShelves(requestContext),
 			this.getWarehouses(requestContext),
 		])
@@ -1479,7 +1483,7 @@ export default class ProductController {
 					: Promise.resolve({
 							data: [] as Array<{ categoryId: string; name: string }>,
 						}),
-				this.getBrands(requestContext),
+				this.loadBrands(requestContext),
 				canAccessSupplierFilter
 					? loadPartyNames(requestContext, 'supplier')
 					: Promise.resolve({
@@ -4790,14 +4794,27 @@ export default class ProductController {
 			},
 		}
 
+		const expenseFilter = {
+			$or: [{ expenseId }, { _id: expenseId }, { internalCode: expenseId }],
+		}
+
+		// same name rule as `PATCH /expenses/:id/name`, also for a queued offline edit
 		if (requestBody.name !== undefined) {
-			updateData.name = requestBody.name
+			const existing = await pgFindOne(Expense, tenantId, expenseFilter)
+
+			updateData.name = await requireFreeName({
+				model: Expense,
+				idField: 'expenseId',
+				id: String(existing?.expenseId ?? expenseId),
+				name: requestBody.name,
+				tenantId,
+			})
 		}
 
 		const updated = await pgFindOneAndUpdate(
 			Expense,
 			tenantId,
-			{ $or: [{ expenseId }, { _id: expenseId }, { internalCode: expenseId }] },
+			expenseFilter,
 			{ $set: updateData },
 			{ new: true },
 		)
@@ -5096,11 +5113,13 @@ export default class ProductController {
 		}
 	}
 
-	public async getUnits(
+	/** The cached list without delete flags: enough for the name lookups on every product read. */
+	private async loadUnits(
 		requestContext: RequestContext,
 	): Promise<UnitsResponse> {
 		const tenantId = this.getTenantId(requestContext)
-		const response = await redisCache.readThrough(
+
+		return redisCache.readThrough(
 			redisCache.buildUnitListKey(tenantId),
 			tenantId,
 			async (): Promise<UnitsResponse> => {
@@ -5117,6 +5136,13 @@ export default class ProductController {
 				}
 			},
 		)
+	}
+
+	public async getUnits(
+		requestContext: RequestContext,
+	): Promise<UnitsResponse> {
+		const tenantId = this.getTenantId(requestContext)
+		const response = await this.loadUnits(requestContext)
 
 		// outside the cache: product writes do not invalidate it
 		return {
@@ -5330,11 +5356,13 @@ export default class ProductController {
 		}
 	}
 
-	public async getBrands(
+	/** The cached list without delete flags: enough for the name lookups on every product read. */
+	private async loadBrands(
 		requestContext: RequestContext,
 	): Promise<BrandsResponse> {
 		const tenantId = this.getTenantId(requestContext)
-		const response = await redisCache.readThrough(
+
+		return redisCache.readThrough(
 			redisCache.buildBrandListKey(tenantId),
 			tenantId,
 			async (): Promise<BrandsResponse> => {
@@ -5355,6 +5383,13 @@ export default class ProductController {
 				}
 			},
 		)
+	}
+
+	public async getBrands(
+		requestContext: RequestContext,
+	): Promise<BrandsResponse> {
+		const tenantId = this.getTenantId(requestContext)
+		const response = await this.loadBrands(requestContext)
 
 		// outside the cache: product writes do not invalidate it
 		return {

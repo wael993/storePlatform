@@ -19,6 +19,7 @@ import { storeApi } from '../api/apiStore'
 import { offlineDb, setSyncMeta, SYNC_META_KEYS } from '../offline/db'
 import { handleOfflineQuery } from '../offline/localHandlers'
 import { setWarehouseScopeIds } from '../shared/warehouseScope'
+import { setCredentials } from '../store/user/reducer'
 import { createTestStore } from './createTestStore'
 
 const addProduct = async (
@@ -171,8 +172,22 @@ describe('offline category products', () => {
 			await handleOfflineQuery({ url: 'expenses/entry-counts', method: 'GET' }),
 		).toEqual({ data: { data: [{ expenseId: 'rent', count: 2 }] } })
 
-		// the same query the expense type page runs
-		const entries = await createTestStore().dispatch(
+		// the same query the expense type page runs, right after a page load: the scope is only
+		// saved for the user, not yet in memory
+		window.localStorage.setItem(
+			'store-platform-warehouse-scope:v2:tenant-1:u1',
+			JSON.stringify(['w1']),
+		)
+		setWarehouseScopeIds([])
+		const store = createTestStore()
+		store.dispatch(
+			setCredentials({
+				accessToken: 'token',
+				tenantId: 'tenant-1',
+				userId: 'u1',
+			} as never),
+		)
+		const entries = await store.dispatch(
 			storeApi.endpoints.getDailyActions.initiate({
 				expense: ['rent', 'RENT'],
 			}),

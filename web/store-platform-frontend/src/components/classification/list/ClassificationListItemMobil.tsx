@@ -142,6 +142,8 @@ const ClassificationListItemMobil = ({
 											width: '1.5rem',
 											flex: '0 0 auto',
 										}}
+										// the row header is a button: selecting must not also open or close the row
+										onClick={event => event.stopPropagation()}
 									>
 										<Skeleton isLoaded={!isLoading}>
 											<Checkbox

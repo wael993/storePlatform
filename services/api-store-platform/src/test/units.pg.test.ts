@@ -227,6 +227,30 @@ describe.skipIf(!enabled)('units (Postgres)', () => {
 		expect(await productIdsFor(['kg'])).toEqual(['rice', 'sugar'])
 	})
 
+	it('reads products without running the brand and unit delete checks (they scan every product)', async () => {
+		const tenantId = await seedTenant()
+		const deleteChecks = productController as unknown as {
+			findBrandDeleteBlocks: () => Promise<unknown>
+			findUnitDeleteBlocks: () => Promise<unknown>
+		}
+		const brandCheck = vi.spyOn(deleteChecks, 'findBrandDeleteBlocks')
+		const unitCheck = vi.spyOn(deleteChecks, 'findUnitDeleteBlocks')
+
+		try {
+			const { products } = await productController.getProducts(
+				contextFor(tenantId),
+				{ unit: ['kg'] },
+			)
+
+			expect(products.map(product => product.unitName)).toEqual(['Kg', 'Kg'])
+			expect(brandCheck).not.toHaveBeenCalled()
+			expect(unitCheck).not.toHaveBeenCalled()
+		} finally {
+			brandCheck.mockRestore()
+			unitCheck.mockRestore()
+		}
+	})
+
 	it('moves a product to another unit without converting its quantity, price or cost', async () => {
 		const tenantId = await seedTenant()
 		const inventoryOfRice = () =>

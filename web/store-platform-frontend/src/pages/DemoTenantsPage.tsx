@@ -63,7 +63,8 @@ const DEMO_SHOP_TYPES: DemoShopType[] = [
 	'phones',
 ]
 const DEMO_TRIAL_DAYS = 7
-const SHOP_CODE_PATTERN = /^[a-z0-9-]{3,30}$/
+// must not start or end with - : the code becomes the login email's domain (`owner@<code>.demo`)
+const SHOP_CODE_PATTERN = /^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]$/
 const SHOP_CODE_MAX_LENGTH = 30
 
 const todayDayKey = () => businessDayKey(new Date(), config.businessTimeZone)

@@ -159,3 +159,31 @@ warehouse, so the owner can assign one. Tests: one per refusal.
 
 Already safe without it: the offline copy stores an empty warehouse scope (`warehouseScopeKey` `''`) and does not
 re-download on every pull (PERF-BOOT-1, `refreshOfflineDataOnLogin.dexie.test.ts`).
+
+## MASTER-REF-1 — A deleted category, brand, unit or expense type can still be saved on a record
+
+**Found:** pre-merge review 2026-12-04 (owner: ticket, not part of the review fixes).
+
+Delete checks "is it used?" and refuses while a product or entry uses the id
+([master-data-delete](../reference/master-data-delete.md)). But no write checks that the id still **exists**:
+
+- Product create / update / bulk edit and the sync replay pass `categoryId`, `brandId`, `unitId` through
+  (`apis/api.controller.ts`, product writes).
+- Expense entries save `expenseId` + `expenseName` without looking the type up.
+
+How it happens: a device stays offline with brand X in Dexie (`sync/changes` sends no deletions, see
+[PERF-BOOT-1](perf-bootstrap-refresh.md)). The owner deletes X, which nothing uses yet. The device then creates a
+product with brand X and its outbox replays it. The product appears in neither X's list (gone) nor "No brand"
+(`__none__` matches only null or blank), and the counts return a group with no row. For expense types, the entry
+belongs to no type's page; the money still posts correctly. Categories on `main` have the same gap.
+
+Scope:
+1. Product save and replay: an unknown `categoryId` / `brandId` / `unitId` is saved as empty (the product then shows
+   under "No …"), not refused, so an offline sale is never lost over a label.
+2. New expense entry (live and replay): an unknown `expenseId` that matches neither an id nor an internal code →
+   `BusinessLogicError` with a new `errorCode` (en / ar / de text). Check first how the replay reports it to the
+   device (failed outbox item the user can fix).
+3. Not in a money-write commit with other changes (CLAUDE.md).
+
+Tests (`*.pg.test.ts`): product with a deleted brand saved as no brand and listed under `__none__`; replay the
+same; expense entry with a deleted type refused.

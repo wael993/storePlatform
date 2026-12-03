@@ -14,6 +14,7 @@ import Tenant, { ITenant } from '../../models/Tenant'
 import User, { IUser } from '../../models/User'
 import { Warehouse } from '../../models/Warehaus'
 import { redisCache } from '../../shared/cache/redisCache'
+import logger from '../../shared/logger/logger'
 import { ERROR_CODES } from '../../shared/errorCodes'
 import DocumentController from '../../shared/documents/documentController'
 import { getTenantPermissions } from '../../shared/Permissions'
@@ -815,10 +816,18 @@ export default class TenantController {
 				shopType: demo.shopType,
 				controllers: this.requireDemoShopControllers(),
 			})
-		} catch (error: unknown) {
-			await deleteTenantRows(owner.tenantId)
+		} catch (seedError: unknown) {
+			// the seed error is the one to report: a failed cleanup must not replace it
+			try {
+				await deleteTenantRows(owner.tenantId)
+			} catch (cleanupError: unknown) {
+				logger.error(
+					`Removing a half-filled demo failed (${cleanupError instanceof Error ? cleanupError.name : 'unknown'}); delete it from the demo list.`,
+					{ tenantId: owner.tenantId },
+				)
+			}
 
-			throw error
+			throw seedError
 		}
 
 		return {

@@ -2,7 +2,7 @@ import { randomUUID } from 'crypto'
 import bcrypt from 'bcrypt'
 import { count, eq } from 'drizzle-orm'
 import { getTableConfig } from 'drizzle-orm/pg-core'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import SellingInvoiceController from '../apis/selling-invoice/api.controller'
 import TenantController from '../apis/tenant/api.controller'
@@ -29,6 +29,13 @@ import { businessDayKey } from '../shared/store-domain'
 import { getSuperAdminTenantId, SUPER_ADMIN_ROLE } from '../shared/tenant'
 import { CreateDemoTenantRequestBody, RequestContext } from '../shared/types'
 import { buildDemoShopControllers } from './demoShopControllers'
+
+// the real wipe, so one test can make only the cleanup after a failed seed fail
+vi.mock('../db/repos/tenants', async importOriginal => {
+	const actual = await importOriginal<typeof import('../db/repos/tenants')>()
+
+	return { ...actual, deleteTenantRows: vi.fn(actual.deleteTenantRows) }
+})
 
 const enabled = Boolean(process.env.DATABASE_URL)
 const DAY_MS = 86_400_000
@@ -331,6 +338,16 @@ describe.skipIf(!enabled)('demo tenant guards (Postgres)', () => {
 				),
 			).rejects.toMatchObject(invalidFormat)
 
+			// owner@-abc.demo is not a valid email, so nobody could log in
+			for (const shopCode of ['-abc', 'abc-', '---']) {
+				await expect(
+					demoController.createDemoTenant(
+						validRequest({ shopCode }),
+						superAdmin,
+					),
+				).rejects.toMatchObject(invalidFormat)
+			}
+
 			await expect(
 				demoController.createDemoTenant(
 					validRequest({ shopType: 'pharmacy' }),
@@ -412,6 +429,35 @@ describe.skipIf(!enabled)('demo tenant guards (Postgres)', () => {
 					.where(eq(tenantIdColumn, failedTenantId))
 
 				expect(row.rows, getTableConfig(table).name).toBe(0)
+			}
+		}, 60_000)
+
+		it('reports the sample-data error when removing the half-filled demo fails too', async () => {
+			const realControllers = buildDemoShopControllers()
+			let failedTenantId = ''
+			const failingSales = {
+				postInvoice: (_body: unknown, context: RequestContext) => {
+					failedTenantId = context.tenantId ?? ''
+
+					return Promise.reject(new Error('sale failed'))
+				},
+			} as unknown as SellingInvoiceController
+
+			demoController.setDemoShopControllers({
+				...realControllers,
+				sellingInvoiceController: failingSales,
+			})
+
+			vi.mocked(deleteTenantRows).mockRejectedValueOnce(
+				new Error('cleanup failed'),
+			)
+
+			try {
+				await expect(createDemo()).rejects.toThrow('sale failed')
+			} finally {
+				demoController.setDemoShopControllers(realControllers)
+				// the half-filled demo stays; remove it so other tests start clean
+				await deleteTenantRows(failedTenantId)
 			}
 		}, 60_000)
 

@@ -18,7 +18,7 @@ guide; mounted in `TenantLayout` / `TopBar`). Migration `0010_demo_tenant`
 
 Request `{ name, shopCode, password, shopType, endsOn? }`.
 
-- `shopCode`: `^[a-z0-9-]{3,30}$` (lower-cased). It builds everything that must be unique:
+- `shopCode`: `^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]$` (lower-cased; no `-` at the start or end, or the login email is invalid). It builds everything that must be unique:
   domain `<code>.demo`, login `owner@<code>.demo` (`demoOwnerEmail`), tenant name
   `<name> (<code>)`. Two demos may share a shop name; a used code (name or domain taken) →
   `DEMO_SHOP_CODE_TAKEN`. A double-click passes the check twice; the unique `domain` stops the

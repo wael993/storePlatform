@@ -27,7 +27,7 @@ and [password reset](backlog/reset-pass.md) (in clarification — do not build t
 | eLearning | [elearning-onboarding.md](backlog/elearning-onboarding.md) | EL-1 Welcome-page card linking to the PDF folder |
 | Warehouse | [warehouse-tickets.md](backlog/warehouse-tickets.md) | Polish only: WH-ARCH-1/3/7/9/10 |
 | Product / nav | [product.md](backlog/product.md) | Daily rename, optimistic UI, return/replace, import + profit follow-ups |
-| FE / offline | [later-tickets.md](backlog/later-tickets.md) | FE-NUM-1 (grouped paste still wrong), FE-MONEY-1 |
+| FE / offline | [later-tickets.md](backlog/later-tickets.md) | FE-NUM-1 (grouped paste still wrong), FE-MONEY-1, MASTER-REF-1 (deleted ids still saved) |
 | Dashboard | [dashboard.md](backlog/dashboard.md) | RIVO nav rename, charts, activity, trends, DASH-030, Owner dashboard, SEC-001…003 |
 | RIVO | [reference/report-ai.md](reference/report-ai.md) | RA-BUG-1, 3, 4 (still UTC), 5 (still mismatches), 6, 7 + build-next list. RA-BUG-2 is intended |
 | Permissions | [permissions-refactor.md](backlog/permissions-refactor.md) | PERM-1 session capabilities |

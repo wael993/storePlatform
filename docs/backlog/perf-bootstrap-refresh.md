@@ -58,6 +58,13 @@ and `sync/changes`, kept in sync meta): change pulls cannot remove a warehouse t
 Before, the full download on every page load covered this. With changes waiting in the outbox, the pull still applies
 and the next one asks again. Copies from before the key existed are downloaded once more.
 
+**Accepted trade-off (owner 2026-12-04, pre-merge review):** `sync/changes` returns changed rows only, never
+deletions. Since refreshes pull, a record deleted on the server (an entry, a customer, a brand, a unit, an expense
+type) stays on an online-mode device until it presses Sync or enters offline mode; an offline balance can count a
+deleted entry until then. The 500-number offline invoice block is renewed only by those same full downloads, so a
+device that falls back offline on its own many times without Sync can run out ("Invoice number block exhausted").
+Kept as is; options if it bites: a full download at most once a day, or deletions sent in `sync/changes`.
+
 Pulls never overwrite settings that still have an unsynced outbox entry (`applySyncChanges`, `localStore.ts`): a rate
 changed offline stays the local rate until it is pushed. The full download already refused while the outbox had items.
 

@@ -1,6 +1,6 @@
 import { and, count, eq, inArray } from 'drizzle-orm'
 
-import { getDb, requireTenantId } from '..'
+import { anyOf, getDb, requireTenantId } from '..'
 import { isBlankId } from '../../shared/store-domain'
 import { products } from '../schema'
 
@@ -31,7 +31,8 @@ export const countProductsByField = async ({
 		.where(
 			and(
 				eq(products.tenantId, requireTenantId(tenantId)),
-				productIds ? inArray(products.productId, productIds) : undefined,
+				// one array parameter: an employee can see more products than Postgres allows parameters
+				productIds ? anyOf(products.productId, productIds) : undefined,
 			),
 		)
 		.groupBy(products[field])

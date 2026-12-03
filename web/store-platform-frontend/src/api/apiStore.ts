@@ -26,6 +26,7 @@ import {
 	setOnlineFromFetchResult,
 } from '../offline/connectivity'
 import { handleOfflineQuery } from '../offline/localHandlers'
+import { hydrateWarehouseScopeForUser } from '../shared/warehouseScope'
 import { isOfflineCapableForTenant } from '../offline/localStore'
 import { RootState } from '../store/store'
 import { LabelLayout, LabelTemplate } from '../shared/labelTemplate'
@@ -1206,7 +1207,11 @@ const getQuery = (
 				method: 'PATCH',
 				body: { name },
 			}),
-			invalidatesTags: (_result, _error, { resource }) => [resource],
+			// products show the group's current name (looked up on read); entries keep the name they saved
+			invalidatesTags: (_result, _error, { resource }) =>
+				resource === 'expenses'
+					? [resource]
+					: [resource, 'products', 'product'],
 		}),
 
 		updateClassificationDescription: builder.mutation<
@@ -2427,11 +2432,14 @@ const getQuery = (
 		>({
 			async queryFn(filters, api, _extraOptions, baseQuery) {
 				const filterParams = filters ?? {}
-				const tenantId = (api.getState() as RootState).user?.user?.tenantId
+				const user = (api.getState() as RootState).user?.user
+				const tenantId = user?.tenantId
 				const capable = await isOfflineCapableForTenant(tenantId)
 
 				// the offline handler applies the warehouse scope and retention, like the server would
 				const loadFromLocal = async () => {
+					// an empty scope hides every entry: load the saved one first, as tryServeOfflineQuery does
+					hydrateWarehouseScopeForUser(tenantId, user?.userId)
 					const local = await handleOfflineQuery({
 						url: 'daily-actions',
 						method: 'GET',

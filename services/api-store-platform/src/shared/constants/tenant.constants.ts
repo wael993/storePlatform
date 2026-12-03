@@ -27,4 +27,5 @@ export const demoOwnerEmail = (domain: string) => `owner@${domain}`
 export const DEMO_TRIAL_DAYS = 7
 
 /** Shop code: the demo's domain (`<code>.demo`) and login (`owner@<code>.demo`). */
-export const DEMO_SHOP_CODE_PATTERN = /^[a-z0-9-]{3,30}$/
+// must not start or end with - : such a domain fails the email check at login
+export const DEMO_SHOP_CODE_PATTERN = /^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]$/
