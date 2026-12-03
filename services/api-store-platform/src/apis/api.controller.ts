@@ -26,7 +26,10 @@ import {
 	latestInvoiceSequence,
 	nextInvoiceSequence,
 } from '../db/repos/invoices'
-import { findDailyActionFilterValueRows } from '../db/repos/dailyActions'
+import {
+	countEntriesByExpenseKey,
+	findDailyActionFilterValueRows,
+} from '../db/repos/dailyActions'
 import { recordSyncMutation as pgRecordSyncMutation } from '../db/repos/sync'
 import { getBackupState, RestoreState } from '../db/repos/backups'
 import {
@@ -319,6 +322,8 @@ type DailyActionFilterQuery = {
 	customer?: string[]
 	/** exact match on `expenseId` (expense id or legacy internal code) */
 	expenseIds?: string[]
+	/** expense type ids; entries that store the type's internal code match too */
+	expense?: string[]
 	invoiceDateFrom?: string
 	invoiceDateTo?: string
 }
@@ -3849,6 +3854,14 @@ export default class ProductController {
 			})
 		}
 
+		if (filters.expense?.length) {
+			dailyActionQueryClauses.push({
+				expenseId: {
+					$in: await this.findExpenseKeys(tenantId, filters.expense),
+				},
+			})
+		}
+
 		if (invoiceDateFrom || invoiceDateTo) {
 			dailyActionQueryClauses.push({
 				invoiceDate: {
@@ -4765,6 +4778,7 @@ export default class ProductController {
 		requestContext: RequestContext,
 	) {
 		await ensureTenantAccess(requestContext, COLLECTION_NAMES.EXPENSES)
+		await ensureSeeIds(requestContext, [SEE.expensesAdd])
 
 		const { tenantId } = getTenantContext(requestContext)
 		const updateData: Record<string, unknown> = {
@@ -4803,6 +4817,7 @@ export default class ProductController {
 		requestContext: RequestContext,
 	) {
 		await ensureTenantAccess(requestContext, COLLECTION_NAMES.EXPENSES)
+		await ensureSeeIds(requestContext, [SEE.expensesDelete])
 
 		const { tenantId } = getTenantContext(requestContext)
 		const existing = await pgFindOne(Expense, tenantId, {
@@ -4843,6 +4858,137 @@ export default class ProductController {
 		}
 
 		return deleted
+	}
+
+	/** What entries store for these expense types: their ids, and the internal codes older entries used. */
+	private async findExpenseKeys(
+		tenantId: string,
+		expenseIds: string[],
+	): Promise<string[]> {
+		const expenses = await pgFind(Expense, tenantId, {
+			expenseId: { $in: expenseIds },
+		})
+
+		return [
+			...new Set([
+				...expenseIds,
+				...expenses
+					.map(expense => expense.internalCode)
+					.filter((code): code is string => Boolean(code)),
+			]),
+		]
+	}
+
+	/** Entries per expense type over the entries the user may see. Not cached. */
+	public async getExpenseEntryCounts(
+		requestContext: RequestContext,
+	): Promise<{ data: Array<{ expenseId: string; count: number }> }> {
+		await ensureTenantAccess(requestContext, COLLECTION_NAMES.EXPENSES)
+		await ensureTenantAccess(requestContext, COLLECTION_NAMES.DAILY_ACTIONS)
+		const tenantId = this.getTenantId(requestContext)
+		const [expenses, countsByKey] = await Promise.all([
+			pgFind(Expense, tenantId, {}),
+			countEntriesByExpenseKey(tenantId, warehouseFilter(requestContext)),
+		])
+		const expenseIdByKey = new Map<string, string>()
+
+		for (const expense of expenses) {
+			// older entries store the internal code; the id wins if both ever match
+			if (expense.internalCode) {
+				expenseIdByKey.set(expense.internalCode, expense.expenseId)
+			}
+		}
+
+		for (const expense of expenses) {
+			expenseIdByKey.set(expense.expenseId, expense.expenseId)
+		}
+
+		const countByExpenseId = new Map<string, number>()
+
+		for (const { expenseKey, count } of countsByKey) {
+			const expenseId = expenseKey ? expenseIdByKey.get(expenseKey) : undefined
+
+			if (!expenseId) continue
+
+			countByExpenseId.set(
+				expenseId,
+				(countByExpenseId.get(expenseId) ?? 0) + count,
+			)
+		}
+
+		return {
+			data: [...countByExpenseId].map(([expenseId, count]) => ({
+				expenseId,
+				count,
+			})),
+		}
+	}
+
+	/** Changes the expense type only: entries keep the expense name they saved. */
+	public async renameExpense(
+		expenseId: string,
+		name: unknown,
+		requestContext: RequestContext,
+	): Promise<void> {
+		await ensureTenantAccess(requestContext, COLLECTION_NAMES.EXPENSES)
+		await ensureSeeIds(requestContext, [SEE.expensesAdd])
+		await renameRecord({
+			model: Expense,
+			idField: 'expenseId',
+			id: expenseId,
+			name,
+			requestContext,
+		})
+	}
+
+	/** Partial success: expense types an entry uses stay and come back in `blocked`. */
+	public async bulkDeleteExpenses(
+		expenseIds: string[],
+		requestContext: RequestContext,
+	): Promise<{
+		deleted: string[]
+		blocked: Array<{ expenseId: string; reason: string }>
+	}> {
+		await ensureTenantAccess(requestContext, COLLECTION_NAMES.EXPENSES)
+		await ensureSeeIds(requestContext, [SEE.expensesDelete])
+		const tenantId = this.getTenantId(requestContext)
+		const ids = [...new Set(expenseIds.filter(Boolean))]
+		const expenses = await pgFind(Expense, tenantId, {
+			expenseId: { $in: ids },
+		})
+		const blockedById = await findExpenseDeleteBlocks(tenantId, expenses)
+		const existingIds = new Set(expenses.map(expense => expense.expenseId))
+		const deleted: string[] = []
+		const blocked: Array<{ expenseId: string; reason: string }> = []
+
+		for (const expenseId of ids) {
+			const reason = existingIds.has(expenseId)
+				? blockedById.get(expenseId)
+				: 'Expense not found.'
+
+			if (reason) {
+				blocked.push({ expenseId, reason })
+
+				continue
+			}
+
+			try {
+				await pgFindOneAndDelete(Expense, tenantId, { expenseId })
+
+				deleted.push(expenseId)
+			} catch (error) {
+				logger.warn('Expense could not be deleted.', {
+					entity: EntityType.DATABASE,
+					tenantId,
+					expenseId,
+					error,
+				})
+
+				blocked.push({ expenseId, reason: 'Expense could not be deleted.' })
+			}
+		}
+
+		return { deleted, blocked }
 	}
 
 	public async getCurrencies(

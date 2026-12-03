@@ -69,6 +69,8 @@ export const SEE = {
 	brandsDelete: 'brands.delete',
 	unitsAdd: 'units.add',
 	unitsDelete: 'units.delete',
+	expensesAdd: 'expenses.add',
+	expensesDelete: 'expenses.delete',
 	partners: 'partners',
 	partnersAdd: 'partners.add',
 	partnersDelete: 'partners.delete',

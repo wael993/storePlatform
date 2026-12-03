@@ -1,6 +1,7 @@
 # CAT-3 — Units tab: list, rename, delete, see and move a unit's products
 
 **Type:** Feature · **Priority:** Medium · **Labels:** web, api, master-data, permissions
+**Status:** Done (shipped 2026-12-03, commits `63d8635`, `70eb54c`). Delete this ticket when you no longer need it.
 **Depends on:** CAT-2 (Brands tab, shared Classifications screens) · **Follow-ups:** CAT-4 Expense types
 
 ## Why
@@ -39,7 +40,7 @@ product grouping; this ticket adds units as the third tab, using the same screen
 The stack exists; this is mostly a third `ClassificationKind` (`UNIT_KIND` in `classificationKinds.ts`) and the API
 endpoints next to `getUnits` in `apis/api.controller.ts` (moving them waits for ARCH-STRUCT-1).
 
-### Step 1 — API
+### Step 1 — API — Done
 
 1. `PATCH /units/:id/name` → `renameRecord` (trim, refuse empty, unique case-insensitive ignoring itself).
 2. `DELETE /units/:id` and `POST /units/bulk-delete` (partial success `{ deleted, blocked }`), blocked while any
@@ -50,14 +51,14 @@ endpoints next to `getUnits` in `apis/api.controller.ts` (moving them waits for 
 5. `GET /products?unit=<id>|__none__` → one more `buildIdFilterClause('unitId', filters.unit)`.
 6. Every write calls `redisCache.invalidate(tenantId)` after commit.
 
-### Step 2 — permissions
+### Step 2 — permissions — Done
 
 New ids `units.add` and `units.delete` as children of `SEE.categories` (API `seeCatalog.ts`, web `seeFlags.ts`), checked
 on rename, delete and bulk delete. Reading stays on `SEE.products`; creating stays as today (quick add from the product
 form must keep working). Owners get them by default; employees with saved rights do not until the owner ticks them.
 Roles screen labels `users.roleAccess.items.units_add` / `units_delete`.
 
-### Step 3 — web
+### Step 3 — web — Done
 
 1. `UNIT_KIND` in `classificationKinds.ts`, added to `CLASSIFICATION_KINDS`; routes `/units`, `/units/:unitId` (+ nested
    `:productId`), `BreadCrumbItem.UNITS` / `UNIT`, keyed page in `App.tsx` like brands.
@@ -112,4 +113,7 @@ Roles screen labels `users.roleAccess.items.units_add` / `units_delete`.
 
 ## Progress
 
-- Steps 1–3 done (2026-12-03): API, rights, Units tab. Ticket can be deleted once committed.
+- **Steps 1–2 done (2026-12-03, `63d8635`):** unit rename, delete, bulk delete, product counts, `unit=` filter,
+  `units.add` / `units.delete` with roles-screen labels.
+- **Step 3 done (2026-12-03, `70eb54c`):** Units tab, no description, "Move to unit…" with the no-conversion
+  text, offline counts and filter, Arabic lesson.

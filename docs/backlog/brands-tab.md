@@ -1,6 +1,7 @@
 # CAT-2 — Brands tab: list, rename, delete, see and move a brand's products
 
 **Type:** Feature · **Priority:** Medium · **Labels:** web, api, master-data, permissions
+**Status:** Done (shipped 2026-12-03, commits `6f7f56d`, `202e982`, `5b59297`). Delete this ticket when you no longer need it.
 **Depends on:** CAT-1 (Categories: see and move a category's products) · **Follow-ups:** CAT-3 Units, CAT-4 Expense types
 
 ## Why
@@ -35,7 +36,7 @@ same screen and adds the tab bar, because the page now has two tabs.
 
 ## Scope
 
-### Step 1 — make the CAT-1 parts work for any product grouping (refactor, own commit)
+### Step 1 — make the CAT-1 parts work for any product grouping (refactor, own commit) — Done
 
 Brands is the second user, units (CAT-3) and shelves follow. Copying eight list components per tab would be three
 stacks of the same screen. So first turn the CAT-1 parts into one, with a small config per kind
@@ -50,7 +51,7 @@ stacks of the same screen. So first turn the CAT-1 parts into one, with a small 
 
 Same behaviour, all tests green, before any brand code.
 
-### Step 2 — API (brands)
+### Step 2 — API (brands) — Done
 
 Brand code stays next to `getBrands` in `apis/api.controller.ts` (moving it waits for ARCH-STRUCT-1).
 
@@ -65,7 +66,7 @@ Brand code stays next to `getBrands` in `apis/api.controller.ts` (moving it wait
 5. `GET /products?brand=__none__` → products without a brand.
 6. Every write calls `redisCache.invalidate(tenantId)` after commit (rule in [warehouse.md](../reference/warehouse.md)).
 
-### Step 3 — permissions
+### Step 3 — permissions — Done
 
 New ids `brands.add` and `brands.delete` as children of `SEE.categories` in `seeCatalog.ts`, so no new tenant page.
 The server checks them on rename, delete and bulk delete (`ensureSeeIds`). Reading brands stays on `SEE.products`
@@ -73,7 +74,7 @@ The server checks them on rename, delete and bulk delete (`ensureSeeIds`). Readi
 form must keep working). Owners get the new ids automatically (`defaultSeeIds`); employees with stored rights do not
 get them until the owner ticks them, which is the safe default. Add both to the roles screen texts.
 
-### Step 4 — web
+### Step 4 — web — Done
 
 1. **Tab bar** above the list, shared by both tabs: tabs are links to `/categories` and `/brands`, so existing links
    and bookmarks keep working. Brands tab shown with `SEE.categories` + `SEE.products`.

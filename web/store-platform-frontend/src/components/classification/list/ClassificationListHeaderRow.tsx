@@ -8,7 +8,6 @@ import {
 import { useResources } from '../../../shared/hooks/useResources'
 import { useSee } from '../../../shared/hooks/useSee'
 import type { ClassificationKind } from '../classificationKinds'
-import { useCanOpenProducts } from '../useCanOpenProducts'
 import TableSort from '../../common/CustomTableSort'
 import { CLASSIFICATION_LIST_WIDTHS_MAP_IN_REM } from '../../list/shared/constants'
 import { isTruthy } from '../../list/shared/utils'
@@ -72,7 +71,7 @@ const ClassificationListHeaderRow = ({
 	const { isActionAllowed } = useResources()
 	const { canSee } = useSee()
 	const showCheckbox = canSee(kind.seeDelete)
-	const canOpenProducts = useCanOpenProducts()
+	const canOpen = kind.useCanOpen()
 
 	const handleSort = (
 		sortingCell: ClassificationSortHeaderKey,
@@ -118,10 +117,10 @@ const ClassificationListHeaderRow = ({
 				]
 			: []),
 
-		...(canOpenProducts
+		...(canOpen
 			? [
 					{
-						label: t(kind.texts.productCount),
+						label: t(kind.texts.count),
 						width: CLASSIFICATION_LIST_WIDTHS_MAP_IN_REM.PRODUCT_COUNT,
 						sortKey: null,
 					},

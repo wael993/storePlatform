@@ -15,10 +15,10 @@ import { useBulkEditProductsMutation } from '../../api/apiStore'
 import DropdownLabel from '../DropdownLabel'
 import useCustomToast from '../common/CustomToast'
 import { getApiErrorMessage } from '../../offline/getApiErrorMessage'
-import type { ClassificationKind } from './classificationKinds'
+import type { ProductGroupingKind } from './classificationKinds'
 
 interface MoveToClassificationModalProps {
-	kind: ClassificationKind
+	kind: ProductGroupingKind
 	isOpen: boolean
 	onClose: () => void
 	selectedProducts: Product[]
@@ -64,13 +64,13 @@ const MoveToClassificationModal = ({
 		try {
 			const result = await bulkEdit({
 				productIds: selectedProducts.map(product => product.productId),
-				[kind.productField]: targetId,
+				[kind.products.field]: targetId,
 			}).unwrap()
 
 			if (result.blocked.length) {
 				showToast({
 					status: result.updated.length ? 'warning' : 'error',
-					description: t(kind.texts.movePartial, {
+					description: t(kind.products.texts.movePartial, {
 						count: result.updated.length,
 						blocked: result.blocked
 							.map(item => `${productNameById(item.productId)}: ${item.reason}`)
@@ -80,7 +80,7 @@ const MoveToClassificationModal = ({
 			} else {
 				showToast({
 					status: 'success',
-					description: t(kind.texts.moveSuccess, {
+					description: t(kind.products.texts.moveSuccess, {
 						count: result.updated.length,
 					}),
 				})
@@ -90,7 +90,10 @@ const MoveToClassificationModal = ({
 		} catch (error) {
 			showToast({
 				status: 'error',
-				description: getApiErrorMessage(error, t(kind.texts.moveError)),
+				description: getApiErrorMessage(
+					error,
+					t(kind.products.texts.moveError),
+				),
 			})
 		}
 	}
@@ -99,16 +102,18 @@ const MoveToClassificationModal = ({
 		<Modal isOpen={isOpen} onClose={onClose} isCentered size="md">
 			<ModalOverlay />
 			<ModalContent>
-				<ModalHeader>{t(kind.texts.moveTitle)}</ModalHeader>
+				<ModalHeader>{t(kind.products.texts.moveTitle)}</ModalHeader>
 				<ModalBody>
 					<Text fontSize="sm" mb={4}>
-						{t(kind.texts.moveHint, { count: selectedProducts.length })}
+						{t(kind.products.texts.moveHint, {
+							count: selectedProducts.length,
+						})}
 					</Text>
 					<DropdownLabel
 						isSearchable
 						isSingle
-						label={t(kind.texts.moveTarget)}
-						placeholder={t(kind.texts.moveTarget)}
+						label={t(kind.products.texts.moveTarget)}
+						placeholder={t(kind.products.texts.moveTarget)}
 						options={targetOptions}
 						selectedOptions={selectedOptions}
 						onSelect={values => setTargetId(values[0] ?? '')}
@@ -126,7 +131,7 @@ const MoveToClassificationModal = ({
 							isLoading={isMoving}
 							isDisabled={!targetId || selectedProducts.length === 0}
 						>
-							{t(kind.texts.moveConfirm)}
+							{t(kind.products.texts.moveConfirm)}
 						</Button>
 					</Flex>
 				</ModalFooter>

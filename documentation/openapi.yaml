@@ -1726,6 +1726,12 @@ paths:
           description: "Comma-separated customer ids"
           schema:
             type: string
+        - name: expense
+          in: query
+          required: false
+          description: "Comma-separated expense type ids. Entries that store the type's internal code (older entries) match too. Send a period with it."
+          schema:
+            type: string
         - name: invoiceDateFrom
           in: query
           required: false
@@ -2439,6 +2445,139 @@ paths:
           $ref: '#/components/responses/Conflict'
         '500':
           $ref: '#/components/responses/InternalError'
+  /api/data/expenses/entry-counts:
+    get:
+      tags:
+        - MasterData
+      summary: Entry count per expense type
+      description: >-
+        Entries per expense type, counted over the entries the caller may see (warehouse scope).
+        Entries that store the type's internal code (older entries) count for it. Types without
+        entries are left out. Not cached.
+      operationId: getApiDataExpensesEntry-counts
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: x-warehouse-scope
+          in: header
+          required: false
+          description: "Comma-separated warehouse ids (working scope)"
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        expenseId:
+                          type: string
+                        count:
+                          type: integer
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/data/expenses/bulk-delete:
+    post:
+      tags:
+        - MasterData
+      summary: Bulk delete expense types
+      description: >-
+        Partial success. An expense type any entry uses stays and comes back in `blocked`
+        (`reason: dailyAction`, also for entries that store its internal code); an unknown id comes
+        back with `reason: Expense not found.`. Online only. Needs the `expenses.delete` permission.
+      operationId: postApiDataExpensesBulk-delete
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: x-warehouse-scope
+          in: header
+          required: false
+          description: "Comma-separated warehouse ids (working scope)"
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - expenseIds
+              properties:
+                expenseIds:
+                  type: array
+                  items:
+                    type: string
+      responses:
+        '200':
+          description: "`{ deleted: string[], blocked: [{ expenseId, reason }] }`"
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/data/expenses/{id}/name:
+    patch:
+      tags:
+        - MasterData
+      summary: Rename expense type
+      description: >-
+        Online only. Trims the name and refuses an empty name or one another expense type of the
+        tenant already uses (case-insensitive). Entries keep the expense name they saved.
+        Needs the `expenses.add` permission.
+      operationId: patchApiDataExpensesIdName
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Expense id
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - name
+              properties:
+                name:
+                  type: string
+      responses:
+        '204':
+          description: Renamed
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /api/data/expenses/{id}:
     get:
       tags:
@@ -2480,6 +2619,9 @@ paths:
       tags:
         - Expenses
       summary: Update expense
+      description: >-
+        Changes `name` and/or `internalCode` (a field left out keeps its value). Needs the
+        `expenses.add` permission; prefer `PATCH /expenses/{id}/name` for a rename (uniqueness check).
       operationId: patchApiDataExpensesId
       security:
         - bearerAuth: []
@@ -2517,6 +2659,9 @@ paths:
       tags:
         - Expenses
       summary: Delete expense
+      description: >-
+        Refused (409, message `dailyAction`) while an entry uses the expense type, by id or by its
+        internal code. Online only. Needs the `expenses.delete` permission.
       operationId: deleteApiDataExpensesId
       security:
         - bearerAuth: []

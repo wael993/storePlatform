@@ -15,6 +15,7 @@ interface RenameRecordInput {
 		| 'categoryId'
 		| 'brandId'
 		| 'unitId'
+		| 'expenseId'
 	id: string
 	name: unknown
 	requestContext: RequestContext

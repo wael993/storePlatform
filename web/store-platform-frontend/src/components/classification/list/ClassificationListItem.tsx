@@ -33,7 +33,7 @@ import StateCircle from '../../StateCircle'
 import EditableCellField from '../../list/EditableCellField'
 import { useIsOnline } from '../../../shared/hooks/useIsOnline'
 import { getApiErrorMessage } from '../../../offline/getApiErrorMessage'
-import { useProductCount } from '../useProductCount'
+import { useRowCount } from '../useRowCount'
 
 const styles = {
 	tableRow: {
@@ -138,10 +138,10 @@ const ClassificationListItem = ({
 		useUpdateClassificationDescriptionMutation()
 	const isOnline = useIsOnline()
 	const {
-		canOpenProducts,
-		productCount,
+		canOpen,
+		count,
 		isLoading: isCountLoading,
-	} = useProductCount(kind, row.id)
+	} = useRowCount(kind, row.id)
 
 	const saveDescription = async (editedDescription: string) => {
 		if (editedDescription.trim() === (row.description ?? '')) return
@@ -242,13 +242,11 @@ const ClassificationListItem = ({
 				</Td>
 			)}
 
-			{canOpenProducts && (
+			{canOpen && (
 				<Td sx={styles.tableRow}>
 					<Flex sx={styles.cellContentWrapper}>
 						<Skeleton isLoaded={!isLoading && !isCountLoading}>
-							<Text sx={{ ...styles.text, fontWeight: 500 }}>
-								{productCount}
-							</Text>
+							<Text sx={{ ...styles.text, fontWeight: 500 }}>{count}</Text>
 						</Skeleton>
 					</Flex>
 				</Td>

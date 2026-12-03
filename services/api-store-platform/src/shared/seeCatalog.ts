@@ -75,6 +75,8 @@ export const SEE = {
 	brandsDelete: 'brands.delete',
 	unitsAdd: 'units.add',
 	unitsDelete: 'units.delete',
+	expensesAdd: 'expenses.add',
+	expensesDelete: 'expenses.delete',
 	partners: 'partners',
 	partnersAdd: 'partners.add',
 	partnersDelete: 'partners.delete',
@@ -223,11 +225,13 @@ export const SEE_CATALOG: SeeCatalogNode[] = [
 		children: [
 			{ id: SEE.categoriesAdd },
 			{ id: SEE.categoriesDelete },
-			// brands and units are tabs of the same page (Classifications)
+			// brands, units and expense types are tabs of the same page (Classifications)
 			{ id: SEE.brandsAdd },
 			{ id: SEE.brandsDelete },
 			{ id: SEE.unitsAdd },
 			{ id: SEE.unitsDelete },
+			{ id: SEE.expensesAdd },
+			{ id: SEE.expensesDelete },
 		],
 	},
 	{

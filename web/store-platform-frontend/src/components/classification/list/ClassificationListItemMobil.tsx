@@ -19,7 +19,7 @@ import { useNavigate } from 'react-router-dom'
 import { compareLanguage, withNoValueFallback } from '../../../shared/utils'
 import NotificationCircle from '../../NotificationCircle'
 import StateCircle from '../../StateCircle'
-import { useProductCount } from '../useProductCount'
+import { useRowCount } from '../useRowCount'
 import type {
 	ClassificationKind,
 	ClassificationRow,
@@ -113,11 +113,11 @@ const ClassificationListItemMobil = ({
 	const [deleteRow, { isLoading: isDeleting }] =
 		useDeleteClassificationMutation()
 	const navigate = useNavigate()
-	const { canOpenProducts, productCount } = useProductCount(kind, row.id)
+	const { canOpen, count } = useRowCount(kind, row.id)
 
 	/** A tap on the name or description opens the products, like a product row opens its product. */
 	const openProducts = (event: React.MouseEvent<HTMLDivElement>) => {
-		if (!canOpenProducts) return
+		if (!canOpen) return
 		event.stopPropagation()
 		if (isLoading) return
 		navigate(kind.routeById(row.id))
@@ -189,13 +189,11 @@ const ClassificationListItemMobil = ({
 						paddingRight={isArabic ? 16 : 0}
 					>
 						<Grid templateColumns="repeat(2, 1fr)" gap="6">
-							{canOpenProducts && (
+							{canOpen && (
 								<GridItem sx={styles.listItemGridItem}>
-									<Text sx={styles.titleText}>
-										{t(kind.texts.productCount)}
-									</Text>
+									<Text sx={styles.titleText}>{t(kind.texts.count)}</Text>
 									<Skeleton isLoaded={!isLoading}>
-										<Text sx={styles.valueText}>{productCount}</Text>
+										<Text sx={styles.valueText}>{count}</Text>
 									</Skeleton>
 								</GridItem>
 							)}

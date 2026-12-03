@@ -11,7 +11,7 @@ import { ListColumnConfigProvider } from '../list/columnConfig/ListColumnConfigP
 import ProductListPager from '../product/ProductListPager'
 import ProductTableWithActionBar from '../product/table/ProductTableWithActionBar'
 import { useProductColumnCatalog } from '../product/table/productColumns'
-import type { ClassificationKind } from './classificationKinds'
+import type { ProductGroupingKind } from './classificationKinds'
 
 const styles = {
 	wrapper: {
@@ -36,7 +36,11 @@ const styles = {
 } satisfies StylesObject
 
 /** Products of one category / brand (or of none): the Products table with a fixed filter. */
-const ClassificationProductsPage = ({ kind }: { kind: ClassificationKind }) => {
+const ClassificationProductsPage = ({
+	kind,
+}: {
+	kind: ProductGroupingKind
+}) => {
 	const { t } = useTranslation()
 	const { id = '' } = useParams()
 	const { productsPerPage } = useSettings()
@@ -45,14 +49,14 @@ const ClassificationProductsPage = ({ kind }: { kind: ClassificationKind }) => {
 
 	const { rows } = kind.useRows()
 	const { data: response, isLoading } = useGetProductsQuery({
-		[kind.productFilter]: [id],
+		[kind.products.filter]: [id],
 		limit: productsPerPage,
 		offset: currentPage * productsPerPage,
 	})
 
 	const name =
 		id === NO_VALUE_FILTER
-			? t(kind.texts.none)
+			? t(kind.products.texts.none)
 			: (rows.find(row => row.id === id)?.name ?? '')
 	const totalPages = Math.ceil((response?.totalCount ?? 0) / productsPerPage)
 	// moving products away can empty the last page: step back to the new last one

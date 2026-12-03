@@ -11,6 +11,7 @@ import {
 import { BreadCrumbItem } from '../../shared/globalEnums'
 import { buildRoutePath, fullPaths } from '../../shared/routes'
 import { SEE, type SeeId } from '../../shared/seeFlags'
+import { useCanOpenProducts } from './useCanOpenProducts'
 
 /** One row of a Classifications tab, whatever the list (category, brand, unit). */
 export type ClassificationRow = {
@@ -21,7 +22,7 @@ export type ClassificationRow = {
 	deleteBlockReason?: string | null
 }
 
-/** i18n keys of one tab; every tab has the same set. */
+/** i18n keys every tab has. */
 type ClassificationTexts = {
 	pageTitle: string
 	tab: string
@@ -30,8 +31,8 @@ type ClassificationTexts = {
 	name: string
 	/** none = the list has no description (units): no column, no field */
 	description?: string
-	productCount: string
-	none: string
+	/** the count column: products, or entries for expense types */
+	count: string
 	delete: string
 	deleteConfirm: string
 	deleteSuccess: string
@@ -39,14 +40,25 @@ type ClassificationTexts = {
 	deleteSelected: string
 	deleteSelectedConfirm: string
 	deleteSelectedSuccess: string
-	moveAction: string
-	moveTitle: string
-	moveHint: string
-	moveTarget: string
-	moveConfirm: string
-	moveSuccess: string
-	movePartial: string
-	moveError: string
+}
+
+/** Only for lists that group products: the "No …" button, the products page and "Move to …". */
+type ProductGrouping = {
+	/** `GET /products` filter parameter */
+	filter: 'category' | 'brand' | 'unit'
+	/** product field changed by "Move to …" (bulk edit) */
+	field: 'categoryId' | 'brandId' | 'unitId'
+	texts: {
+		none: string
+		moveAction: string
+		moveTitle: string
+		moveHint: string
+		moveTarget: string
+		moveConfirm: string
+		moveSuccess: string
+		movePartial: string
+		moveError: string
+	}
 }
 
 type CreateClassificationTrigger = (body: {
@@ -60,10 +72,6 @@ type CreateClassificationTrigger = (body: {
  */
 export type ClassificationKind = {
 	resource: ClassificationResource
-	/** `GET /products` filter parameter */
-	productFilter: 'category' | 'brand' | 'unit'
-	/** product field changed by "Move to …" (bulk edit) */
-	productField: 'categoryId' | 'brandId' | 'unitId'
 	/** the tab's own page */
 	listPath: string
 	routeById: (id: string) => string
@@ -72,11 +80,19 @@ export type ClassificationKind = {
 	seeAdd: SeeId
 	seeDelete: SeeId
 	texts: ClassificationTexts
+	/** may the user open a row (and see its count) */
+	useCanOpen: () => boolean
+	products?: ProductGrouping
 	useRows: () => { rows: ClassificationRow[]; isLoading: boolean }
 	useCreate: () => readonly [
 		CreateClassificationTrigger,
 		{ isLoading: boolean },
 	]
+}
+
+/** A tab whose rows group products (category, brand, unit). */
+export type ProductGroupingKind = ClassificationKind & {
+	products: ProductGrouping
 }
 
 /** Category, brand and unit rows carry the same fields under their own id name. */
@@ -102,10 +118,8 @@ const useCategoryRows = () => {
 	return { rows, isLoading }
 }
 
-export const CATEGORY_KIND: ClassificationKind = {
+export const CATEGORY_KIND: ProductGroupingKind = {
 	resource: 'categories',
-	productFilter: 'category',
-	productField: 'categoryId',
 	listPath: fullPaths.CATEGORIES,
 	routeById: buildRoutePath.categoryById,
 	listBreadcrumb: BreadCrumbItem.CATEGORIES,
@@ -119,8 +133,7 @@ export const CATEGORY_KIND: ClassificationKind = {
 		addError: 'category.addError',
 		name: 'category.list.name',
 		description: 'category.list.description',
-		productCount: 'category.list.productCount',
-		none: 'category.noCategory',
+		count: 'category.list.productCount',
 		delete: 'category.deleteCategory',
 		deleteConfirm: 'category.deleteCategoryConfirm',
 		deleteSuccess: 'category.deleteCategorySuccess',
@@ -128,14 +141,22 @@ export const CATEGORY_KIND: ClassificationKind = {
 		deleteSelected: 'category.deleteSelected',
 		deleteSelectedConfirm: 'category.deleteSelectedConfirm',
 		deleteSelectedSuccess: 'category.deleteSelectedSuccess',
-		moveAction: 'category.move.action',
-		moveTitle: 'category.move.title',
-		moveHint: 'category.move.hint',
-		moveTarget: 'category.move.target',
-		moveConfirm: 'category.move.confirm',
-		moveSuccess: 'category.move.success',
-		movePartial: 'category.move.partial',
-		moveError: 'category.move.error',
+	},
+	useCanOpen: useCanOpenProducts,
+	products: {
+		filter: 'category',
+		field: 'categoryId',
+		texts: {
+			none: 'category.noCategory',
+			moveAction: 'category.move.action',
+			moveTitle: 'category.move.title',
+			moveHint: 'category.move.hint',
+			moveTarget: 'category.move.target',
+			moveConfirm: 'category.move.confirm',
+			moveSuccess: 'category.move.success',
+			movePartial: 'category.move.partial',
+			moveError: 'category.move.error',
+		},
 	},
 	useRows: useCategoryRows,
 	useCreate: useCreateCategoryMutation,
@@ -148,10 +169,8 @@ const useBrandRows = () => {
 	return { rows, isLoading }
 }
 
-export const BRAND_KIND: ClassificationKind = {
+export const BRAND_KIND: ProductGroupingKind = {
 	resource: 'brands',
-	productFilter: 'brand',
-	productField: 'brandId',
 	listPath: fullPaths.BRANDS,
 	routeById: buildRoutePath.brandById,
 	listBreadcrumb: BreadCrumbItem.BRANDS,
@@ -165,8 +184,7 @@ export const BRAND_KIND: ClassificationKind = {
 		addError: 'brand.addError',
 		name: 'brand.list.name',
 		description: 'brand.list.description',
-		productCount: 'brand.list.productCount',
-		none: 'brand.noBrand',
+		count: 'brand.list.productCount',
 		delete: 'brand.deleteBrand',
 		deleteConfirm: 'brand.deleteBrandConfirm',
 		deleteSuccess: 'brand.deleteBrandSuccess',
@@ -174,14 +192,22 @@ export const BRAND_KIND: ClassificationKind = {
 		deleteSelected: 'brand.deleteSelected',
 		deleteSelectedConfirm: 'brand.deleteSelectedConfirm',
 		deleteSelectedSuccess: 'brand.deleteSelectedSuccess',
-		moveAction: 'brand.move.action',
-		moveTitle: 'brand.move.title',
-		moveHint: 'brand.move.hint',
-		moveTarget: 'brand.move.target',
-		moveConfirm: 'brand.move.confirm',
-		moveSuccess: 'brand.move.success',
-		movePartial: 'brand.move.partial',
-		moveError: 'brand.move.error',
+	},
+	useCanOpen: useCanOpenProducts,
+	products: {
+		filter: 'brand',
+		field: 'brandId',
+		texts: {
+			none: 'brand.noBrand',
+			moveAction: 'brand.move.action',
+			moveTitle: 'brand.move.title',
+			moveHint: 'brand.move.hint',
+			moveTarget: 'brand.move.target',
+			moveConfirm: 'brand.move.confirm',
+			moveSuccess: 'brand.move.success',
+			movePartial: 'brand.move.partial',
+			moveError: 'brand.move.error',
+		},
 	},
 	useRows: useBrandRows,
 	useCreate: useCreateBrandMutation,
@@ -194,10 +220,8 @@ const useUnitRows = () => {
 	return { rows, isLoading }
 }
 
-export const UNIT_KIND: ClassificationKind = {
+export const UNIT_KIND: ProductGroupingKind = {
 	resource: 'units',
-	productFilter: 'unit',
-	productField: 'unitId',
 	listPath: fullPaths.UNITS,
 	routeById: buildRoutePath.unitById,
 	listBreadcrumb: BreadCrumbItem.UNITS,
@@ -210,8 +234,7 @@ export const UNIT_KIND: ClassificationKind = {
 		add: 'unit.add',
 		addError: 'unit.addError',
 		name: 'unit.list.name',
-		productCount: 'unit.list.productCount',
-		none: 'unit.noUnit',
+		count: 'unit.list.productCount',
 		delete: 'unit.deleteUnit',
 		deleteConfirm: 'unit.deleteUnitConfirm',
 		deleteSuccess: 'unit.deleteUnitSuccess',
@@ -219,18 +242,30 @@ export const UNIT_KIND: ClassificationKind = {
 		deleteSelected: 'unit.deleteSelected',
 		deleteSelectedConfirm: 'unit.deleteSelectedConfirm',
 		deleteSelectedSuccess: 'unit.deleteSelectedSuccess',
-		moveAction: 'unit.move.action',
-		moveTitle: 'unit.move.title',
-		moveHint: 'unit.move.hint',
-		moveTarget: 'unit.move.target',
-		moveConfirm: 'unit.move.confirm',
-		moveSuccess: 'unit.move.success',
-		movePartial: 'unit.move.partial',
-		moveError: 'unit.move.error',
+	},
+	useCanOpen: useCanOpenProducts,
+	products: {
+		filter: 'unit',
+		field: 'unitId',
+		texts: {
+			none: 'unit.noUnit',
+			moveAction: 'unit.move.action',
+			moveTitle: 'unit.move.title',
+			moveHint: 'unit.move.hint',
+			moveTarget: 'unit.move.target',
+			moveConfirm: 'unit.move.confirm',
+			moveSuccess: 'unit.move.success',
+			movePartial: 'unit.move.partial',
+			moveError: 'unit.move.error',
+		},
 	},
 	useRows: useUnitRows,
 	useCreate: useCreateUnitMutation,
 }
 
 /** Tab order on the Classifications page. */
-export const CLASSIFICATION_KINDS = [CATEGORY_KIND, BRAND_KIND, UNIT_KIND]
+export const CLASSIFICATION_KINDS: ClassificationKind[] = [
+	CATEGORY_KIND,
+	BRAND_KIND,
+	UNIT_KIND,
+]

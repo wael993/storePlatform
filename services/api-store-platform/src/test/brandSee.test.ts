@@ -4,17 +4,19 @@ import { TENANT_ACCESSIBLE_PAGE } from '../shared/constants/tenantAccessiblePage
 import { resolveSeeIds, sanitizeSeeIdsForSave, SEE } from '../shared/seeCatalog'
 
 const withCategoriesPage = [TENANT_ACCESSIBLE_PAGE.CATEGORIES]
-const brandAndUnitRights = [
+const classificationTabRights = [
 	SEE.brandsAdd,
 	SEE.brandsDelete,
 	SEE.unitsAdd,
 	SEE.unitsDelete,
+	SEE.expensesAdd,
+	SEE.expensesDelete,
 ]
 
-describe('brand and unit rights (under the Categories page)', () => {
-	it('gives an owner the brand and unit rights when the shop has the Categories page', () => {
+describe('brand, unit and expense type rights (under the Categories page)', () => {
+	it('gives an owner the brand, unit and expense type rights when the shop has the Categories page', () => {
 		expect(resolveSeeIds('owner', withCategoriesPage, null)).toEqual(
-			expect.arrayContaining(brandAndUnitRights),
+			expect.arrayContaining(classificationTabRights),
 		)
 	})
 
@@ -28,22 +30,23 @@ describe('brand and unit rights (under the Categories page)', () => {
 		expect(see).not.toContain(SEE.brandsAdd)
 		expect(see).not.toContain(SEE.brandsDelete)
 		expect(see).not.toContain(SEE.unitsDelete)
+		expect(see).not.toContain(SEE.expensesDelete)
 	})
 
 	it('keeps them on save only while the Categories right is on', () => {
 		expect(
 			sanitizeSeeIdsForSave(withCategoriesPage, [
 				SEE.categories,
-				...brandAndUnitRights,
+				...classificationTabRights,
 			]),
-		).toEqual(expect.arrayContaining(brandAndUnitRights))
+		).toEqual(expect.arrayContaining(classificationTabRights))
 
 		expect(
-			sanitizeSeeIdsForSave(withCategoriesPage, brandAndUnitRights),
+			sanitizeSeeIdsForSave(withCategoriesPage, classificationTabRights),
 		).toEqual(expect.not.arrayContaining([SEE.brandsAdd]))
 
 		expect(
-			sanitizeSeeIdsForSave([], [SEE.categories, ...brandAndUnitRights]),
+			sanitizeSeeIdsForSave([], [SEE.categories, ...classificationTabRights]),
 		).toEqual(expect.not.arrayContaining([SEE.brandsAdd]))
 	})
 })

@@ -23,7 +23,7 @@ import {
 import { AsEditIcon } from '../../icons/Edit'
 import BulkEditModal from '../BulkEditModal'
 import MoveToClassificationModal from '../../classification/MoveToClassificationModal'
-import type { ClassificationKind } from '../../classification/classificationKinds'
+import type { ProductGroupingKind } from '../../classification/classificationKinds'
 
 const styles = {
 	mainFlexWrapper: {
@@ -56,7 +56,7 @@ const styles = {
 } satisfies StylesObject
 
 /** The category / brand whose products are listed. */
-export type MoveFrom = { kind: ClassificationKind; id: string }
+export type MoveFrom = { kind: ProductGroupingKind; id: string }
 
 interface ProductTableActionBarProps {
 	selectedProducts: Product[]
@@ -158,7 +158,7 @@ const ProductTableActionBar = ({
 						isDisabled={!selectedProducts.length}
 						onClick={onOpenMove}
 					>
-						{t(moveFrom.kind.texts.moveAction)}
+						{t(moveFrom.kind.products.texts.moveAction)}
 					</Button>
 				) : null}
 				{canBulkEdit ? (

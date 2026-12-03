@@ -1,5 +1,6 @@
 import { BuyingInvoice } from '../models/BuyingInvoices'
 import { pgFind } from '../db/filterQuery'
+import { findUsedExpenseKeys } from '../db/repos/dailyActions'
 import { CashLedgerEntry } from '../models/CashLedgerEntry'
 import { DailyAction } from '../models/DailyAction'
 import { Employee } from '../models/Employee'
@@ -123,17 +124,7 @@ export const findExpenseDeleteBlocks = async (
 
 	if (keys.length === 0) return blocked
 
-	const actions = await pgFind(
-		DailyAction,
-		tenantId,
-		{ expenseId: { $in: keys } },
-		{ select: { expenseId: 1 } },
-	)
-	const used = new Set(
-		actions
-			.map(action => action.expenseId)
-			.filter((id): id is string => Boolean(id)),
-	)
+	const used = await findUsedExpenseKeys(tenantId, keys)
 
 	for (const expense of expenses) {
 		if (

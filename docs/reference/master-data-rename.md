@@ -1,10 +1,10 @@
 # Master-data rename
 
-Inline name edit in the customer, supplier, partner, category, brand, unit, and project
+Inline name edit in the customer, supplier, partner, category, brand, unit, expense type, and project
 tables (same cell as the product name). Online only. Server is authoritative.
 
 Code: `services/api-store-platform/src/shared/renameRecord.ts`,
-`rename*` in the customer / supplier / partner / category controllers, `renameBrand` and `renameUnit`
+`rename*` in the customer / supplier / partner / category controllers, `renameBrand`, `renameUnit` and `renameExpense`
 (`apis/api.controller.ts`),
 `patchProject` for projects, FE `web/.../components/list/EditableNameCell.tsx`.
 
@@ -20,6 +20,7 @@ Code: `services/api-store-platform/src/shared/renameRecord.ts`,
 | Category | `PATCH /api/data/categories/:id/name` `{ name }` | `categories.add` |
 | Brand | `PATCH /api/data/brands/:id/name` `{ name }` | `brands.add` |
 | Unit | `PATCH /api/data/units/:id/name` `{ name }` | `units.add` |
+| Expense type | `PATCH /api/data/expenses/:id/name` `{ name }` | `expenses.add` (also on `PATCH /expenses/:id`; creating stays open to the entries right) |
 | Project | `PATCH /api/data/projects/:id` `{ name }` (existing) | `projects.add` |
 
 Customer and supplier keep `PATCH /:id` for the opening balance only. A rename
@@ -31,7 +32,7 @@ has its own path so it can never touch money fields.
 - Same uniqueness as create: case-insensitive within the tenant, ignoring the
   record itself (changing only the case of its own name is allowed).
 - Invoices and entries keep the name they saved at create (`customerName`,
-  `supplierName`, `partnerName`, `unitName`, invoice line `unit`). A rename changes the
+  `supplierName`, `partnerName`, `unitName`, `expenseName`, invoice line `unit`). A rename changes the
   master record only.
 - A rename bumps `updatedAt`, so the next `sync/changes` pull refreshes the
   offline snapshot.

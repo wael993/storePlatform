@@ -27,7 +27,7 @@ import { hoverFocusActiveButtonStyles } from '../../theme/styles'
 import { generateBreadcrumbs } from '../../shared/routes'
 import CustomBreadcrumb from '../CustomBreadcrumb'
 import ClassificationListWithActionBar from './list/ClassificationListWithActionBar'
-import { useProductCount } from './useProductCount'
+import { useRowCount } from './useRowCount'
 import type { ClassificationKind } from './classificationKinds'
 import ClassificationTabs from './ClassificationTabs'
 import useCustomToast from '../common/CustomToast'
@@ -99,8 +99,10 @@ const ClassificationPage = ({ kind }: { kind: ClassificationKind }) => {
 	const { rows, isLoading: isRowsLoading } = kind.useRows()
 	const [createRow, { isLoading: isCreating }] = kind.useCreate()
 	const navigate = useNavigate()
-	const { canOpenProducts, productCount: productCountWithoutEntry } =
-		useProductCount(kind, NO_VALUE_FILTER)
+	const { canOpen, count: productCountWithoutEntry } = useRowCount(
+		kind,
+		NO_VALUE_FILTER,
+	)
 
 	const handleCreate = async () => {
 		try {
@@ -151,7 +153,7 @@ const ClassificationPage = ({ kind }: { kind: ClassificationKind }) => {
 
 			{isRowsLoading && <Spinner />}
 			<Box sx={styles.divider} />
-			{canOpenProducts && (
+			{kind.products && canOpen && (
 				<Box paddingX="1rem" paddingY="0.75rem">
 					<Button
 						leftIcon={<FiTag />}
@@ -160,7 +162,7 @@ const ClassificationPage = ({ kind }: { kind: ClassificationKind }) => {
 						variant="ghost"
 					>
 						<Text sx={styles.addButtonText}>
-							{`${t(kind.texts.none)}: ${productCountWithoutEntry}`}
+							{`${t(kind.products.texts.none)}: ${productCountWithoutEntry}`}
 						</Text>
 					</Button>
 				</Box>

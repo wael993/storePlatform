@@ -1,6 +1,7 @@
 # CAT-1 — Categories: see and move a category's products
 
 **Type:** Feature · **Priority:** Medium · **Labels:** web, api, master-data
+**Status:** Done (shipped 2026-12-03, commit `7c33611`). Delete this ticket when you no longer need it.
 **Follow-ups:** CAT-2 Brands, CAT-3 Units (same screen), CAT-4 Expense types (entries, read-only). Ticket per tab.
 
 ## Why
@@ -36,7 +37,7 @@ No tab bar in this ticket: one tab is not a tab bar. CAT-2 (Brands) adds the tab
 
 ## Scope
 
-### API
+### API — Done
 
 1. **Product counts — new `GET /categories/product-counts`** → `{ data: [{ categoryId: string | null, count }] }`
    (`null` = no category). One `group by category_id` on `products`, tenant-scoped, restricted to the products this
@@ -50,7 +51,7 @@ No tab bar in this ticket: one tab is not a tab bar. CAT-2 (Brands) adds the tab
 
 No new write: the move is the existing bulk edit.
 
-### Web
+### Web — Done
 
 3. **Category detail route** `categories/:categoryId` (and `categories/__none__`) with a nested `:productId` →
    `ProductModal`, like Products. It shows the category name, a back link, and the product table fed by
@@ -112,7 +113,7 @@ No new write: the move is the existing bulk edit.
 
 ## Done when
 
-- [ ] Categories list shows counts and "No category"; a row opens its products.
-- [ ] Products of a category can be edited as on Products and moved to another category, online and offline.
-- [ ] Counts match the opened list for an owner and a single-warehouse employee.
-- [ ] Docs above updated; ticket deleted.
+- [x] Categories list shows counts and "No category"; a row opens its products.
+- [x] Products of a category can be edited as on Products and moved to another category, online and offline.
+- [x] Counts match the opened list for an owner and a single-warehouse employee.
+- [x] Docs above updated. - [ ] Ticket deleted.

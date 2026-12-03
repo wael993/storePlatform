@@ -36,6 +36,7 @@ type DailyActionFilterQuery = {
 	productName?: string[]
 	supplier?: string[]
 	customer?: string[]
+	expense?: string[]
 	invoiceDateFrom?: string
 	invoiceDateTo?: string
 }
@@ -344,6 +345,28 @@ export default class StoreRoutes extends PlatformValidator {
 			.route(`${baseRoute}/expenses`)
 			.get(this.authorizationValidator.bind(this), this.getExpenses.bind(this))
 			.post(this.authorizationValidator.bind(this), this.postExpense.bind(this))
+
+		// before `expenses/:id`, which would read these as an id
+		app
+			.route(`${baseRoute}/expenses/entry-counts`)
+			.get(
+				this.authorizationValidator.bind(this),
+				this.getExpenseEntryCounts.bind(this),
+			)
+
+		app
+			.route(`${baseRoute}/expenses/bulk-delete`)
+			.post(
+				this.authorizationValidator.bind(this),
+				this.bulkDeleteExpenses.bind(this),
+			)
+
+		app
+			.route(`${baseRoute}/expenses/:id/name`)
+			.patch(
+				this.authorizationValidator.bind(this),
+				this.patchExpenseName.bind(this),
+			)
 
 		app
 			.route(`${baseRoute}/expenses/:id`)
@@ -793,6 +816,58 @@ export default class StoreRoutes extends PlatformValidator {
 			response.status(204).send()
 		} catch (error: any) {
 			handleError(error, 409, response)
+		}
+	}
+
+	private async getExpenseEntryCounts(
+		request: express.Request,
+		response: express.Response,
+	): Promise<void> {
+		try {
+			const resp = await this.productController.getExpenseEntryCounts(
+				this.getRequestContext(request),
+			)
+
+			response.status(200).json(resp)
+		} catch (error: unknown) {
+			this.handleClassificationRouteError(error, response)
+		}
+	}
+
+	private async patchExpenseName(
+		request: express.Request,
+		response: express.Response,
+	): Promise<void> {
+		try {
+			await this.productController.renameExpense(
+				request.params.id,
+				request.body?.name,
+				this.getRequestContext(request),
+			)
+
+			response.status(204).send()
+		} catch (error: unknown) {
+			this.handleClassificationRouteError(error, response)
+		}
+	}
+
+	private async bulkDeleteExpenses(
+		request: express.Request,
+		response: express.Response,
+	): Promise<void> {
+		const expenseIds: unknown[] = Array.isArray(request.body?.expenseIds)
+			? request.body.expenseIds
+			: []
+
+		try {
+			const resp = await this.productController.bulkDeleteExpenses(
+				expenseIds.filter((id): id is string => typeof id === 'string'),
+				this.getRequestContext(request),
+			)
+
+			response.status(200).json(resp)
+		} catch (error: unknown) {
+			this.handleClassificationRouteError(error, response)
 		}
 	}
 
@@ -1652,6 +1727,7 @@ export default class StoreRoutes extends PlatformValidator {
 			productName: parseArrayQueryParam(request.query.productName),
 			supplier: parseArrayQueryParam(request.query.supplier),
 			customer: parseArrayQueryParam(request.query.customer),
+			expense: parseArrayQueryParam(request.query.expense),
 			invoiceDateFrom: parseStringQueryParam(request.query.invoiceDateFrom),
 			invoiceDateTo: parseStringQueryParam(request.query.invoiceDateTo),
 		}

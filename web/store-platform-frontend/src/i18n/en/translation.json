@@ -600,6 +600,8 @@
 				"brands_delete": "Can delete brands",
 				"units_add": "Can add and rename units",
 				"units_delete": "Can delete units",
+				"expenses_add": "Can rename expense types",
+				"expenses_delete": "Can delete expense types",
 				"partners": "Can see Partners page",
 				"partners_add": "Can add partners",
 				"partners_delete": "Can delete partners",
