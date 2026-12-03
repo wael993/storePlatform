@@ -6,14 +6,26 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-04
+
 ### Added
 
 - Demo shops page for the super admin: create a filled shop, copy the login for WhatsApp, and see how many days are left
 - A demo shop shows a Demo badge, a banner that the data is for testing and the shop is deleted when the trial ends, and a five-step guide on the first login
+- Classifications page (was Categories) with four tabs: Categories, Brands, Units, and Expense types, each with a count, add, rename, delete when unused, and delete of several at once
+- Click a category, brand, or unit to see its products in the product table, and move selected products to another one with "Move to …" (works offline). Moving to another unit does not convert quantities or prices
+- A "No category", "No brand", or "No unit" button above the list opens the products without one
+- Click an expense type to see its entries for today, this month, or last month (read-only)
+- New rights under Classifications: rename and delete brands, units, and expense types
+- On a phone, open a row to rename it (and edit its description)
 
 ### Changed
 
 - A demo shop does not show the subscription renewal warning
+- Category and brand descriptions can be edited in the list; the Created column is gone
+- Signing in no longer downloads all offline data again when the device already has a copy; it fetches only the changes
+- The Dashboard no longer shows a Beta badge
+- The login page no longer shows a "Forgot password?" link that sent nothing
 
 ## [1.3.0] - 2026-11-25
 
