@@ -23,20 +23,29 @@ import { resolveTenantAccessiblePages } from '../../shared/constants/tenantAcces
 import { getTenantPermissions } from '../../shared/Permissions'
 import { toView } from '../../shared/subscription/persist'
 
+/** Values an entry's `productId` may hold for this product: older entries stored the internal code or barcode. */
+export const productEntryKeys = (
+	product: Pick<ProductAPI, 'productId' | 'internalCode' | 'barcode'>,
+): string[] =>
+	[product.productId, product.internalCode, product.barcode].filter(
+		(key): key is string => Boolean(key),
+	)
+
 export const filterProductRelatedActions = (
 	actions: DailyAction[],
 	product: Pick<ProductAPI, 'productId' | 'internalCode' | 'barcode' | 'name'>,
-): DailyAction[] =>
-	actions.filter(
+): DailyAction[] => {
+	const productKeys = productEntryKeys(product)
+
+	return actions.filter(
 		action =>
 			action.entryType !== DailyActionType.EXPENSE_ENTRY &&
 			action.entryType !== DailyActionType.PAYMENT_ENTRY &&
 			action.entryType !== DailyActionType.RECEIPT_ENTRY &&
-			(action.productId === product.productId ||
-				action.productId === product.internalCode ||
-				action.productId === product.barcode ||
+			((!!action.productId && productKeys.includes(action.productId)) ||
 				action.productName === product.name),
 	)
+}
 
 const samePartyId = (
 	value: string | undefined,

@@ -15,6 +15,7 @@ import {
 	type InvoiceSettingsUpdate,
 	type ProductNotificationsResponse,
 	type ProductNotificationDigestResponse,
+	PARTY_LIST_VIEW_NAMES,
 } from '../api/apiStore'
 import { readOfflineCashBalances } from './offlineCashBalances'
 import { getWorkMode } from './workMode'
@@ -2266,8 +2267,19 @@ export const handleOfflineQuery = async (
 						},
 					}
 				}
+				const customers = await offlineDb.customers.toArray()
+				if (params.get('view') === PARTY_LIST_VIEW_NAMES) {
+					const data: CustomerName[] = customers.map(
+						({ customerId, name, internalCode }) => ({
+							customerId,
+							name,
+							internalCode,
+						}),
+					)
+					return { data: { data, totalCount: data.length } }
+				}
 				const withBalances = customersWithBalances(
-					await offlineDb.customers.toArray(),
+					customers,
 					await loadOfflinePartyBalanceSources(),
 				)
 				return { data: { data: withBalances, totalCount: withBalances.length } }
@@ -2312,8 +2324,19 @@ export const handleOfflineQuery = async (
 						},
 					}
 				}
+				const suppliers = await offlineDb.suppliers.toArray()
+				if (params.get('view') === PARTY_LIST_VIEW_NAMES) {
+					const data: SupplierName[] = suppliers.map(
+						({ supplierId, name, internalCode }) => ({
+							supplierId,
+							name,
+							internalCode,
+						}),
+					)
+					return { data: { data, totalCount: data.length } }
+				}
 				const withBalances = suppliersWithBalances(
-					await offlineDb.suppliers.toArray(),
+					suppliers,
 					await loadOfflinePartyBalanceSources(),
 				)
 				return { data: { data: withBalances, totalCount: withBalances.length } }
@@ -2356,8 +2379,18 @@ export const handleOfflineQuery = async (
 						},
 					}
 				}
-				const data = await offlineDb.partners.toArray()
-				return { data: { data, totalCount: data.length } }
+				const partners = await offlineDb.partners.toArray()
+				if (params.get('view') === PARTY_LIST_VIEW_NAMES) {
+					const data: PartnerName[] = partners.map(
+						({ partnerId, name, internalCode }) => ({
+							partnerId,
+							name,
+							internalCode,
+						}),
+					)
+					return { data: { data, totalCount: data.length } }
+				}
+				return { data: { data: partners, totalCount: partners.length } }
 			}
 
 			if (path === 'categories') {

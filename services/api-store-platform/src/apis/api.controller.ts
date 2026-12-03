@@ -26,6 +26,7 @@ import {
 	latestInvoiceSequence,
 	nextInvoiceSequence,
 } from '../db/repos/invoices'
+import { findDailyActionFilterValueRows } from '../db/repos/dailyActions'
 import { recordSyncMutation as pgRecordSyncMutation } from '../db/repos/sync'
 import { getBackupState, RestoreState } from '../db/repos/backups'
 import {
@@ -136,7 +137,9 @@ import {
 	filterProductRelatedActions,
 	mapProductAction,
 	partyEntryQuery,
+	productEntryKeys,
 } from './mappings/mapper'
+import { loadPartyNames } from './mappings/partyNames'
 import CustomerController from './customer/api.controller'
 import SupplierController from './supplier/api.controller'
 import CategoryController from './category/api.controller'
@@ -267,7 +270,6 @@ import {
 	InvoicePrintFormat,
 	InvoiceStatus,
 	InvoiceUiStatus,
-	TargetType,
 } from '../shared/globalEnums'
 import { Category } from '../models/Category'
 import { Brand } from '../models/Brand'
@@ -311,6 +313,10 @@ type DailyActionFilterQuery = {
 	supplier?: string[]
 	partner?: string[]
 	customer?: string[]
+	/** exact match on `expenseId` (expense id or legacy internal code) */
+	expenseIds?: string[]
+	/** exact match on `productId` (id, internal code or barcode) or on `productName` */
+	product?: { productKeys: string[]; productName: string }
 	invoiceDateFrom?: string
 	invoiceDateTo?: string
 }
@@ -343,21 +349,6 @@ type ProductFilterValueSource = {
 	status?: string
 }
 
-type DailyActionFilterValueSource = {
-	warehouseId?: string
-	entryType?: string
-	productId?: string
-	productName?: string
-	supplierId?: string
-	supplierName?: string
-	partnerId?: string
-	partnerName?: string
-	customerId?: string
-	customerName?: string
-	expenseId?: string
-	expenseName?: string
-}
-
 const getInvoiceDateBoundary = (
 	dateValue: string | undefined,
 	boundary: 'start' | 'end',
@@ -376,15 +367,6 @@ const getInvoiceDateBoundary = (
 	const date = new Date(trimmedDateValue)
 
 	return Number.isNaN(date.getTime()) ? undefined : date
-}
-
-type BudgetOverviewResponse = {
-	sumBuyingWeight?: string
-	sumSellingWeight?: string
-	payments: string
-	purchase: string
-	balance: string
-	currency?: string
 }
 
 export default class ProductController {
@@ -528,7 +510,7 @@ export default class ProductController {
 				? this.requireCategoryController().getCategories(requestContext)
 				: emptyNamed,
 			(await canSeeResource(requestContext, COLLECTION_NAMES.SUPPLIERS))
-				? this.requireSupplierController().getSuppliers(requestContext)
+				? loadPartyNames(requestContext, 'supplier')
 				: emptyNamed,
 			this.getBrands(requestContext),
 			this.getUnits(requestContext),
@@ -593,7 +575,9 @@ export default class ProductController {
 			.map(value => new RegExp(`^${this.escapeRegex(value)}$`, 'i'))
 	}
 
-	private normalizeFilterOptionValue(value?: string): string | undefined {
+	private normalizeFilterOptionValue(
+		value?: string | null,
+	): string | undefined {
 		const normalizedValue = value?.trim()
 
 		return normalizedValue ? normalizedValue : undefined
@@ -601,8 +585,8 @@ export default class ProductController {
 
 	private addFilterOption(
 		optionsMap: Map<string, FilterValueOption>,
-		value?: string,
-		label?: string,
+		value?: string | null,
+		label?: string | null,
 	): void {
 		const normalizedValue = this.normalizeFilterOptionValue(value)
 
@@ -1480,7 +1464,7 @@ export default class ProductController {
 						}),
 				this.getBrands(requestContext),
 				canAccessSupplierFilter
-					? this.requireSupplierController().getSuppliers(requestContext)
+					? loadPartyNames(requestContext, 'supplier')
 					: Promise.resolve({
 							data: [] as Array<{ supplierId: string; name: string }>,
 						}),
@@ -1563,9 +1547,11 @@ export default class ProductController {
 		const productSee = new Set((requestContext.see || []) as SeeId[])
 
 		const scopedInventoryForProduct = async () => {
-			const rows = (await this.getInventory(requestContext)).filter(
-				item => item.productId === productId,
-			)
+			await ensureTenantAccess(requestContext, COLLECTION_NAMES.INVENTORY)
+			const rows = await pgFind<InventoryDocument>(Inventory, tenantId, {
+				productId,
+				...(warehouseFilter(requestContext) ?? {}),
+			})
 
 			return aggregateInventoryByProductId(rows).get(productId)
 		}
@@ -1582,12 +1568,18 @@ export default class ProductController {
 			return null
 		}
 
-		const dailyActions = await this.getDailyActions(requestContext)
+		const productEntries = await this.getDailyActions(requestContext, {
+			product: {
+				productKeys: productEntryKeys(product),
+				productName: product.name,
+			},
+		})
 		const inventoryItem = await scopedInventoryForProduct()
 
 		const relationLookups = await this.getProductRelationLookups(requestContext)
+		// the query narrows by product; this keeps the entry-type rule
 		const relatedActions = filterProductRelatedActions(
-			dailyActions.data,
+			productEntries.data,
 			product,
 		)
 
@@ -3854,6 +3846,21 @@ export default class ProductController {
 			})
 		}
 
+		if (filters.expenseIds) {
+			dailyActionQueryClauses.push({
+				expenseId: { $in: filters.expenseIds },
+			})
+		}
+
+		if (filters.product) {
+			dailyActionQueryClauses.push({
+				$or: [
+					{ productId: { $in: filters.product.productKeys } },
+					{ productName: filters.product.productName },
+				],
+			})
+		}
+
 		if (invoiceDateFrom || invoiceDateTo) {
 			dailyActionQueryClauses.push({
 				invoiceDate: {
@@ -3882,15 +3889,10 @@ export default class ProductController {
 		requestContext: RequestContext,
 	): Promise<DailyActionFilterValuesResponse> {
 		const tenantId = this.getTenantId(requestContext)
-		const dailyActions = await (pgFind(
-			DailyAction,
+		const dailyActions = await findDailyActionFilterValueRows(
 			tenantId,
-			warehouseFilter(requestContext) ?? {},
-			{
-				select:
-					'warehouseId entryType productId productName supplierId supplierName customerId customerName expenseId expenseName partnerId partnerName',
-			},
-		) as unknown as Promise<DailyActionFilterValueSource[]>)
+			warehouseFilter(requestContext),
+		)
 
 		const entryTypeMap = new Map<string, FilterValueOption>()
 		const productNameMap = new Map<string, FilterValueOption>()
@@ -4145,73 +4147,6 @@ export default class ProductController {
 			toCurrencyId: result.toCurrencyId,
 			fromAmount: result.fromAmount,
 			toAmount: result.toAmount,
-		}
-	}
-
-	public async getBudgetOverview(
-		targetType: TargetType,
-		targetId: string,
-		requestContext: RequestContext,
-	): Promise<BudgetOverviewResponse | null> {
-		const dailyActions = await this.getDailyActions(requestContext)
-
-		const relevantActions = dailyActions.data.filter(action => {
-			switch (targetType) {
-				case TargetType.PRODUCT:
-					return action.productId && targetId === action.productId
-				case TargetType.CUSTOMER:
-					return action.customerId && targetId === action.customerId
-				case TargetType.SUPPLIER:
-					return action.supplierId && targetId === action.supplierId
-				case TargetType.PARTNER:
-					return action.partnerId && targetId === action.partnerId
-
-				default:
-					throw new Error('Invalid target type')
-			}
-		})
-
-		let purchaseEntryType: EntryType
-		let paymentEntryType: EntryType
-
-		switch (targetType) {
-			case TargetType.CUSTOMER:
-				purchaseEntryType = DailyActionType.SELLING_ENTRY
-				paymentEntryType = DailyActionType.RECEIPT_ENTRY
-				break
-			case TargetType.SUPPLIER:
-				purchaseEntryType = DailyActionType.BUYING_ENTRY
-				paymentEntryType = DailyActionType.PAYMENT_ENTRY
-				break
-			case TargetType.PARTNER:
-				purchaseEntryType = DailyActionType.RECEIPT_ENTRY
-				paymentEntryType = DailyActionType.PAYMENT_ENTRY
-				break
-			case TargetType.PRODUCT:
-				purchaseEntryType = DailyActionType.SELLING_ENTRY
-				paymentEntryType = DailyActionType.BUYING_ENTRY
-				break
-
-			default:
-				throw new Error('Invalid target type')
-		}
-
-		const sumWeights = this.calculateWeights(relevantActions)
-
-		const purchase = this.sumActionAmounts(relevantActions, purchaseEntryType)
-		const payments = this.sumActionAmounts(relevantActions, paymentEntryType)
-		const currency =
-			relevantActions.find(action => action.currencyName || action.currencyId)
-				?.currencyName ??
-			relevantActions.find(action => action.currencyId)?.currencyId
-
-		return {
-			sumBuyingWeight: sumWeights.buying.toFixed(2) ?? '',
-			sumSellingWeight: sumWeights.selling.toFixed(2) ?? '',
-			payments: payments.toFixed(2),
-			purchase: purchase.toFixed(2),
-			currency,
-			balance: (purchase - payments).toFixed(2),
 		}
 	}
 
@@ -4545,29 +4480,6 @@ export default class ProductController {
 		}, 0)
 	}
 
-	private calculateWeights(relevantActions: DailyActionResponse['data']): {
-		buying: number
-		selling: number
-	} {
-		return relevantActions.reduce(
-			(acc, { entryType, weight }) => {
-				const value = weight ? parseFloat(weight.replace(/,/g, '')) || 0 : 0
-
-				switch (entryType) {
-					case DailyActionType.BUYING_ENTRY:
-						acc.buying += value
-						break
-					case DailyActionType.SELLING_ENTRY:
-						acc.selling += value
-						break
-				}
-
-				return acc
-			},
-			{ buying: 0, selling: 0 },
-		)
-	}
-
 	public async getUserFrontendResources(
 		userId: string,
 		requestContext: RequestContext,
@@ -4684,7 +4596,6 @@ export default class ProductController {
 	public async getExpenses(
 		requestContext: RequestContext,
 	): Promise<ExpensesResponse> {
-		// not cached: actions depend on the caller's warehouse scope
 		const tenantId = this.getTenantId(requestContext)
 
 		const expenses = await this.documentController.getDocuments({
@@ -4694,7 +4605,6 @@ export default class ProductController {
 			sort: { createdAt: 'desc' },
 		})
 
-		const dailyActions = await this.getDailyActions(requestContext)
 		const data = expenses.documents.map((expense: ExpenseDocument) => ({
 			expenseId: expense.expenseId,
 			name: expense.name,
@@ -4708,11 +4618,6 @@ export default class ProductController {
 						updatedAt: expense.updatedBy.updatedAt.toISOString(),
 					}
 				: undefined,
-			actions: dailyActions.data.filter(
-				action =>
-					action.expenseId === expense.expenseId ||
-					action.expenseId === expense.internalCode,
-			),
 		}))
 
 		const response: ExpensesResponse = {
@@ -4770,7 +4675,13 @@ export default class ProductController {
 			return null
 		}
 
-		const dailyActions = await this.getDailyActions(requestContext)
+		// older entries store the expense's internal code instead of its id
+		const expenseIds = [expense.expenseId, expense.internalCode].filter(
+			(id): id is string => Boolean(id),
+		)
+		const expenseEntries = await this.getDailyActions(requestContext, {
+			expenseIds,
+		})
 
 		return {
 			expenseId: expense.expenseId,
@@ -4785,11 +4696,7 @@ export default class ProductController {
 						updatedAt: expense.updatedBy.updatedAt.toISOString(),
 					}
 				: undefined,
-			actions: dailyActions.data.filter(
-				action =>
-					action.expenseId === expense.expenseId ||
-					action.expenseId === expense.internalCode,
-			),
+			actions: expenseEntries.data,
 		}
 	}
 

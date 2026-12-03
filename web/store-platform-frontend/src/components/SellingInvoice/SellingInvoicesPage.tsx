@@ -20,9 +20,9 @@ import {
 	useDeleteBuyingInvoiceMutation,
 	useDeleteSellingInvoiceMutation,
 	useGetBuyingInvoicesQuery,
-	useGetCustomersQuery,
+	useGetCustomerNamesQuery,
 	useGetSellingInvoicesQuery,
-	useGetSuppliersQuery,
+	useGetSupplierNamesQuery,
 } from '../../api/apiStore'
 import CustomBreadcrumb from '../CustomBreadcrumb'
 import ConfirmationDialog from '../ConfirmationDialog'
@@ -177,7 +177,7 @@ const SellingInvoicesPage = () => {
 		{ skip: !canSeeBuying, refetchOnMountOrArgChange: false },
 	)
 
-	const { data: invoiceCustomers = [] } = useGetCustomersQuery(undefined, {
+	const { data: invoiceCustomers = [] } = useGetCustomerNamesQuery(undefined, {
 		skip:
 			!canSeeSellingList &&
 			!canSeeAddSelling &&
@@ -185,10 +185,10 @@ const SellingInvoicesPage = () => {
 			!canSeeAddEntries,
 		refetchOnMountOrArgChange: false,
 	})
-	const { data: invoiceSuppliers = [] } = useGetSuppliersQuery(
-		{},
-		{ skip: !canSeeBuying, refetchOnMountOrArgChange: false },
-	)
+	const { data: invoiceSuppliers = [] } = useGetSupplierNamesQuery(undefined, {
+		skip: !canSeeBuying,
+		refetchOnMountOrArgChange: false,
+	})
 
 	const [deleteSellingInvoice, { isLoading: isDeletingInvoice }] =
 		useDeleteSellingInvoiceMutation()

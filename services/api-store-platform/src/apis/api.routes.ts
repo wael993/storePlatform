@@ -19,7 +19,6 @@ import { buildRequestContext } from '../shared/buildRequestContext'
 import { DailyActionRequestBody, LoginData } from '../shared/types/api'
 import { config } from '../config/config'
 import { format } from 'date-fns'
-import { TargetType } from '../shared/globalEnums'
 import { loginRateLimiter } from '../middleware/rateLimiter'
 
 type ProductFilterQuery = {
@@ -383,14 +382,6 @@ export default class StoreRoutes extends PlatformValidator {
 			.post(
 				this.authorizationValidator.bind(this),
 				this.postCashExchange.bind(this),
-			)
-
-		app
-			.route(`${baseRoute}/budget-overview/:entityType/:id`)
-			.get(
-				this.authorizationValidator.bind(this),
-				this.validateBudgetOverview.bind(this),
-				this.getBudgetOverview.bind(this),
 			)
 
 		app
@@ -815,27 +806,6 @@ export default class StoreRoutes extends PlatformValidator {
 			)
 
 			response.status(201).json(resp)
-		} catch (error: any) {
-			handleError(error, 409, response)
-		}
-	}
-
-	private async getBudgetOverview(
-		request: any,
-		response: express.Response,
-	): Promise<void> {
-		const requestContext = this.getRequestContext(request)
-		const targetType = request.params.entityType
-		const targetId = request.params.id
-
-		try {
-			const resp = await this.productController.getBudgetOverview(
-				targetType as TargetType,
-				targetId,
-				requestContext,
-			)
-
-			response.status(200).json(resp)
 		} catch (error: any) {
 			handleError(error, 409, response)
 		}

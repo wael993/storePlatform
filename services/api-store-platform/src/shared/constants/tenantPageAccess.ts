@@ -9,15 +9,6 @@ import {
 
 const API_BASE_PATH = '/api/data'
 
-const ENTITY_TYPE_TO_PAGE: Record<string, TenantAccessiblePage> = {
-	customer: TENANT_ACCESSIBLE_PAGE.CUSTOMERS,
-	customers: TENANT_ACCESSIBLE_PAGE.CUSTOMERS,
-	supplier: TENANT_ACCESSIBLE_PAGE.SUPPLIERS,
-	suppliers: TENANT_ACCESSIBLE_PAGE.SUPPLIERS,
-	partner: TENANT_ACCESSIBLE_PAGE.PARTNERS,
-	partners: TENANT_ACCESSIBLE_PAGE.PARTNERS,
-}
-
 const API_SEGMENT_TO_PAGES: Record<string, TenantAccessiblePage[]> = {
 	products: [TENANT_ACCESSIBLE_PAGE.PRODUCTS],
 	product: [TENANT_ACCESSIBLE_PAGE.PRODUCTS],
@@ -135,12 +126,6 @@ export const getRequiredAccessiblePages = (
 		thirdSegment === 'password'
 	) {
 		return null
-	}
-
-	if (firstSegment === 'budget-overview') {
-		const entityPage = ENTITY_TYPE_TO_PAGE[secondSegment?.toLowerCase() ?? '']
-
-		return entityPage ? [entityPage] : null
 	}
 
 	if (firstSegment === 'invoice-settings' && method.toUpperCase() === 'GET') {

@@ -2,6 +2,7 @@ import express from 'express'
 
 import ProductController from '../api.controller'
 import ActivityAuthorization from '../api.authorize'
+import { loadPartyNames, PARTY_LIST_VIEW_NAMES } from '../mappings/partyNames'
 import { handleError } from '../../middleware/errorHandler'
 import {
 	HttpError,
@@ -114,7 +115,10 @@ export default class PartnerRoutes {
 		const requestContext = this.getRequestContext(request)
 
 		try {
-			const resp = await this.partnerController.getPartners(requestContext)
+			const resp =
+				request.query.view === PARTY_LIST_VIEW_NAMES
+					? await loadPartyNames(requestContext, 'partner')
+					: await this.partnerController.getPartners(requestContext)
 
 			response.status(200).json(resp)
 		} catch (error: unknown) {

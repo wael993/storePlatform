@@ -22,7 +22,7 @@ import {
 	useBulkEditProductsMutation,
 	useGetBrandsQuery,
 	useGetCategoriesQuery,
-	useGetSuppliersQuery,
+	useGetSupplierNamesQuery,
 	useGetUnitsQuery,
 } from '../../api/apiStore'
 import useCustomToast from '../common/CustomToast'
@@ -97,12 +97,9 @@ const BulkEditModal = ({
 		})
 
 	const { data: suppliers = [], isLoading: isSuppliersLoading } =
-		useGetSuppliersQuery(
-			{},
-			{
-				skip: !isOpen || !canSeeSupplier,
-			},
-		)
+		useGetSupplierNamesQuery(undefined, {
+			skip: !isOpen || !canSeeSupplier,
+		})
 
 	const { data: units = [], isLoading: isUnitsLoading } = useGetUnitsQuery(
 		{},

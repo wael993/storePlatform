@@ -36,10 +36,10 @@ import {
 	useDeleteDailyActionMutation,
 	useDeleteSellingInvoiceMutation,
 	useGetBuyingInvoicesQuery,
-	useGetCustomersQuery,
+	useGetCustomerNamesQuery,
 	useGetSellingInvoicesQuery,
 	useGetSingleProjectQuery,
-	useGetSuppliersQuery,
+	useGetSupplierNamesQuery,
 	useUpdateProjectMutation,
 } from '../../api/apiStore'
 import { AsDownloadIcon } from '../../icons/Download'
@@ -275,14 +275,14 @@ const PartyActivityTable = ({
 		createInvoice === 'buying' ||
 		(isBuyingOpen && buyingDetailMode !== 'view') ||
 		(isEntryOpen && entryMode !== 'view')
-	const { data: customers = [] } = useGetCustomersQuery(undefined, {
+	const { data: customers = [] } = useGetCustomerNamesQuery(undefined, {
 		skip: !needsCustomers,
 		refetchOnMountOrArgChange: false,
 	})
-	const { data: suppliers = [] } = useGetSuppliersQuery(
-		{},
-		{ skip: !needsSuppliers, refetchOnMountOrArgChange: false },
-	)
+	const { data: suppliers = [] } = useGetSupplierNamesQuery(undefined, {
+		skip: !needsSuppliers,
+		refetchOnMountOrArgChange: false,
+	})
 	const [deleteSellingInvoice, { isLoading: isDeletingSelling }] =
 		useDeleteSellingInvoiceMutation()
 	const [deleteBuyingInvoice, { isLoading: isDeletingBuying }] =

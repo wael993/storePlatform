@@ -663,6 +663,10 @@ export const dailyActions = store.table(
 		index().on(t.tenantId, t.entryType),
 		index().on(t.tenantId, t.warehouseId, t.invoiceDate),
 		index().on(t.tenantId, t.createdAt),
+		index().on(t.tenantId, t.expenseId),
+		// both, so the product detail's productId-or-productName query can use an index on each side
+		index().on(t.tenantId, t.productId),
+		index().on(t.tenantId, t.productName),
 	],
 )
 

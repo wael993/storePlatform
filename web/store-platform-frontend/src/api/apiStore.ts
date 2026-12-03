@@ -426,6 +426,9 @@ export interface ProductFiltersQueryParams {
 	category?: string[]
 }
 
+/** `customers|suppliers|partners?view=names`: id, name and code only (no balances); served offline too. */
+export const PARTY_LIST_VIEW_NAMES = 'names'
+
 export const NEGATIVE_QUANTITY_DIGEST = 'NEGATIVE_QUANTITY_DIGEST'
 export const MISSING_PURCHASE_PRICE_DIGEST = 'MISSING_PURCHASE_PRICE_DIGEST'
 export const MISSING_RETAIL_PRICE_DIGEST = 'MISSING_RETAIL_PRICE_DIGEST'
@@ -986,6 +989,12 @@ const getQuery = (
 			providesTags: ['suppliers'],
 		}),
 
+		getSupplierNames: builder.query<SupplierName[], void>({
+			query: () => ({ url: `suppliers?view=${PARTY_LIST_VIEW_NAMES}` }),
+			transformResponse: (response: APIResponse<SupplierName>) => response.data,
+			providesTags: ['suppliers'],
+		}),
+
 		getSingleSupplier: builder.query<Supplier, string>({
 			query: (supplierId: string) => ({
 				url: `suppliers/${supplierId}`,
@@ -1005,6 +1014,12 @@ const getQuery = (
 				}
 			},
 			transformResponse: (response: CustomersAPIResponse) => response.data,
+			providesTags: ['customers'],
+		}),
+
+		getCustomerNames: builder.query<CustomerName[], void>({
+			query: () => ({ url: `customers?view=${PARTY_LIST_VIEW_NAMES}` }),
+			transformResponse: (response: APIResponse<CustomerName>) => response.data,
 			providesTags: ['customers'],
 		}),
 
@@ -1270,6 +1285,12 @@ const getQuery = (
 			transformResponse: (response: PartnersAPIResponse) => {
 				return response.data
 			},
+			providesTags: ['partners'],
+		}),
+
+		getPartnerNames: builder.query<PartnerName[], void>({
+			query: () => ({ url: `partners?view=${PARTY_LIST_VIEW_NAMES}` }),
+			transformResponse: (response: APIResponse<PartnerName>) => response.data,
 			providesTags: ['partners'],
 		}),
 
@@ -3373,8 +3394,10 @@ export const {
 	usePrefetch,
 	useGetFilterValuesQuery,
 	useGetSuppliersQuery,
+	useGetSupplierNamesQuery,
 	useGetSingleSupplierQuery,
 	useGetCustomersQuery,
+	useGetCustomerNamesQuery,
 	useGetDashboardCustomerCountsQuery,
 	useGetDashboardPartyBalancesQuery,
 	useGetProjectsQuery,
@@ -3403,6 +3426,7 @@ export const {
 	useGetSingleWarehouseQuery,
 	useGetSingleCustomerQuery,
 	useGetPartnersQuery,
+	useGetPartnerNamesQuery,
 	useGetSinglePartnerQuery,
 	useGetCashAccountBalancesQuery,
 	useGetCashAccountLedgerQuery,

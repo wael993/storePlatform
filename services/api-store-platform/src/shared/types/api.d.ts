@@ -145,13 +145,6 @@ interface DailyActionRequestBody {
 	note?: string
 }
 
-interface BudgetOverviewResponse {
-	payments: string
-	purchase: string
-	currency?: string
-	balance: string
-}
-
 type CreateDailyActionResponse = {
 	_id: string
 	actionId?: string

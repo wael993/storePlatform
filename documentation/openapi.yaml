@@ -43,8 +43,6 @@ tags:
     description: Expense master data
   - name: CashAccounts
     description: "Cash balances, ledger, transfers"
-  - name: Budget
-    description: Party budget overview
   - name: MasterData
     description: "Currencies, units, brands, shelves"
   - name: Warehouses
@@ -188,49 +186,6 @@ paths:
           in: path
           required: true
           description: Brand id
-          schema:
-            type: string
-        - name: x-warehouse-scope
-          in: header
-          required: false
-          description: "Comma-separated warehouse ids (working scope)"
-          schema:
-            type: string
-      responses:
-        '200':
-          description: Success
-          content:
-            application/json:
-              schema:
-                type: object
-                additionalProperties: true
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        '500':
-          $ref: '#/components/responses/InternalError'
-  /api/data/budget-overview/{entityType}/{id}:
-    get:
-      tags:
-        - Budget
-      summary: Budget overview for party/entity
-      operationId: getApiDataBudget-overviewEntityTypeId
-      security:
-        - bearerAuth: []
-      parameters:
-        - name: entityType
-          in: path
-          required: true
-          description: "Entity type (customer, supplier, partner, …)"
-          schema:
-            type: string
-        - name: id
-          in: path
-          required: true
-          description: Entity id
           schema:
             type: string
         - name: x-warehouse-scope
@@ -1188,6 +1143,13 @@ paths:
       security:
         - bearerAuth: []
       parameters:
+        - name: view
+          in: query
+          required: false
+          description: "`names` returns only customerId, name and internalCode per row (for pickers), without balances or entries"
+          schema:
+            type: string
+            enum: [names]
         - name: x-warehouse-scope
           in: header
           required: false
@@ -4466,6 +4428,13 @@ paths:
       security:
         - bearerAuth: []
       parameters:
+        - name: view
+          in: query
+          required: false
+          description: "`names` returns only partnerId, name and internalCode per row (for pickers), without balances or entries"
+          schema:
+            type: string
+            enum: [names]
         - name: x-warehouse-scope
           in: header
           required: false
@@ -6782,6 +6751,13 @@ paths:
       security:
         - bearerAuth: []
       parameters:
+        - name: view
+          in: query
+          required: false
+          description: "`names` returns only supplierId, name and internalCode per row (for pickers), without balances or entries"
+          schema:
+            type: string
+            enum: [names]
         - name: x-warehouse-scope
           in: header
           required: false

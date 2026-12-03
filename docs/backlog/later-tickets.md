@@ -134,6 +134,9 @@ Current month at ~100 sales a day is ~3,000 full invoices with lines, plus entri
 `getBuyingInvoices` reads every buying invoice of the warehouse and drops other days in memory, and a
 search drops the dates, so the selling list is then the whole history too.
 
+`GET /daily-actions` (the entries in that table) has no paging either; it waits for this ticket rather than
+being paged alone ([PERF-READ-1](perf-whole-table-reads.md) finding #1).
+
 Scope: page on the server and move the Type and Status filters there with it (a bare `limit=30` would
 make the page count and the browser-side filters wrong). Smaller first step, if a month gets slow:
 bound the buying read to the period in SQL like selling (`issuedAtRangeToLoad`). Check first that
