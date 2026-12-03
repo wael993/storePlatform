@@ -6,16 +6,27 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-04
+
 ### Added
 
 - Demo shops for the super admin: create a shop of a chosen type already filled with sample products, one purchase, and four sales, then list and delete those shops
 - A demo ends on a date (7 days unless another date is set). After that the owner can still sign in and look, and every write is refused
 - Login and session refresh say whether the shop is a demo, its type, and its end date
+- Product counts per category, brand, and unit (`GET /categories|brands|units/product-counts`), and `category|brand|unit=__none__` on `GET /products`
+- Brands and units: rename, delete when no product uses them, and bulk delete; rights `brands.add` / `brands.delete` and `units.add` / `units.delete`
+- Expense types: rename, bulk delete, entry counts (`GET /expenses/entry-counts`), and `expense=` on `GET /daily-actions` (older entries that stored the internal code match too); rights `expenses.add` / `expenses.delete`
+- Migration 0011: index on daily actions by tenant and expense type
 
 ### Changed
 
 - A demo cannot request or apply a renewal, turn offline on, or open Invoice AI, Backup, or Stock count
 - Deleting a tenant removes every row that belongs to it, in one transaction
+- `PATCH /expenses/:id` and `DELETE /expenses/:id` now need `expenses.add` / `expenses.delete`, and a name change refuses a name another expense type has
+- Sync changes also return the user, currency, and invoice settings, so a device can stay current without a full download
+- Party balances and currency delete checks are summed in SQL instead of loading every invoice
+- Product detail no longer returns the product's entry history
+- Product reads no longer run the brand and unit delete checks
 
 ## [1.3.0] - 2026-11-25
 
