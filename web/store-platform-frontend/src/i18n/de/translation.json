@@ -402,18 +402,15 @@
 		"emailPlaceholder": "you@example.com",
 		"password": "Passwort",
 		"passwordPlaceholder": "Geben Sie Ihr Passwort ein",
-		"forgotPassword": "Passwort vergessen?",
 		"signingIn": "Anmeldung läuft...",
 		"signIn": "Anmelden",
 		"inactiveTenant": "Mandant ist inaktiv. Wenden Sie sich an den Plattformadministrator.",
 		"validationError": "Bitte prüfen Sie E-Mail und Passwortformat und versuchen Sie es erneut.",
 		"emailRequired": "Bitte geben Sie Ihre E-Mail-Adresse ein.",
-		"emailRequiredFirst": "Bitte geben Sie zuerst Ihre E-Mail-Adresse ein.",
 		"emailInvalid": "Bitte geben Sie eine gültige E-Mail-Adresse ein (z. B. user@example.com).",
 		"passwordMinLength": "Das Passwort muss mindestens 8 Zeichen lang sein.",
 		"tooManyAttempts": "Zu viele Anmeldeversuche. Bitte versuchen Sie es nach 1 Minute erneut.",
-		"invalidCredentials": "Ungültige E-Mail-Adresse oder ungültiges Passwort.",
-		"resetSent": "Link zum Zurücksetzen des Passworts wurde an Ihre E-Mail gesendet."
+		"invalidCredentials": "Ungültige E-Mail-Adresse oder ungültiges Passwort."
 	},
 	"pagination": {
 		"previous": "Zurück",

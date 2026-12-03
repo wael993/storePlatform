@@ -402,18 +402,15 @@
 		"emailPlaceholder": "you@example.com",
 		"password": "Password",
 		"passwordPlaceholder": "Enter your password",
-		"forgotPassword": "Forgot password?",
 		"signingIn": "Signing in...",
 		"signIn": "Sign In",
 		"inactiveTenant": "Tenant is inactive. Contact the platform admin.",
 		"validationError": "Please check your email and password format and try again.",
 		"emailRequired": "Please enter your email address.",
-		"emailRequiredFirst": "Please enter your email first.",
 		"emailInvalid": "Please provide a valid email address (e.g. user@example.com).",
 		"passwordMinLength": "Password must be at least 8 characters.",
 		"tooManyAttempts": "Too many login attempts. Please try again after 1 minute.",
-		"invalidCredentials": "Invalid email or password.",
-		"resetSent": "Password reset link sent to your email."
+		"invalidCredentials": "Invalid email or password."
 	},
 	"pagination": {
 		"previous": "Previous",

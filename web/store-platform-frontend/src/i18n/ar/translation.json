@@ -408,18 +408,15 @@
 		"emailPlaceholder": "you@example.com",
 		"password": "كلمة المرور",
 		"passwordPlaceholder": "أدخل كلمة المرور",
-		"forgotPassword": "هل نسيت كلمة المرور؟",
 		"signingIn": "جارٍ تسجيل الدخول...",
 		"signIn": "تسجيل الدخول",
 		"inactiveTenant": "المستأجر غير نشط. تواصل مع مسؤول المنصة.",
 		"validationError": "يرجى التحقق من صيغة البريد الإلكتروني وكلمة المرور ثم المحاولة مرة أخرى.",
 		"emailRequired": "يرجى إدخال بريدك الإلكتروني.",
-		"emailRequiredFirst": "يرجى إدخال بريدك الإلكتروني أولًا.",
 		"emailInvalid": "يرجى إدخال بريد إلكتروني صالح (مثل user@example.com).",
 		"passwordMinLength": "يجب أن تتكون كلمة المرور من 8 أحرف على الأقل.",
 		"tooManyAttempts": "محاولات تسجيل الدخول كثيرة جدًا. يرجى المحاولة بعد دقيقة واحدة.",
-		"invalidCredentials": "البريد الإلكتروني أو كلمة المرور غير صحيحة.",
-		"resetSent": "تم إرسال رابط إعادة تعيين كلمة المرور إلى بريدك الإلكتروني."
+		"invalidCredentials": "البريد الإلكتروني أو كلمة المرور غير صحيحة."
 	},
 	"pagination": {
 		"previous": "السابق",

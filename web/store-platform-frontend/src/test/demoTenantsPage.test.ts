@@ -13,7 +13,9 @@ describe('demo tenants page helpers', () => {
 	})
 
 	it('keeps a long shop code within 30 characters without a trailing dash', () => {
-		const code = shopCodeFromName('the very long name of a clothing shop in town')
+		const code = shopCodeFromName(
+			'the very long name of a clothing shop in town',
+		)
 
 		expect(code.length).toBeLessThanOrEqual(30)
 		expect(code.endsWith('-')).toBe(false)
