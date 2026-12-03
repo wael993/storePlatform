@@ -2,7 +2,6 @@ import { DEFAULT_BACKUP_RETENTION } from '../../shared/backup/constants'
 import {
 	CustomerDocument,
 	PartnerDocument,
-	ProductAPI,
 	SupplierDocument,
 	TenantSummary,
 } from '../../shared/types'
@@ -15,37 +14,12 @@ import {
 	EntryType,
 	Partner,
 	PartnerDailyAction,
-	ProductDailyAction,
 	Supplier,
 } from '../../shared/types/api'
 import { ITenant } from '../../models/Tenant'
 import { resolveTenantAccessiblePages } from '../../shared/constants/tenantAccessiblePages'
 import { getTenantPermissions } from '../../shared/Permissions'
 import { toView } from '../../shared/subscription/persist'
-
-/** Values an entry's `productId` may hold for this product: older entries stored the internal code or barcode. */
-export const productEntryKeys = (
-	product: Pick<ProductAPI, 'productId' | 'internalCode' | 'barcode'>,
-): string[] =>
-	[product.productId, product.internalCode, product.barcode].filter(
-		(key): key is string => Boolean(key),
-	)
-
-export const filterProductRelatedActions = (
-	actions: DailyAction[],
-	product: Pick<ProductAPI, 'productId' | 'internalCode' | 'barcode' | 'name'>,
-): DailyAction[] => {
-	const productKeys = productEntryKeys(product)
-
-	return actions.filter(
-		action =>
-			action.entryType !== DailyActionType.EXPENSE_ENTRY &&
-			action.entryType !== DailyActionType.PAYMENT_ENTRY &&
-			action.entryType !== DailyActionType.RECEIPT_ENTRY &&
-			((!!action.productId && productKeys.includes(action.productId)) ||
-				action.productName === product.name),
-	)
-}
 
 const samePartyId = (
 	value: string | undefined,
@@ -116,27 +90,6 @@ export const filterPartnerRelatedActions = (
 				action.partnerName === partner.name ||
 				action.partnerId === partner.internalCode),
 	)
-
-export const mapProductAction = (action: DailyAction): ProductDailyAction => ({
-	actionId: action.actionId,
-	entryType: action.entryType,
-	productId: action.productId,
-	invoiceNumber: action.invoiceNumber,
-	invoiceDate: action.invoiceDate,
-	productName: action.productName,
-	supplierId: action.supplierId,
-	supplierName: action.supplierName,
-	customerId: action.customerId,
-	customerName: action.customerName,
-	currencyId: action.currencyId,
-	currencyName: action.currencyName,
-	unitId: action.unitId,
-	unitName: action.unitName,
-	weight: action.weight,
-	singleUnitPrice: action.singleUnitPrice,
-	totalPrice: action.totalPrice,
-	note: action.note,
-})
 
 export const mapPartners = (partners: Partner[]) => {
 	const mappedPartners = partners.map(partner => {

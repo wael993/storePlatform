@@ -1,2 +1,0 @@
-CREATE INDEX "daily_actions_tenant_id_product_id_index" ON "store"."daily_actions" USING btree ("tenant_id","product_id");--> statement-breakpoint
-CREATE INDEX "daily_actions_tenant_id_product_name_index" ON "store"."daily_actions" USING btree ("tenant_id","product_name");

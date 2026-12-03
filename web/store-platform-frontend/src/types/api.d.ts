@@ -354,7 +354,6 @@ interface Product {
 		minQuantity: number
 	}>
 
-	relatedActions?: DailyAction[]
 	isDeletable?: boolean
 	deleteBlockReason?: string | null
 }

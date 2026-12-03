@@ -42,15 +42,14 @@ entries on the invoice pages (filtered in SQL). `sync/bootstrap` loads the full 
    warehouse scope, tenant isolation and that case (fails on the old code). Migration `0011` adds an index on
    `daily_actions (tenant_id, expense_id)`, so the database reads only that expense's rows. Next: deploy._
 2. **#4 + #5.** Same pattern: exact `productIds` / party-id filters on `getDailyActions`; inventory for one product.
-   _#4 code done 2026-12-03: `getProduct` reads entries through a `product` filter (`productId` in id / internal code /
-   barcode, or `productName`; `productEntryKeys` in `mappings/mapper.ts`) and only that product's inventory rows.
-   Migration `0012` indexes `daily_actions (tenant_id, product_id)` and `(tenant_id, product_name)` so the `or` uses an
-   index on each side. Same `undefined === undefined` bug as expenses fixed in `filterProductRelatedActions`: a product
-   without internal code or barcode listed every entry that has no product (costs).
+   _#4 code done 2026-12-03: `getProduct` reads only that product's inventory rows and **no entries at all**: the
+   `relatedActions` it sent were read by nothing in the web app (the history table uses the paged
+   `products/:id/movements`), so the entry query, its filter and helpers were deleted instead of indexed (the
+   `undefined === undefined` match bug went with them).
    Also found: the supplier-name lookup behind `getProduct`, **`GET /products`** and product filter values called
    `getSuppliers`, which computes every supplier balance from the whole ledger (`loadPartyLedger`). Replaced by
-   `getSupplierNames` (id + name, same `ensureTenantAccess`). `productDetail.pg.test.ts` pins entries, the bug
-   (fails on the old code), the supplier name and the scoped stock._
+   `loadPartyNames` (step 4). `productDetail.pg.test.ts` pins the supplier name, the scoped stock and that no entry
+   history is sent. The API's `TargetType` enum (only used by #5) is deleted too._
    _#5 done 2026-12-03 by deletion: `GET /budget-overview` had no caller in the web app and summed entry amounts
    without `rates`. Route, validator, controller method, `calculateWeights`, both `BudgetOverviewResponse` types,
    the `tenantPageAccess` rule and the `openapi.yaml` path + `Budget` tag removed._
@@ -96,5 +95,5 @@ entries on the invoice pages (filtered in SQL). `sync/bootstrap` loads the full 
 - [ ] Step 2 shipped (product detail, budget overview deleted).
 - [ ] Step 3 shipped (filter values).
 - [ ] Step 4 shipped (party pickers read names only, online and offline).
-- [ ] Steps 1–4 deployed (run migrations 0011 + 0012 by hand first); #1 / #6 / #7 / #8 tracked in PERF-BAL-1 /
+- [ ] Steps 1–4 deployed (run migration 0011 by hand first); #1 / #6 / #7 / #8 tracked in PERF-BAL-1 /
       INV-PAGE-1; this ticket deleted.

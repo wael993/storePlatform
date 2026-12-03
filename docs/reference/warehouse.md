@@ -139,7 +139,7 @@ Frontend operational rules live in `web/.../shared/warehouseScope.ts` (`getOpera
 | Data | Cache key | May store stock / location? |
 | --- | --- | --- |
 | Product master (name, barcode, prices) | `cache:products:list:{tenantId}:v3:g{generation}` | No |
-| Product detail | not cached (`relatedActions` are warehouse-scoped) | — |
+| Product detail | not cached (stock is warehouse-scoped) | — |
 | Inventory / qty / averageCost / warehouseName | not in product cache | Load per request from Inventory + working scope |
 | Invoice / daily-action / expense / customer / supplier / partner lists | not cached | — |
 

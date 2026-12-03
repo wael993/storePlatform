@@ -133,12 +133,7 @@ import {
 	type ProductMovementsPage,
 	type ProductStockMoving,
 } from './productHelper/productMovements'
-import {
-	filterProductRelatedActions,
-	mapProductAction,
-	partyEntryQuery,
-	productEntryKeys,
-} from './mappings/mapper'
+import { partyEntryQuery } from './mappings/mapper'
 import { loadPartyNames } from './mappings/partyNames'
 import CustomerController from './customer/api.controller'
 import SupplierController from './supplier/api.controller'
@@ -315,8 +310,6 @@ type DailyActionFilterQuery = {
 	customer?: string[]
 	/** exact match on `expenseId` (expense id or legacy internal code) */
 	expenseIds?: string[]
-	/** exact match on `productId` (id, internal code or barcode) or on `productName` */
-	product?: { productKeys: string[]; productName: string }
 	invoiceDateFrom?: string
 	invoiceDateTo?: string
 }
@@ -1543,7 +1536,7 @@ export default class ProductController {
 			return null
 		}
 
-		// not cached: relatedActions and stock depend on the caller's warehouse scope
+		// not cached: stock depends on the caller's warehouse scope
 		const productSee = new Set((requestContext.see || []) as SeeId[])
 
 		const scopedInventoryForProduct = async () => {
@@ -1568,29 +1561,14 @@ export default class ProductController {
 			return null
 		}
 
-		const productEntries = await this.getDailyActions(requestContext, {
-			product: {
-				productKeys: productEntryKeys(product),
-				productName: product.name,
-			},
-		})
 		const inventoryItem = await scopedInventoryForProduct()
-
 		const relationLookups = await this.getProductRelationLookups(requestContext)
-		// the query narrows by product; this keeps the entry-type rule
-		const relatedActions = filterProductRelatedActions(
-			productEntries.data,
-			product,
-		)
 
-		const mappedProduct: ProductRequestBody = {
-			...this.productsMapper.mapProduct(
-				product,
-				inventoryItem,
-				relationLookups,
-			),
-			relatedActions: relatedActions.map(mapProductAction),
-		}
+		const mappedProduct: ProductRequestBody = this.productsMapper.mapProduct(
+			product,
+			inventoryItem,
+			relationLookups,
+		)
 
 		return stripProductSeeFields(mappedProduct, productSee)
 	}
@@ -3849,15 +3827,6 @@ export default class ProductController {
 		if (filters.expenseIds) {
 			dailyActionQueryClauses.push({
 				expenseId: { $in: filters.expenseIds },
-			})
-		}
-
-		if (filters.product) {
-			dailyActionQueryClauses.push({
-				$or: [
-					{ productId: { $in: filters.product.productKeys } },
-					{ productName: filters.product.productName },
-				],
 			})
 		}
 

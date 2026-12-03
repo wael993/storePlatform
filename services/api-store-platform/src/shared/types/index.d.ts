@@ -1,6 +1,6 @@
 import { AuthorizedUser } from './authorization'
 import { TenantRole, UserRole } from '../tenant'
-import { CustomerDailyAction, ProductDailyAction } from './api'
+import { CustomerDailyAction } from './api'
 import {
 	InvoicePaymentStatus,
 	InvoicePaymentType,
@@ -124,7 +124,6 @@ export type ProductRequestBody = {
 		quantity: number
 		minQuantity: number
 	}>
-	relatedActions?: ProductDailyAction[]
 	isDeletable?: boolean
 	deleteBlockReason?: string | null
 }
@@ -880,5 +879,4 @@ interface ProductAPI {
 	}
 	createdAt: Date
 	updatedAt: Date
-	relatedActions?: ProductDailyAction[]
 }
