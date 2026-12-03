@@ -4,11 +4,22 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 vi.mock('../store/store', () => ({
 	default: { getState: () => ({ frontendResources: { see: [] } }) },
 }))
+// the device is offline, so queries read Dexie the way the screens do
+vi.mock('../offline/connectivity', async importOriginal => ({
+	...(await importOriginal<typeof import('../offline/connectivity')>()),
+	getIsOnline: () => false,
+}))
+vi.mock('../offline/localStore', async importOriginal => ({
+	...(await importOriginal<typeof import('../offline/localStore')>()),
+	isOfflineCapableForTenant: async () => true,
+}))
 
 import { NO_VALUE_FILTER } from 'store-domain'
+import { storeApi } from '../api/apiStore'
 import { offlineDb, setSyncMeta, SYNC_META_KEYS } from '../offline/db'
 import { handleOfflineQuery } from '../offline/localHandlers'
 import { setWarehouseScopeIds } from '../shared/warehouseScope'
+import { createTestStore } from './createTestStore'
 
 const addProduct = async (
 	productId: string,
@@ -160,16 +171,15 @@ describe('offline category products', () => {
 			await handleOfflineQuery({ url: 'expenses/entry-counts', method: 'GET' }),
 		).toEqual({ data: { data: [{ expenseId: 'rent', count: 2 }] } })
 
-		const entries = await handleOfflineQuery({
-			url: 'daily-actions',
-			method: 'GET',
-			params: { expense: ['rent', 'RENT'] },
-		})
-		if (!('data' in entries)) throw new Error('offline entries failed')
-		expect(
-			(entries.data as { data: DailyAction[] }).data
-				.map(entry => entry.actionId)
-				.sort(),
-		).toEqual(['a1', 'a2'])
+		// the same query the expense type page runs
+		const entries = await createTestStore().dispatch(
+			storeApi.endpoints.getDailyActions.initiate({
+				expense: ['rent', 'RENT'],
+			}),
+		)
+		expect(entries.data?.map(entry => entry.actionId).sort()).toEqual([
+			'a1',
+			'a2',
+		])
 	})
 })

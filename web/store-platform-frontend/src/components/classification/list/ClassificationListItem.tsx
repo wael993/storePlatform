@@ -8,11 +8,7 @@ import {
 } from '@chakra-ui/react'
 import { useTranslation } from 'react-i18next'
 import ConfirmationDialog from '../../ConfirmationDialog'
-import {
-	useDeleteClassificationMutation,
-	useRenameClassificationMutation,
-	useUpdateClassificationDescriptionMutation,
-} from '../../../api/apiStore'
+import { useDeleteClassificationMutation } from '../../../api/apiStore'
 import useCustomToast from '../../common/CustomToast'
 import { useSee } from '../../../shared/hooks/useSee'
 import type {
@@ -26,14 +22,14 @@ import {
 import { CLASSIFICATION_LIST_WIDTHS_MAP_IN_REM } from '../../list/shared/constants'
 import { hoverFocusActiveButtonStyles } from '../../../theme/styles'
 import { listStyles } from '../../../shared/styles'
-import EditableNameCell, { nameFieldStyles } from '../../list/EditableNameCell'
 import OptionsPopover from '../../modals/OptionsPopover'
 import NotificationCircle from '../../NotificationCircle'
 import StateCircle from '../../StateCircle'
-import EditableCellField from '../../list/EditableCellField'
-import { useIsOnline } from '../../../shared/hooks/useIsOnline'
-import { getApiErrorMessage } from '../../../offline/getApiErrorMessage'
 import { useRowCount } from '../useRowCount'
+import {
+	ClassificationDescriptionField,
+	ClassificationNameField,
+} from './ClassificationEditableFields'
 
 const styles = {
 	tableRow: {
@@ -132,36 +128,11 @@ const ClassificationListItem = ({
 	} = useDisclosure()
 	const [deleteRow, { isLoading: isDeleting }] =
 		useDeleteClassificationMutation()
-	const [renameRow, { isLoading: isRenaming }] =
-		useRenameClassificationMutation()
-	const [updateDescription, { isLoading: isSavingDescription }] =
-		useUpdateClassificationDescriptionMutation()
-	const isOnline = useIsOnline()
 	const {
 		canOpen,
 		count,
 		isLoading: isCountLoading,
 	} = useRowCount(kind, row.id)
-
-	const saveDescription = async (editedDescription: string) => {
-		if (editedDescription.trim() === (row.description ?? '')) return
-
-		try {
-			await updateDescription({
-				resource: kind.resource,
-				id: row.id,
-				description: editedDescription,
-			}).unwrap()
-		} catch (error) {
-			showToast({
-				status: 'error',
-				description: getApiErrorMessage(
-					error,
-					t('common.descriptionSaveFailed'),
-				),
-			})
-		}
-	}
 
 	return (
 		<>
@@ -202,19 +173,7 @@ const ClassificationListItem = ({
 			<Td sx={styles.tableRow}>
 				<Flex sx={styles.cellContentWrapper}>
 					<Skeleton isLoaded={!isLoading} width="100%">
-						<EditableNameCell
-							name={row.name}
-							ariaLabel={t(kind.texts.name)}
-							canEdit={canSee(kind.seeAdd)}
-							isSaving={isRenaming}
-							onRename={name =>
-								renameRow({
-									resource: kind.resource,
-									id: row.id,
-									name,
-								}).unwrap()
-							}
-						/>
+						<ClassificationNameField kind={kind} row={row} />
 					</Skeleton>
 				</Flex>
 			</Td>
@@ -222,21 +181,7 @@ const ClassificationListItem = ({
 				<Td sx={styles.tableRow}>
 					<Flex sx={styles.cellContentWrapper}>
 						<Skeleton isLoaded={!isLoading} width="100%">
-							<EditableCellField
-								value={row.description ?? ''}
-								ariaLabel={t(kind.texts.description)}
-								onEdit={saveDescription}
-								isEditable={canSee(kind.seeAdd) && isOnline}
-								isLoading={isSavingDescription}
-								customStyles={nameFieldStyles}
-								inputHeight="1.85rem"
-								numberInputHeight="1.85rem"
-								fontColor="#1E1E1E"
-							>
-								{row.description ? undefined : (
-									<Text sx={{ ...styles.text, fontWeight: 500 }}>-</Text>
-								)}
-							</EditableCellField>
+							<ClassificationDescriptionField kind={kind} row={row} />
 						</Skeleton>
 					</Flex>
 				</Td>

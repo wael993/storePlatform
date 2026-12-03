@@ -54,7 +54,8 @@ and [password reset](backlog/reset-pass.md) (in clarification — do not build t
 | [report-ai.md](reference/report-ai.md) | RIVO: what it can / will add / bugs + how to fix |
 | [product-movements.md](reference/product-movements.md) | Product modal stock movement history: running balance, colors, SEE gating |
 | [master-data-delete.md](reference/master-data-delete.md) | Hard delete + block reasons (online) |
-| [master-data-rename.md](reference/master-data-rename.md) | Inline name edit for parties, categories, projects (online) |
+| [master-data-rename.md](reference/master-data-rename.md) | Inline name edit for parties, classifications, projects (online) |
+| [classifications.md](reference/classifications.md) | Classifications page: categories, brands, units, expense types; counts, rights, move, offline |
 | [backup.md](reference/backup.md) | Tenant backup: dataVersion, queue/worker, archive v2, drivers, restore |
 | [web-app-update.md](reference/web-app-update.md) | Stale client after deploy (nginx + shell reload) |
 | [business-day.md](reference/business-day.md) | Business time zone (`BUSINESS_TIME_ZONE`, default Asia/Amman): what a day filter / "today" means |

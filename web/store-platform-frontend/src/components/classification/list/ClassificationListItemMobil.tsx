@@ -20,6 +20,10 @@ import { compareLanguage, withNoValueFallback } from '../../../shared/utils'
 import NotificationCircle from '../../NotificationCircle'
 import StateCircle from '../../StateCircle'
 import { useRowCount } from '../useRowCount'
+import {
+	ClassificationDescriptionField,
+	ClassificationNameField,
+} from './ClassificationEditableFields'
 import type {
 	ClassificationKind,
 	ClassificationRow,
@@ -103,6 +107,7 @@ const ClassificationListItemMobil = ({
 	const { isArabic } = compareLanguage(i18n.language)
 	const { canSee } = useSee()
 	const canDelete = canSee(kind.seeDelete)
+	const canRename = canSee(kind.seeAdd)
 	const showToast = useCustomToast()
 	const { deleteDisabled, deleteTooltip } = useMasterDelete(row)
 	const {
@@ -189,6 +194,19 @@ const ClassificationListItemMobil = ({
 						paddingRight={isArabic ? 16 : 0}
 					>
 						<Grid templateColumns="repeat(2, 1fr)" gap="6">
+							{/* the pencils live here, not in the header: the header is a button that opens the row */}
+							{canRename && (
+								<GridItem sx={styles.listItemGridItem} colSpan={2}>
+									<Text sx={styles.titleText}>{t(kind.texts.name)}</Text>
+									<ClassificationNameField kind={kind} row={row} />
+								</GridItem>
+							)}
+							{canRename && kind.texts.description && (
+								<GridItem sx={styles.listItemGridItem} colSpan={2}>
+									<Text sx={styles.titleText}>{t(kind.texts.description)}</Text>
+									<ClassificationDescriptionField kind={kind} row={row} />
+								</GridItem>
+							)}
 							{canOpen && (
 								<GridItem sx={styles.listItemGridItem}>
 									<Text sx={styles.titleText}>{t(kind.texts.count)}</Text>

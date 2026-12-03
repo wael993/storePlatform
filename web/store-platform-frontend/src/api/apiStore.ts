@@ -25,8 +25,7 @@ import {
 	markOnline,
 	setOnlineFromFetchResult,
 } from '../offline/connectivity'
-import { filterDailyActionsByParams } from '../offline/dailyActionFilters'
-import { offlineDb } from '../offline/db'
+import { handleOfflineQuery } from '../offline/localHandlers'
 import { isOfflineCapableForTenant } from '../offline/localStore'
 import { RootState } from '../store/store'
 import { LabelLayout, LabelTemplate } from '../shared/labelTemplate'
@@ -2431,13 +2430,19 @@ const getQuery = (
 				const tenantId = (api.getState() as RootState).user?.user?.tenantId
 				const capable = await isOfflineCapableForTenant(tenantId)
 
+				// the offline handler applies the warehouse scope and retention, like the server would
 				const loadFromLocal = async () => {
-					const actions = await offlineDb.dailyActions.toArray()
-					return filterDailyActionsByParams(actions, filterParams)
+					const local = await handleOfflineQuery({
+						url: 'daily-actions',
+						method: 'GET',
+						params: buildDailyActionFilterQueryParams(filterParams),
+					})
+					if ('error' in local) return { error: local.error }
+					return { data: (local.data as { data: DailyAction[] }).data }
 				}
 
 				if (!getIsOnline() && capable) {
-					return { data: await loadFromLocal() }
+					return loadFromLocal()
 				}
 
 				const result = await baseQuery({
@@ -2454,7 +2459,7 @@ const getQuery = (
 
 				if (result.error.status === 'FETCH_ERROR' && capable) {
 					setOnlineFromFetchResult(true)
-					return { data: await loadFromLocal() }
+					return loadFromLocal()
 				}
 
 				return { error: result.error as FetchBaseQueryError }
