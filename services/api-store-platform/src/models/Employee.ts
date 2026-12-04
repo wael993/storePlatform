@@ -62,6 +62,11 @@ export interface IEmployee {
 	workingDays: Weekday[]
 	workStart?: string
 	workEnd?: string
+	/** Balance before `openingDate`, in the salary currency. Positive = we owe him. */
+	openingAmount: number
+	/** Business day `YYYY-MM-DD`; months before it are inside `openingAmount`. */
+	openingDate: string
+	countEarlyAsOvertime: boolean
 	salaries: EmployeeSalary[]
 	payouts: EmployeePayout[]
 	createdBy: {
@@ -431,6 +436,9 @@ const EmployeeSchema = new Schema(
 		workingDays: { type: [String], default: [] },
 		workStart: { type: String },
 		workEnd: { type: String },
+		openingAmount: { type: Number, default: 0 },
+		openingDate: { type: String, required: true },
+		countEarlyAsOvertime: { type: Boolean, default: false },
 		salaries: { type: [SalarySchema], default: [] },
 		payouts: { type: [PayoutSchema], default: [] },
 	},

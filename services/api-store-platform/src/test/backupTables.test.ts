@@ -6,6 +6,7 @@ import * as store from '../db/schema/store'
 import { isTenantDataChange } from '../shared/backup/dataVersion'
 import {
 	BACKUP_TABLES,
+	BEFORE_EMPLOYEE_BALANCE_FINGERPRINT,
 	BEFORE_PRINT_FORMAT_FINGERPRINT,
 	EXCLUDED_TABLES,
 	isRestorableFingerprint,
@@ -52,27 +53,61 @@ describe('backup table classification', () => {
 	})
 })
 
-describe('backups from before 0008_invoice_print_format', () => {
-	// Pins the constant against the 0008 schema. When a later migration changes a
+const ADDED_IN_0012 = [
+	'openingAmount:',
+	'openingDate:',
+	'countEarlyAsOvertime:',
+	'salaryRateToPrimary:',
+]
+
+describe('backups from before 0012_employee_balance_attendance', () => {
+	// Pins the constant against the 0012 schema. When a later migration changes a
 	// backed-up table, this goes red: delete this check (the constant is frozen by
 	// then) and pin the new previous fingerprint the same way instead.
-	it('knows the fingerprint of the structure without print_format', () => {
-		const before = BACKUP_TABLES.map(table =>
-			table.name === 'invoice_settings'
-				? {
-						...table,
-						columns: table.columns.filter(
-							column => !column.startsWith('printFormat:'),
-						),
-					}
-				: table,
-		)
+	it('knows the fingerprint of the structure without the employee balance columns', () => {
+		const before = BACKUP_TABLES.filter(
+			table => table.name !== 'employee_attendance',
+		).map(table => ({
+			...table,
+			columns: table.columns.filter(
+				column => !ADDED_IN_0012.some(prefix => column.startsWith(prefix)),
+			),
+		}))
 		const fingerprint = createHash('sha256')
 			.update(JSON.stringify(before))
 			.digest('hex')
 			.slice(0, 16)
 
-		expect(fingerprint).toBe(BEFORE_PRINT_FORMAT_FINGERPRINT)
+		expect(fingerprint).toBe(BEFORE_EMPLOYEE_BALANCE_FINGERPRINT)
+		expect(isRestorableFingerprint(BEFORE_EMPLOYEE_BALANCE_FINGERPRINT)).toBe(
+			true,
+		)
+	})
+
+	it('restores an older employee at opening 0 from the current business month', () => {
+		const old = { table: 'employees', json: '{"id":"e1","tenant_id":"t"}' }
+
+		expect(JSON.parse(upgradeBackupRow(old, '2027-02-17').json)).toEqual({
+			id: 'e1',
+			tenant_id: 't',
+			opening_amount: 0,
+			opening_date: '2027-02-01',
+			count_early_as_overtime: false,
+		})
+	})
+
+	it('leaves a current employee row untouched', () => {
+		const current = {
+			table: 'employees',
+			json: '{"id":"e1","opening_amount":"25","opening_date":"2026-12-01","count_early_as_overtime":true}',
+		}
+
+		expect(upgradeBackupRow(current, '2027-02-17')).toBe(current)
+	})
+})
+
+describe('backups from before 0008_invoice_print_format', () => {
+	it('still accepts the pre-print-format fingerprint', () => {
 		expect(isRestorableFingerprint(BEFORE_PRINT_FORMAT_FINGERPRINT)).toBe(true)
 		expect(isRestorableFingerprint('0000000000000000')).toBe(false)
 	})

@@ -23,7 +23,9 @@ import {
 	resolveEmploymentDates,
 	toEmployeeDto,
 } from '../../models/Employee'
+import { config } from '../../config/config'
 import { ERROR_CODES } from '../../shared/errorCodes'
+import { businessDayKey } from '../../shared/store-domain/businessDay'
 import { getTenantContext } from '../../shared/tenant'
 import { ensureSeeIds } from '../../shared/seePermissions'
 import { SEE } from '../../shared/seeCatalog'
@@ -184,6 +186,9 @@ export default class EmployeeController {
 			workingDays,
 			workStart,
 			workEnd,
+			openingAmount: 0,
+			openingDate: businessDayKey(new Date(), config.businessTimeZone),
+			countEarlyAsOvertime: false,
 			salaries: [],
 			payouts: [],
 			createdBy: { ...created, createdAt: new Date() },

@@ -35,6 +35,8 @@ export interface IDailyAction {
 	 * Do not recompute from the current settings.
 	 */
 	exchangeRateToPrimary?: number
+	/** EMPLOYEE_COST only: settings rate of the employee's salary currency, snapshot at create. */
+	salaryRateToPrimary?: number
 	/** Cash account type for receipt/payment/expense posting. Defaults to daily_cash. */
 	cashAccountType?: string
 	unitId?: string
@@ -157,6 +159,10 @@ const DailyActionSchema = new Schema(
 			required: [true, 'currencyName is required'],
 		},
 		exchangeRateToPrimary: {
+			type: Number,
+			min: 0,
+		},
+		salaryRateToPrimary: {
 			type: Number,
 			min: 0,
 		},

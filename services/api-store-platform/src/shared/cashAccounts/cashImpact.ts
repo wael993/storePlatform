@@ -228,7 +228,7 @@ const resolveEntryType = (entryType: unknown): string | undefined => {
 	return undefined
 }
 
-/** Receipt / payment / expense → selected cash account (default Daily Cash). */
+/** Receipt / payment / expense / employee payout → selected cash account (default Daily Cash). */
 export const desiredPostsForDailyAction = (action: {
 	entryType?: unknown
 	/** Amount in `currencyId`, not converted. */
@@ -268,7 +268,11 @@ export const desiredPostsForDailyAction = (action: {
 		]
 	}
 
-	if (entryType === DailyActionType.EXPENSE_ENTRY) {
+	// Employee cost is cash handed to the employee: same post as an expense (docs/reference/cash-accounts.md).
+	if (
+		entryType === DailyActionType.EXPENSE_ENTRY ||
+		entryType === DailyActionType.EMPLOYEE_COST
+	) {
 		return [
 			{
 				accountType,

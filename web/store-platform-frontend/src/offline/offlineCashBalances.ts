@@ -176,7 +176,8 @@ const postsForDailyAction = (payload: {
 		entryType === DailyActionType.RECEIPT_ENTRY
 			? amount
 			: entryType === DailyActionType.PAYMENT_ENTRY ||
-				  entryType === DailyActionType.EXPENSE_ENTRY
+				  entryType === DailyActionType.EXPENSE_ENTRY ||
+				  entryType === DailyActionType.EMPLOYEE_COST
 				? -amount
 				: 0
 

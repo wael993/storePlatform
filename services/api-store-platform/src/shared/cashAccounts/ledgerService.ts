@@ -952,6 +952,7 @@ const enrichLedgerReferenceLabels = async (
 							supplierName: dailyActions.supplierName,
 							partnerName: dailyActions.partnerName,
 							expenseName: dailyActions.expenseName,
+							employeeName: dailyActions.employeeName,
 						})
 						.from(dailyActions)
 						.where(
@@ -1021,6 +1022,8 @@ const enrichLedgerReferenceLabels = async (
 						action.supplierName || action.partnerName || undefined
 				} else if (action.entryType === 'EXPENSE_ENTRY') {
 					referenceLabel = action.expenseName || undefined
+				} else if (action.entryType === 'EMPLOYEE_COST') {
+					referenceLabel = action.employeeName || undefined
 				} else {
 					referenceLabel =
 						action.customerName ||

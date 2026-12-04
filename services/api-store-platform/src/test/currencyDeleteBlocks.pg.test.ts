@@ -82,6 +82,7 @@ const employeePaidIn = (tenantId: string, currencyId: string) => {
 		name: 'Sam',
 		employmentType: 'full_time',
 		startDate: '2026-01-01',
+		openingDate: '2026-12-01',
 		createdBy: actor,
 		salaries: [
 			{

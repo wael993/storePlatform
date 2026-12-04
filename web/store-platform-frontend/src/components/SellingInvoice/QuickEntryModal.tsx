@@ -695,12 +695,12 @@ const QuickEntryModal = ({
 		return null
 	})()
 
+	// Employee cost is cash paid to the employee; only "other cost" stays a project cost without cash.
 	const isCashOutEntry =
 		form.entryType === DailyActionType.PAYMENT_ENTRY ||
-		form.entryType === DailyActionType.EXPENSE_ENTRY
-	const isCreditCost =
-		form.entryType === DailyActionType.EMPLOYEE_COST ||
-		form.entryType === DailyActionType.OTHER_COST
+		form.entryType === DailyActionType.EXPENSE_ENTRY ||
+		form.entryType === DailyActionType.EMPLOYEE_COST
+	const isCreditCost = form.entryType === DailyActionType.OTHER_COST
 
 	const selectedCashAccountBalance = useMemo(() => {
 		const account = cashBalances?.accounts.find(

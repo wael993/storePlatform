@@ -4224,7 +4224,6 @@ export default class ProductController {
 			currencyName: requestBody.currencyName,
 			exchangeRateToPrimary,
 			cashAccountType:
-				requestBody.entryType === 'EMPLOYEE_COST' ||
 				requestBody.entryType === 'OTHER_COST'
 					? undefined
 					: resolveCashAccountType(requestBody.cashAccountType),
@@ -4343,7 +4342,6 @@ export default class ProductController {
 			currencyName: requestBody.currencyName,
 			exchangeRateToPrimary,
 			cashAccountType:
-				requestBody.entryType === 'EMPLOYEE_COST' ||
 				requestBody.entryType === 'OTHER_COST'
 					? undefined
 					: resolveCashAccountType(requestBody.cashAccountType),

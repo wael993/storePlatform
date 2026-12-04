@@ -30,6 +30,8 @@ exclude list, parent-before-child order and `tenant_id` on every backed-up table
 (`isRestorableFingerprint`) are accepted, and `upgradeBackupRow` fills the columns added since, before
 insert (`json_populate_recordset` inserts null for a missing column; the column default does not apply).
 Today: backups from before `0008_invoice_print_format` restore with `invoice_settings.print_format = 'A4'`.
+Backups from before `0012_employee_balance_attendance` restore employees with `opening_amount = 0`,
+`opening_date` = first day of the business month of the restore, `count_early_as_overtime = false` (same as the migration).
 A migration that changes a backed-up table must add its previous fingerprint and fill its new NOT NULL
 columns there; take a fresh backup after such a deploy anyway.
 
