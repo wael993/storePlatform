@@ -20,6 +20,9 @@ export const EXCLUDED_TABLES: Record<string, string> = {
 		'working count sheet; its stock result lives in inventories + stock_movings',
 }
 
+/** Tables dropped by a migration: older backups still hold their rows, a restore skips them. */
+export const RETIRED_TABLES = new Set(['employee_payouts'])
+
 export type BackupTable = { name: string; columns: string[] }
 
 /**
@@ -50,7 +53,10 @@ export const BACKUP_SCHEMA_FINGERPRINT = createHash('sha256')
 /** Backups taken before 0008_invoice_print_format (no invoice_settings.print_format). */
 export const BEFORE_PRINT_FORMAT_FINGERPRINT = '6675424062a55360'
 
-/** Backups taken before 0012_employee_balance_attendance (no employee opening fields, no attendance table). */
+/**
+ * Backups taken before 0012_employee_balance_attendance + 0013_drop_employee_payouts
+ * (no employee opening fields, no attendance table, still employee_payouts). Hashed from the committed schema.
+ */
 export const BEFORE_EMPLOYEE_BALANCE_FINGERPRINT = '397485d01cc9e15f'
 
 export const isRestorableFingerprint = (fingerprint: string) =>

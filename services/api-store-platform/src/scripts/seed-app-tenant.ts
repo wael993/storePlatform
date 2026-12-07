@@ -424,16 +424,6 @@ async function seedAppTenant() {
 					effectiveDate: '2025-01-15',
 				},
 			],
-			payouts: [
-				{
-					payoutId: id('pay-1'),
-					date: '2026-07-31',
-					amount: 650,
-					currencyId: usd.currencyId,
-					currencyName: usd.name,
-					note: 'راتب تموز',
-				},
-			],
 			createdBy: BY,
 		},
 		{
@@ -460,7 +450,6 @@ async function seedAppTenant() {
 					effectiveDate: '2025-06-01',
 				},
 			],
-			payouts: [],
 			createdBy: BY,
 		},
 	])

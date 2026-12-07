@@ -1732,6 +1732,12 @@ paths:
           description: "Comma-separated expense type ids. Entries that store the type's internal code (older entries) match too. Send a period with it."
           schema:
             type: string
+        - name: employee
+          in: query
+          required: false
+          description: "Comma-separated employee ids (EMPLOYEE_COST payouts of those employees)"
+          schema:
+            type: string
         - name: invoiceDateFrom
           in: query
           required: false
@@ -2055,6 +2061,12 @@ paths:
       tags:
         - Employees
       summary: List employees
+      description: >-
+        Each employee carries `openingAmount`, `openingDate`, `countEarlyAsOvertime`, `currentSalary`,
+        and `balance` (salary currency `balanceCurrencyId`; positive = we owe him; null = no salary,
+        or hourly with `isHoursNotRecorded`). The balance counts every warehouse
+        (docs/reference/employees.md). Payouts are EMPLOYEE_COST daily actions
+        (`GET /api/data/daily-actions?employee=<id>`); the old payout endpoints are gone.
       operationId: getApiDataEmployees
       security:
         - bearerAuth: []
@@ -2085,6 +2097,11 @@ paths:
       tags:
         - Employees
       summary: Create employee
+      description: >-
+        Body: name, employmentType, startDate, optional phone, address, workingDays, workStart, workEnd,
+        and the required first `salary` `{ type, amount, currencyId, overtimeRate? }` (effective on the
+        start date; its currency is the employee's fixed salary currency). Hourly pay needs
+        workStart < workEnd (`EMPLOYEE_HOURLY_NEEDS_SCHEDULE`). openingDate = today's business day.
       operationId: postApiDataEmployees
       security:
         - bearerAuth: []
@@ -2159,6 +2176,8 @@ paths:
       tags:
         - Employees
       summary: Update employee
+      description: >-
+        Also takes `openingAmount` (number, salary currency) and `countEarlyAsOvertime` (boolean).
       operationId: patchApiDataEmployeesId
       security:
         - bearerAuth: []
@@ -2198,36 +2217,26 @@ paths:
           $ref: '#/components/responses/Conflict'
         '500':
           $ref: '#/components/responses/InternalError'
-  /api/data/employees/{id}/payouts:
-    post:
+  /api/data/employees/attendance:
+    get:
       tags:
         - Employees
-      summary: Add payout
-      operationId: postApiDataEmployeesIdPayouts
+      summary: Team attendance of one month
+      description: >-
+        `{ data: [...] }`: every employee's recorded days of the month, each with `employeeId` and the
+        same fields and minutes as the per-employee attendance. Needs SEE employees.
+      operationId: getApiDataEmployeesAttendance
       security:
         - bearerAuth: []
       parameters:
-        - name: id
-          in: path
+        - name: month
+          in: query
           required: true
-          description: Employee id
+          description: YYYY-MM
           schema:
             type: string
-        - name: x-warehouse-scope
-          in: header
-          required: false
-          description: "Comma-separated warehouse ids (working scope)"
-          schema:
-            type: string
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              additionalProperties: true
       responses:
-        '201':
+        '200':
           description: Success
           content:
             application/json:
@@ -2242,12 +2251,52 @@ paths:
           $ref: '#/components/responses/Conflict'
         '500':
           $ref: '#/components/responses/InternalError'
-  /api/data/employees/{id}/payouts/{payoutId}:
-    patch:
+  /api/data/employees/attendance/{date}/all-present:
+    post:
       tags:
         - Employees
-      summary: Update payout
-      operationId: patchApiDataEmployeesIdPayoutsPayoutId
+      summary: Mark everyone scheduled that day present
+      description: >-
+        Inserts "worked per schedule" for every employee employed and scheduled on that day who has no
+        row yet (status on_leave / inactive skips someone on today's date only); existing rows are never changed. Returns `{ data: [...] }`, the inserted days.
+        A future day → 409 `EMPLOYEE_ATTENDANCE_FUTURE_DAY`.
+      operationId: postApiDataEmployeesAttendanceDateAllPresent
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: date
+          in: path
+          required: true
+          description: Business day YYYY-MM-DD
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/data/employees/{id}/attendance:
+    get:
+      tags:
+        - Employees
+      summary: Attendance days of one month
+      description: >-
+        `{ data: [...] }`, one row per recorded day with `clockIn`, `clockOut`, `isWorked`,
+        `leaveReason` (sick | unpaid), the schedule snapshot (`scheduledStart`, `scheduledEnd`,
+        `countEarlyAsOvertime`) and the computed `regularMinutes` / `overtimeMinutes`
+        (docs/reference/employees.md). Needs SEE employees.
+      operationId: getApiDataEmployeesIdAttendance
       security:
         - bearerAuth: []
       parameters:
@@ -2257,16 +2306,52 @@ paths:
           description: Employee id
           schema:
             type: string
-        - name: payoutId
-          in: path
+        - name: month
+          in: query
           required: true
-          description: Payout id
+          description: YYYY-MM
           schema:
             type: string
-        - name: x-warehouse-scope
-          in: header
-          required: false
-          description: "Comma-separated warehouse ids (working scope)"
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/data/employees/{id}/attendance/{date}:
+    put:
+      tags:
+        - Employees
+      summary: Save one attendance day
+      description: >-
+        Body `{ clockIn?, clockOut?, isWorked?, leaveReason? }` (HH:mm). Replaces the whole day and
+        copies today's schedule and early-arrival choice onto it. Clock out before clock in →
+        409 `EMPLOYEE_ATTENDANCE_CLOCK_ORDER`. Worked hours on a future day → 409
+        `EMPLOYEE_ATTENDANCE_FUTURE_DAY` (leave is allowed). Returns the day with its minutes.
+      operationId: putApiDataEmployeesIdAttendanceDate
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Employee id
+          schema:
+            type: string
+        - name: date
+          in: path
+          required: true
+          description: Business day YYYY-MM-DD
           schema:
             type: string
       requestBody:
@@ -2275,7 +2360,16 @@ paths:
           application/json:
             schema:
               type: object
-              additionalProperties: true
+              properties:
+                clockIn:
+                  type: string
+                clockOut:
+                  type: string
+                isWorked:
+                  type: boolean
+                leaveReason:
+                  type: string
+                  enum: [sick, unpaid]
       responses:
         '200':
           description: Success
@@ -2295,8 +2389,8 @@ paths:
     delete:
       tags:
         - Employees
-      summary: Delete payout
-      operationId: deleteApiDataEmployeesIdPayoutsPayoutId
+      summary: Clear one attendance day
+      operationId: deleteApiDataEmployeesIdAttendanceDate
       security:
         - bearerAuth: []
       parameters:
@@ -2306,16 +2400,10 @@ paths:
           description: Employee id
           schema:
             type: string
-        - name: payoutId
+        - name: date
           in: path
           required: true
-          description: Payout id
-          schema:
-            type: string
-        - name: x-warehouse-scope
-          in: header
-          required: false
-          description: "Comma-separated warehouse ids (working scope)"
+          description: Business day YYYY-MM-DD
           schema:
             type: string
       responses:
@@ -2339,6 +2427,9 @@ paths:
       tags:
         - Employees
       summary: Add salary entry
+      description: >-
+        A raise is a new row; older months keep their amount. Another currency than the employee's
+        salary currency → 409 `EMPLOYEE_SALARY_CURRENCY_FIXED`.
       operationId: postApiDataEmployeesIdSalaries
       security:
         - bearerAuth: []

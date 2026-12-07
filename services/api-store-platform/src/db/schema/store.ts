@@ -254,25 +254,6 @@ export const employeeSalaries = store.table(
 	],
 )
 
-export const employeePayouts = store.table(
-	'employee_payouts',
-	{
-		...tenantCol,
-		employeeId: text().notNull(),
-		payoutId: text().notNull(),
-		position: integer().notNull(),
-		date: date({ mode: 'string' }).notNull(),
-		amount: numeric().notNull(),
-		currencyId: text().notNull(),
-		currencyName: text().notNull(),
-		note: text(),
-	},
-	t => [
-		primaryKey({ columns: [t.tenantId, t.payoutId] }),
-		index().on(t.tenantId, t.employeeId),
-	],
-)
-
 /** One row per employee per business day. Schedule fields are snapshots taken when the day is saved. */
 export const employeeAttendance = store.table(
 	'employee_attendance',

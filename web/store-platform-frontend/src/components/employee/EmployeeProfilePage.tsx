@@ -1,9 +1,15 @@
 import {
+	Accordion,
+	AccordionButton,
+	AccordionIcon,
+	AccordionItem,
+	AccordionPanel,
 	Box,
 	Button,
 	Checkbox,
 	Flex,
 	FormControl,
+	FormHelperText,
 	FormLabel,
 	Heading,
 	HStack,
@@ -15,51 +21,152 @@ import {
 	TabList,
 	TabPanel,
 	TabPanels,
-	Table,
 	Tabs,
-	Tbody,
-	Td,
 	Text,
-	Th,
-	Thead,
-	Tr,
 } from '@chakra-ui/react'
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useParams } from 'react-router-dom'
 import useCustomToast from '../common/CustomToast'
+import PartyActivityTable from '../common/PartyActivityTable'
 import CustomBreadcrumb from '../CustomBreadcrumb'
 import {
-	useAddEmployeePayoutMutation,
 	useAddEmployeeSalaryMutation,
-	useDeleteEmployeePayoutMutation,
-	useGetCurrencySettingsQuery,
+	useGetDailyActionsQuery,
 	useGetEmployeeQuery,
 	useUpdateEmployeeMutation,
-	useUpdateEmployeePayoutMutation,
 } from '../../api/apiStore'
+import { getTranslatedApiErrorMessage } from '../../offline/getApiErrorMessage'
 import { BreadCrumbItem } from '../../shared/globalEnums'
 import { generateBreadcrumbs, RoutePaths } from '../../shared/routes'
 import {
-	defaultSalaryType,
 	EMPLOYEE_STATUSES,
 	EMPLOYMENT_TYPES,
-	EmployeePayout,
+	Employee,
 	SALARY_TYPES,
-	todayCalendarDate,
+	SalaryType,
+	todayBusinessDay,
+	Weekday,
 	WEEKDAYS,
 } from '../../shared/employee'
 import { hoverFocusActiveButtonStyles } from '../../theme/styles'
 import { formatNumber } from '../../shared/utils'
+import { PAGE_COLORS } from '../SellingInvoice/constants'
+import { EmployeeAttendanceTab, EmployeeLeaveTab } from './EmployeeAttendance'
+import {
+	EmployeeBalanceCircle,
+	EmployeeBalanceText,
+	salaryCurrencyName,
+} from './EmployeeBalance'
 
-const tabStyles = {
+const styles = {
 	tab: {
 		fontWeight: 600,
 		fontSize: '0.95rem',
 		color: '#929494',
 		_selected: { color: '#376288', borderBottom: '2px solid #376288' },
 	},
+	header: {
+		display: 'grid',
+		gridTemplateColumns: 'repeat(auto-fit, minmax(10rem, 1fr))',
+		gap: '1rem',
+		bg: 'white',
+		border: '1px solid',
+		borderColor: PAGE_COLORS.border,
+		borderRadius: 'xl',
+		boxShadow: PAGE_COLORS.cardShadow,
+		p: { base: 4, md: 5 },
+		mb: 4,
+	},
+	label: {
+		color: PAGE_COLORS.muted,
+		fontSize: '0.75rem',
+		fontWeight: 800,
+	},
+	value: { fontWeight: 700, color: 'gray.900' },
+	selectIcon: {
+		'& + div': {
+			left: '0.75rem',
+			right: 'auto',
+		},
+	},
+	section: {
+		bg: 'white',
+		border: '1px solid',
+		borderColor: PAGE_COLORS.border,
+		borderRadius: 'xl',
+		mb: 3,
+		maxW: '90%',
+	},
+	sectionTitle: { flex: 1, textAlign: 'start', fontWeight: 700 },
 } satisfies StylesObject
+
+const OverviewSection = ({
+	title,
+	children,
+}: {
+	title: string
+	children: React.ReactNode
+}) => (
+	<AccordionItem sx={styles.section}>
+		<AccordionButton py={3}>
+			<Box sx={styles.sectionTitle}>{title}</Box>
+			<AccordionIcon />
+		</AccordionButton>
+		<AccordionPanel pb={4}>{children}</AccordionPanel>
+	</AccordionItem>
+)
+
+const HeaderItem = ({
+	label,
+	children,
+}: {
+	label: string
+	children: React.ReactNode
+}) => (
+	<Box>
+		<Text sx={styles.label}>{label}</Text>
+		{children}
+	</Box>
+)
+
+/** Read-only strip: name, phone, type, salary and its effective date, balance and circle. No id. */
+const EmployeeHeader = ({ employee }: { employee: Employee }) => {
+	const { t } = useTranslation()
+	const salary = employee.currentSalary
+	const per = salary?.type === 'hourly' ? 'perHour' : 'perMonth'
+
+	return (
+		<Box sx={styles.header}>
+			<HeaderItem label={t('employees.phone')}>
+				<Text sx={styles.value}>{employee.phone || '—'}</Text>
+			</HeaderItem>
+			<HeaderItem label={t('employees.employmentType')}>
+				<Text sx={styles.value}>
+					{t(`employees.types.${employee.employmentType}`)}
+				</Text>
+			</HeaderItem>
+			<HeaderItem label={t('employees.currentSalary')}>
+				<Text sx={styles.value}>
+					{salary
+						? `${formatNumber(salary.amount) ?? salary.amount} ${salary.currencyName} ${t(`employees.${per}`)}`
+						: '—'}
+				</Text>
+			</HeaderItem>
+			<HeaderItem label={t('employees.effectiveDate')}>
+				<Text sx={styles.value}>{salary?.effectiveDate ?? '—'}</Text>
+			</HeaderItem>
+			<HeaderItem label={t('employees.balance')}>
+				<HStack spacing={2}>
+					<EmployeeBalanceText employee={employee} />
+					<EmployeeBalanceCircle employee={employee} />
+				</HStack>
+			</HeaderItem>
+		</Box>
+	)
+}
+
+const NO_SECTION_OPEN = -1
 
 const EmployeeProfilePage = () => {
 	const { t } = useTranslation()
@@ -67,25 +174,13 @@ const EmployeeProfilePage = () => {
 	const navigate = useNavigate()
 	const showToast = useCustomToast()
 	const { data: employee, isLoading, isError } = useGetEmployeeQuery(employeeId)
-	const { data: currencySettings } = useGetCurrencySettingsQuery()
+	const { data: payouts = [] } = useGetDailyActionsQuery(
+		{ employee: [employeeId] },
+		{ skip: !employeeId },
+	)
 	const [updateEmployee, { isLoading: isSaving }] = useUpdateEmployeeMutation()
 	const [addSalary, { isLoading: isAddingSalary }] =
 		useAddEmployeeSalaryMutation()
-	const [addPayout, { isLoading: isAddingPayout }] =
-		useAddEmployeePayoutMutation()
-	const [updatePayout, { isLoading: isUpdatingPayout }] =
-		useUpdateEmployeePayoutMutation()
-	const [deletePayout, { isLoading: isDeletingPayout }] =
-		useDeleteEmployeePayoutMutation()
-
-	const currencies = useMemo(() => {
-		const items = [
-			currencySettings?.primaryCurrency,
-			...(currencySettings?.secondaryCurrencies ?? []),
-		].filter(Boolean)
-		return items as { currencyId: string; name: string }[]
-	}, [currencySettings])
-	const defaultCurrencyId = currencies[0]?.currencyId ?? ''
 
 	const [name, setName] = useState('')
 	const [phone, setPhone] = useState('')
@@ -94,20 +189,21 @@ const EmployeeProfilePage = () => {
 	const [employmentType, setEmploymentType] = useState('full_time')
 	const [startDate, setStartDate] = useState('')
 	const [endDate, setEndDate] = useState('')
-	const [workingDays, setWorkingDays] = useState<string[]>([])
+	const [workingDays, setWorkingDays] = useState<Weekday[]>([])
 	const [workStart, setWorkStart] = useState('')
 	const [workEnd, setWorkEnd] = useState('')
-	const [salaryType, setSalaryType] = useState('monthly')
+	const [countEarlyAsOvertime, setCountEarlyAsOvertime] = useState(false)
+	const [salaryType, setSalaryType] = useState<SalaryType>('monthly')
 	const [salaryAmount, setSalaryAmount] = useState('')
-	const [salaryCurrencyId, setSalaryCurrencyId] = useState('')
 	const [salaryEffectiveDate, setSalaryEffectiveDate] =
-		useState(todayCalendarDate())
+		useState(todayBusinessDay())
 	const [overtimeRate, setOvertimeRate] = useState('')
-	const [payoutDate, setPayoutDate] = useState(todayCalendarDate())
-	const [payoutAmount, setPayoutAmount] = useState('')
-	const [payoutCurrencyId, setPayoutCurrencyId] = useState('')
-	const [payoutNote, setPayoutNote] = useState('')
-	const [editingPayoutId, setEditingPayoutId] = useState<string | null>(null)
+	const [openingAmount, setOpeningAmount] = useState('0')
+	// Overview sections start closed and close again after a successful save
+	const [openSection, setOpenSection] = useState(NO_SECTION_OPEN)
+	const [attendanceMonth, setAttendanceMonth] = useState(
+		todayBusinessDay().slice(0, 7),
+	)
 
 	useEffect(() => {
 		if (!employee) return
@@ -121,132 +217,38 @@ const EmployeeProfilePage = () => {
 		setWorkingDays(employee.workingDays)
 		setWorkStart(employee.workStart ?? '')
 		setWorkEnd(employee.workEnd ?? '')
-		setSalaryType(defaultSalaryType(employee.employmentType))
+		setCountEarlyAsOvertime(employee.countEarlyAsOvertime)
+		setOpeningAmount(String(employee.openingAmount))
+		setSalaryType(employee.currentSalary?.type ?? 'monthly')
+		setSalaryAmount(
+			employee.currentSalary ? String(employee.currentSalary.amount) : '',
+		)
+		setOvertimeRate(
+			employee.currentSalary?.overtimeRate != null
+				? String(employee.currentSalary.overtimeRate)
+				: '',
+		)
 	}, [employee])
 
-	useEffect(() => {
-		if (!salaryCurrencyId && defaultCurrencyId) {
-			setSalaryCurrencyId(defaultCurrencyId)
-		}
-		if (!payoutCurrencyId && defaultCurrencyId) {
-			setPayoutCurrencyId(defaultCurrencyId)
-		}
-	}, [defaultCurrencyId, payoutCurrencyId, salaryCurrencyId])
+	const payoutEntries = useMemo(
+		() => payouts.filter(entry => entry.employeeId === employeeId),
+		[payouts, employeeId],
+	)
 
-	const fail = (err: unknown) => {
-		const failed = err as { data?: { message?: string } }
+	const fail = (err: unknown) =>
 		showToast({
 			status: 'error',
-			title: failed?.data?.message || t('employees.saveFailed'),
+			title: getTranslatedApiErrorMessage(err, t, t('employees.saveFailed')),
 		})
-	}
 
 	const ok = () =>
 		showToast({ status: 'success', title: t('employees.saveSuccess') })
 
-	const saveOverview = async () => {
+	const run = async (save: () => Promise<unknown>) => {
 		try {
-			await updateEmployee({
-				employeeId,
-				body: {
-					name,
-					phone,
-					address,
-					status,
-					employmentType,
-					startDate,
-					endDate:
-						status === 'terminated' ? endDate || todayCalendarDate() : '',
-				},
-			}).unwrap()
+			await save()
 			ok()
-		} catch (err) {
-			fail(err)
-		}
-	}
-
-	const saveSchedule = async () => {
-		try {
-			await updateEmployee({
-				employeeId,
-				body: {
-					workingDays,
-					workStart: workStart.slice(0, 5),
-					workEnd: workEnd.slice(0, 5),
-				},
-			}).unwrap()
-			ok()
-		} catch (err) {
-			fail(err)
-		}
-	}
-
-	const handleAddSalary = async () => {
-		try {
-			await addSalary({
-				employeeId,
-				body: {
-					type: salaryType,
-					amount: Number(salaryAmount),
-					currencyId: salaryCurrencyId,
-					effectiveDate: salaryEffectiveDate,
-					overtimeRate: overtimeRate === '' ? undefined : Number(overtimeRate),
-				},
-			}).unwrap()
-			setSalaryAmount('')
-			setOvertimeRate('')
-			setSalaryEffectiveDate(todayCalendarDate())
-			ok()
-		} catch (err) {
-			fail(err)
-		}
-	}
-
-	const beginEditPayout = (payout: EmployeePayout) => {
-		setEditingPayoutId(payout.payoutId)
-		setPayoutDate(payout.date)
-		setPayoutAmount(String(payout.amount))
-		setPayoutCurrencyId(payout.currencyId)
-		setPayoutNote(payout.note ?? '')
-	}
-
-	const resetPayoutForm = () => {
-		setEditingPayoutId(null)
-		setPayoutDate(todayCalendarDate())
-		setPayoutAmount('')
-		setPayoutNote('')
-		setPayoutCurrencyId(defaultCurrencyId)
-	}
-
-	const handleSavePayout = async () => {
-		const body = {
-			date: payoutDate,
-			amount: Number(payoutAmount),
-			currencyId: payoutCurrencyId,
-			note: payoutNote || undefined,
-		}
-		try {
-			if (editingPayoutId) {
-				await updatePayout({
-					employeeId,
-					payoutId: editingPayoutId,
-					body,
-				}).unwrap()
-			} else {
-				await addPayout({ employeeId, body }).unwrap()
-			}
-			resetPayoutForm()
-			ok()
-		} catch (err) {
-			fail(err)
-		}
-	}
-
-	const handleDeletePayout = async (payoutId: string) => {
-		try {
-			await deletePayout({ employeeId, payoutId }).unwrap()
-			if (editingPayoutId === payoutId) resetPayoutForm()
-			ok()
+			setOpenSection(NO_SECTION_OPEN)
 		} catch (err) {
 			fail(err)
 		}
@@ -260,6 +262,63 @@ const EmployeeProfilePage = () => {
 			</Text>
 		)
 	}
+
+	const currencyName = salaryCurrencyName(employee)
+	const isHourlySalary = salaryType === 'hourly'
+
+	const saveOverview = () =>
+		run(() =>
+			updateEmployee({
+				employeeId,
+				body: {
+					name,
+					phone,
+					address,
+					status,
+					employmentType,
+					startDate,
+					endDate: status === 'terminated' ? endDate || todayBusinessDay() : '',
+				},
+			}).unwrap(),
+		)
+
+	const saveSalary = () =>
+		run(() =>
+			addSalary({
+				employeeId,
+				body: {
+					type: salaryType,
+					amount: Number(salaryAmount),
+					currencyId: employee.balanceCurrencyId ?? '',
+					effectiveDate: salaryEffectiveDate,
+					overtimeRate:
+						isHourlySalary && overtimeRate !== ''
+							? Number(overtimeRate)
+							: undefined,
+				},
+			}).unwrap(),
+		)
+
+	const saveOpeningAmount = () =>
+		run(() =>
+			updateEmployee({
+				employeeId,
+				body: { openingAmount: Number(openingAmount) },
+			}).unwrap(),
+		)
+
+	const saveSchedule = () =>
+		run(() =>
+			updateEmployee({
+				employeeId,
+				body: {
+					workingDays,
+					workStart: workStart.slice(0, 5),
+					workEnd: workEnd.slice(0, 5),
+					countEarlyAsOvertime,
+				},
+			}).unwrap(),
+		)
 
 	const breadcrumb = generateBreadcrumbs({
 		id: employee.employeeId,
@@ -283,107 +342,211 @@ const EmployeeProfilePage = () => {
 						{t('employees.backToList')}
 					</Button>
 				</HStack>
-				<Text fontSize="sm" color="gray.500" mb={4}>
-					{t('employees.employeeId')}: {employee.employeeId}
-				</Text>
+				<EmployeeHeader employee={employee} />
 			</Box>
-			<Tabs px="1rem">
+			<Tabs px="1rem" isLazy>
 				<TabList>
-					<Tab sx={tabStyles.tab}>{t('employees.tabs.overview')}</Tab>
-					<Tab sx={tabStyles.tab}>{t('employees.tabs.schedule')}</Tab>
-					<Tab sx={tabStyles.tab}>{t('employees.tabs.salary')}</Tab>
-					<Tab sx={tabStyles.tab}>{t('employees.tabs.attendance')}</Tab>
-					<Tab sx={tabStyles.tab}>{t('employees.tabs.leave')}</Tab>
+					<Tab sx={styles.tab}>{t('employees.tabs.overview')}</Tab>
+					<Tab sx={styles.tab}>{t('employees.tabs.schedule')}</Tab>
+					<Tab sx={styles.tab}>{t('employees.tabs.salary')}</Tab>
+					<Tab sx={styles.tab}>{t('employees.tabs.attendance')}</Tab>
+					<Tab sx={styles.tab}>{t('employees.tabs.leave')}</Tab>
 				</TabList>
 				<TabPanels>
-					<TabPanel>
-						<SimpleGrid columns={{ base: 1, md: 2 }} spacing={4} maxW="48rem">
-							<FormControl isRequired>
-								<FormLabel>{t('employees.name')}</FormLabel>
-								<Input
-									value={name}
-									onChange={event => setName(event.target.value)}
-								/>
-							</FormControl>
-							<FormControl>
-								<FormLabel>{t('employees.phone')}</FormLabel>
-								<Input
-									value={phone}
-									onChange={event => setPhone(event.target.value)}
-								/>
-							</FormControl>
-							<FormControl>
-								<FormLabel>{t('employees.address')}</FormLabel>
-								<Input
-									value={address}
-									onChange={event => setAddress(event.target.value)}
-								/>
-							</FormControl>
-							<FormControl isRequired>
-								<FormLabel>{t('employees.employmentType')}</FormLabel>
-								<Select
-									sx={{
-										'& + div': {
-											left: '0.75rem',
-											right: 'auto',
-										},
-									}}
-									value={employmentType}
-									onChange={event => setEmploymentType(event.target.value)}
-								>
-									{EMPLOYMENT_TYPES.map(type => (
-										<option key={type} value={type}>
-											{t(`employees.types.${type}`)}
-										</option>
-									))}
-								</Select>
-							</FormControl>
-							<FormControl>
-								<FormLabel>{t('employees.status')}</FormLabel>
-								<Select
-									sx={{
-										'& + div': {
-											left: '0.75rem',
-											right: 'auto',
-										},
-									}}
-									value={status}
-									onChange={event => setStatus(event.target.value)}
-								>
-									{EMPLOYEE_STATUSES.map(value => (
-										<option key={value} value={value}>
-											{t(`employees.statuses.${value}`)}
-										</option>
-									))}
-								</Select>
-							</FormControl>
-							<FormControl isRequired>
-								<FormLabel>{t('employees.startDate')}</FormLabel>
-								<Input
-									type="date"
-									value={startDate}
-									onChange={event => setStartDate(event.target.value)}
-								/>
-							</FormControl>
-							{status === 'terminated' && (
-								<FormControl isRequired>
-									<FormLabel>{t('employees.endDate')}</FormLabel>
-									<Input
-										type="date"
-										value={endDate || todayCalendarDate()}
-										onChange={event => setEndDate(event.target.value)}
-									/>
-								</FormControl>
-							)}
-						</SimpleGrid>
-						<Button
-							mt={4}
-							colorScheme="blue"
-							isLoading={isSaving}
-							onClick={saveOverview}
+					<TabPanel px={0}>
+						<Accordion
+							allowToggle
+							index={openSection}
+							onChange={index =>
+								setOpenSection(
+									typeof index === 'number' ? index : NO_SECTION_OPEN,
+								)
+							}
 						>
-							{t('common.save')}
-						</Button>
+							<OverviewSection title={t('employees.details')}>
+								<SimpleGrid columns={{ base: 1, md: 2 }} spacing={4}>
+									<FormControl isRequired>
+										<FormLabel>{t('employees.name')}</FormLabel>
+										<Input
+											value={name}
+											onChange={event => setName(event.target.value)}
+										/>
+									</FormControl>
+									<FormControl>
+										<FormLabel>{t('employees.phone')}</FormLabel>
+										<Input
+											value={phone}
+											onChange={event => setPhone(event.target.value)}
+										/>
+									</FormControl>
+									<FormControl>
+										<FormLabel>{t('employees.address')}</FormLabel>
+										<Input
+											value={address}
+											onChange={event => setAddress(event.target.value)}
+										/>
+									</FormControl>
+									<FormControl isRequired>
+										<FormLabel>{t('employees.employmentType')}</FormLabel>
+										<Select
+											sx={styles.selectIcon}
+											value={employmentType}
+											onChange={event => setEmploymentType(event.target.value)}
+										>
+											{EMPLOYMENT_TYPES.map(type => (
+												<option key={type} value={type}>
+													{t(`employees.types.${type}`)}
+												</option>
+											))}
+										</Select>
+									</FormControl>
+									<FormControl>
+										<FormLabel>{t('employees.status')}</FormLabel>
+										<Select
+											sx={styles.selectIcon}
+											value={status}
+											onChange={event => setStatus(event.target.value)}
+										>
+											{EMPLOYEE_STATUSES.map(value => (
+												<option key={value} value={value}>
+													{t(`employees.statuses.${value}`)}
+												</option>
+											))}
+										</Select>
+									</FormControl>
+									<FormControl isRequired>
+										<FormLabel>{t('employees.startDate')}</FormLabel>
+										<Input
+											type="date"
+											value={startDate}
+											onChange={event => setStartDate(event.target.value)}
+										/>
+									</FormControl>
+									{status === 'terminated' && (
+										<FormControl isRequired>
+											<FormLabel>{t('employees.endDate')}</FormLabel>
+											<Input
+												type="date"
+												value={endDate || todayBusinessDay()}
+												onChange={event => setEndDate(event.target.value)}
+											/>
+										</FormControl>
+									)}
+								</SimpleGrid>
+								<Button
+									mt={4}
+									colorScheme="blue"
+									isLoading={isSaving}
+									onClick={saveOverview}
+								>
+									{t('common.save')}
+								</Button>
+							</OverviewSection>
+
+							<OverviewSection title={t('employees.currentSalary')}>
+								<SimpleGrid columns={{ base: 1, md: 2 }} spacing={3}>
+									<FormControl>
+										<FormLabel>{t('employees.salaryType')}</FormLabel>
+										<Select
+											sx={styles.selectIcon}
+											value={salaryType}
+											onChange={event =>
+												setSalaryType(event.target.value as SalaryType)
+											}
+										>
+											{SALARY_TYPES.map(type => (
+												<option key={type} value={type}>
+													{t(`employees.salaryTypes.${type}`)}
+												</option>
+											))}
+										</Select>
+									</FormControl>
+									<FormControl>
+										<FormLabel>
+											{isHourlySalary
+												? t('employees.amountPerHour')
+												: t('employees.amountPerMonth')}
+										</FormLabel>
+										<Input
+											type="number"
+											min={0}
+											value={salaryAmount}
+											onChange={event => setSalaryAmount(event.target.value)}
+										/>
+									</FormControl>
+									<FormControl>
+										<FormLabel>{t('employees.currency')}</FormLabel>
+										<Input value={currencyName} isReadOnly />
+										<FormHelperText>
+											{t('employees.salaryCurrencyFixedHint')}
+										</FormHelperText>
+									</FormControl>
+									<FormControl>
+										<FormLabel>{t('employees.effectiveDate')}</FormLabel>
+										<Input
+											type="date"
+											value={salaryEffectiveDate}
+											onChange={event =>
+												setSalaryEffectiveDate(event.target.value)
+											}
+										/>
+									</FormControl>
+									{isHourlySalary && (
+										<FormControl>
+											<FormLabel>{t('employees.overtimeRate')}</FormLabel>
+											<Input
+												type="number"
+												min={0}
+												value={overtimeRate}
+												onChange={event => setOvertimeRate(event.target.value)}
+											/>
+										</FormControl>
+									)}
+								</SimpleGrid>
+								<Text fontSize="sm" color="gray.500" mt={2}>
+									{t('employees.salaryChangeHint')}
+								</Text>
+								<Button
+									mt={3}
+									colorScheme="blue"
+									isLoading={isAddingSalary}
+									isDisabled={
+										!(Number(salaryAmount) > 0) || !employee.balanceCurrencyId
+									}
+									onClick={saveSalary}
+								>
+									{t('employees.saveSalary')}
+								</Button>
+							</OverviewSection>
+
+							<OverviewSection title={t('employees.openingAmount')}>
+								<FormControl maxW="24rem">
+									<Input
+										type="number"
+										value={openingAmount}
+										onChange={event => setOpeningAmount(event.target.value)}
+									/>
+									<FormHelperText>
+										{t('employees.openingAmountHint', {
+											date: employee.openingDate,
+											currency: currencyName,
+										})}
+									</FormHelperText>
+								</FormControl>
+								<Button
+									mt={3}
+									colorScheme="blue"
+									isLoading={isSaving}
+									isDisabled={
+										openingAmount.trim() === '' ||
+										!Number.isFinite(Number(openingAmount))
+									}
+									onClick={saveOpeningAmount}
+								>
+									{t('common.save')}
+								</Button>
+							</OverviewSection>
+						</Accordion>
 					</TabPanel>
 					<TabPanel>
 						<Text mb={3}>{t('employees.workingDays')}</Text>
@@ -422,6 +585,16 @@ const EmployeeProfilePage = () => {
 								/>
 							</FormControl>
 						</HStack>
+						<Checkbox
+							mb={1}
+							isChecked={countEarlyAsOvertime}
+							onChange={event => setCountEarlyAsOvertime(event.target.checked)}
+						>
+							{t('employees.countEarlyAsOvertime')}
+						</Checkbox>
+						<Text fontSize="sm" color="gray.500" mb={4}>
+							{t('employees.scheduleSnapshotHint')}
+						</Text>
 						<Button
 							colorScheme="blue"
 							isLoading={isSaving}
@@ -430,243 +603,28 @@ const EmployeeProfilePage = () => {
 							{t('common.save')}
 						</Button>
 					</TabPanel>
-					<TabPanel>
-						<Heading size="sm" mb={3}>
-							{t('employees.rateHistory')}
-						</Heading>
-						<Table size="sm" mb={6}>
-							<Thead>
-								<Tr>
-									<Th>{t('employees.effectiveDate')}</Th>
-									<Th>{t('employees.salaryType')}</Th>
-									<Th>{t('employees.amount')}</Th>
-									<Th>{t('employees.overtimeRate')}</Th>
-								</Tr>
-							</Thead>
-							<Tbody>
-								{[...employee.salaries]
-									.sort((left, right) =>
-										right.effectiveDate.localeCompare(left.effectiveDate),
-									)
-									.map(salary => (
-										<Tr key={salary.salaryId}>
-											<Td>{salary.effectiveDate}</Td>
-											<Td>{t(`employees.salaryTypes.${salary.type}`)}</Td>
-											<Td>
-												{formatNumber(salary.amount) ?? salary.amount}{' '}
-												{salary.currencyName}
-											</Td>
-											<Td>
-												{salary.overtimeRate != null
-													? (formatNumber(salary.overtimeRate) ??
-														salary.overtimeRate)
-													: '—'}
-											</Td>
-										</Tr>
-									))}
-							</Tbody>
-						</Table>
-						<SimpleGrid
-							columns={{ base: 1, md: 2 }}
-							spacing={3}
-							maxW="48rem"
-							mb={4}
-						>
-							<FormControl>
-								<FormLabel>{t('employees.salaryType')}</FormLabel>
-								<Select
-									sx={{
-										'& + div': {
-											left: '0.75rem',
-											right: 'auto',
-										},
-									}}
-									value={salaryType}
-									onChange={event => setSalaryType(event.target.value)}
-								>
-									{SALARY_TYPES.map(type => (
-										<option key={type} value={type}>
-											{t(`employees.salaryTypes.${type}`)}
-										</option>
-									))}
-								</Select>
-							</FormControl>
-							<FormControl>
-								<FormLabel>{t('employees.amount')}</FormLabel>
-								<Input
-									type="number"
-									value={salaryAmount}
-									onChange={event => setSalaryAmount(event.target.value)}
-								/>
-							</FormControl>
-							<FormControl>
-								<FormLabel>{t('employees.currency')}</FormLabel>
-								<Select
-									sx={{
-										'& + div': {
-											left: '0.75rem',
-											right: 'auto',
-										},
-									}}
-									value={salaryCurrencyId}
-									onChange={event => setSalaryCurrencyId(event.target.value)}
-								>
-									{currencies.map(currency => (
-										<option
-											key={currency.currencyId}
-											value={currency.currencyId}
-										>
-											{currency.name}
-										</option>
-									))}
-								</Select>
-							</FormControl>
-							<FormControl>
-								<FormLabel>{t('employees.effectiveDate')}</FormLabel>
-								<Input
-									type="date"
-									value={salaryEffectiveDate}
-									onChange={event => setSalaryEffectiveDate(event.target.value)}
-								/>
-							</FormControl>
-							<FormControl>
-								<FormLabel>{t('employees.overtimeRate')}</FormLabel>
-								<Input
-									type="number"
-									value={overtimeRate}
-									onChange={event => setOvertimeRate(event.target.value)}
-								/>
-							</FormControl>
-						</SimpleGrid>
-						<Button
-							colorScheme="blue"
-							mb={8}
-							isLoading={isAddingSalary}
-							isDisabled={!salaryAmount || !salaryCurrencyId}
-							onClick={handleAddSalary}
-						>
-							{t('employees.addSalary')}
-						</Button>
-						<Heading size="sm" mb={3}>
-							{t('employees.payouts')}
-						</Heading>
-						<Table size="sm" mb={4}>
-							<Thead>
-								<Tr>
-									<Th>{t('employees.payoutDate')}</Th>
-									<Th>{t('employees.amount')}</Th>
-									<Th>{t('employees.note')}</Th>
-									<Th />
-								</Tr>
-							</Thead>
-							<Tbody>
-								{[...employee.payouts]
-									.sort((left, right) => right.date.localeCompare(left.date))
-									.map(payout => (
-										<Tr key={payout.payoutId}>
-											<Td>{payout.date}</Td>
-											<Td>
-												{formatNumber(payout.amount) ?? payout.amount}{' '}
-												{payout.currencyName}
-											</Td>
-											<Td>{payout.note || '—'}</Td>
-											<Td>
-												<HStack>
-													<Button
-														size="xs"
-														onClick={() => beginEditPayout(payout)}
-													>
-														{t('employees.edit')}
-													</Button>
-													<Button
-														size="xs"
-														variant="outline"
-														isLoading={isDeletingPayout}
-														onClick={() => handleDeletePayout(payout.payoutId)}
-													>
-														{t('employees.delete')}
-													</Button>
-												</HStack>
-											</Td>
-										</Tr>
-									))}
-							</Tbody>
-						</Table>
-						<SimpleGrid
-							columns={{ base: 1, md: 2 }}
-							spacing={3}
-							maxW="48rem"
-							mb={4}
-						>
-							<FormControl>
-								<FormLabel>{t('employees.payoutDate')}</FormLabel>
-								<Input
-									type="date"
-									value={payoutDate}
-									onChange={event => setPayoutDate(event.target.value)}
-								/>
-							</FormControl>
-							<FormControl>
-								<FormLabel>{t('employees.amount')}</FormLabel>
-								<Input
-									type="number"
-									value={payoutAmount}
-									onChange={event => setPayoutAmount(event.target.value)}
-								/>
-							</FormControl>
-							<FormControl>
-								<FormLabel>{t('employees.currency')}</FormLabel>
-								<Select
-									sx={{
-										'& + div': {
-											left: '0.75rem',
-											right: 'auto',
-										},
-									}}
-									value={payoutCurrencyId}
-									onChange={event => setPayoutCurrencyId(event.target.value)}
-								>
-									{currencies.map(currency => (
-										<option
-											key={currency.currencyId}
-											value={currency.currencyId}
-										>
-											{currency.name}
-										</option>
-									))}
-								</Select>
-							</FormControl>
-							<FormControl>
-								<FormLabel>{t('employees.note')}</FormLabel>
-								<Input
-									value={payoutNote}
-									onChange={event => setPayoutNote(event.target.value)}
-								/>
-							</FormControl>
-						</SimpleGrid>
-						<HStack>
-							<Button
-								colorScheme="blue"
-								isLoading={isAddingPayout || isUpdatingPayout}
-								isDisabled={!payoutAmount || !payoutCurrencyId}
-								onClick={handleSavePayout}
-							>
-								{editingPayoutId
-									? t('employees.updatePayout')
-									: t('employees.addPayout')}
-							</Button>
-							{editingPayoutId && (
-								<Button variant="ghost" onClick={resetPayoutForm}>
-									{t('common.cancel')}
-								</Button>
-							)}
-						</HStack>
+					<TabPanel px={0}>
+						<PartyActivityTable
+							party="employee"
+							partyId={employee.employeeId}
+							partyName={employee.name}
+							entries={payoutEntries}
+						/>
 					</TabPanel>
 					<TabPanel>
-						<Text color="gray.500">{t('employees.placeholder')}</Text>
+						<EmployeeAttendanceTab
+							employeeId={employee.employeeId}
+							month={attendanceMonth}
+							onMonthChange={setAttendanceMonth}
+							workingDays={employee.workingDays}
+						/>
 					</TabPanel>
 					<TabPanel>
-						<Text color="gray.500">{t('employees.placeholder')}</Text>
+						<EmployeeLeaveTab
+							employeeId={employee.employeeId}
+							month={attendanceMonth}
+							onMonthChange={setAttendanceMonth}
+						/>
 					</TabPanel>
 				</TabPanels>
 			</Tabs>

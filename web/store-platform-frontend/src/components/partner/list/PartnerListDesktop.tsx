@@ -107,6 +107,8 @@ const TableComponent = ({
 	const tableWidth = getTableWidth(
 		PARTNER_LIST_WIDTHS_MAP_IN_REM,
 		isOwnerOrAdmin,
+		44,
+		4,
 	)
 
 	return (

@@ -69,12 +69,7 @@ const CURRENCY_USES = [
 	},
 	{
 		model: Employee,
-		filter: (currencyId: string) => ({
-			$or: [
-				{ 'salaries.currencyId': currencyId },
-				{ 'payouts.currencyId': currencyId },
-			],
-		}),
+		filter: (currencyId: string) => ({ 'salaries.currencyId': currencyId }),
 		reason: DeleteBlockReason.employee,
 	},
 ]

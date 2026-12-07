@@ -55,6 +55,7 @@ import { BackupError, backupErrorCode } from './errors'
 import {
 	BACKUP_SCHEMA_FINGERPRINT,
 	BACKUP_TABLES,
+	RETIRED_TABLES,
 	isRestorableFingerprint,
 	upgradeBackupRow,
 } from './tables'
@@ -369,7 +370,10 @@ export const validateArchive = async (
 	tenantId: string,
 	plainPath: string,
 ): Promise<BackupManifest> => {
-	const known = new Set(BACKUP_TABLES.map(table => table.name))
+	const known = new Set([
+		...BACKUP_TABLES.map(table => table.name),
+		...RETIRED_TABLES,
+	])
 	let manifest: BackupManifest | undefined
 
 	for await (const line of readArchive(plainPath)) {
@@ -434,7 +438,11 @@ async function* archiveRows(plainPath: string) {
 			continue
 		}
 
-		yield upgradeBackupRow(parseRowLine(line))
+		const row = parseRowLine(line)
+
+		if (RETIRED_TABLES.has(row.table)) continue
+
+		yield upgradeBackupRow(row)
 	}
 }
 

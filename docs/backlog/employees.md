@@ -113,15 +113,15 @@ A short balance in that currency fails the payout (`allowNegativeBalance` is fal
 
 Steps on ship day, in order:
 
-1. Owner reads the one `employee_payouts` row and, after deploy, sets that employee’s opening amount to what is still owed (or owed back) on the opening date. The old payout is not posted to cash.
-2. The migration drops `employee_payouts`. `POST / PATCH / DELETE /employees/:id/payouts`, the `payouts` field on the employee DTO, `parsePayoutInput`, and the web payout mutations are deleted.
+1. **Before migrating:** write down the one `employee_payouts` row (employee, date, amount, currency), then delete it by hand. Migration 0013 refuses to run while the table has rows, and Drizzle runs all pending migrations in one transaction, so a refusal also rolls back 0012 and leaves the new app without its columns.
+2. Run the migrations (0012 adds the opening fields, 0013 drops `employee_payouts`). Then, in the app, set that employee’s opening amount to what is still owed (or owed back) on the opening date. The old payout is not posted to cash. `POST / PATCH / DELETE /employees/:id/payouts`, the `payouts` field on the employee DTO, `parsePayoutInput`, and the web payout mutations are deleted.
 3. **Check before deploy:** count `EMPLOYEE_COST` daily actions on prod, and employees whose salary rows use more than one currency. Both must be 0 (both were 0 on 2026-12-04; run again on ship day). If not, stop and bring this ticket back.
 
 ## Attendance and leave
 
 Attendance is entered by hand. A month grid: click a day, set in and out, or mark it worked. Online-only, like the rest of the profile.
 
-New table `employee_attendance`: `tenantId`, `employeeId`, `date`, `clockIn?`, `clockOut?`, `isWorked`, `leaveReason?` (`sick` | `annual` | `unpaid`), and snapshots `scheduledStart?`, `scheduledEnd?` (empty on a non-working day), `countEarlyAsOvertime`. Unique on (`tenantId`, `employeeId`, `date`). Endpoints: `GET /employees/:id/attendance?month=YYYY-MM`, `PUT /employees/:id/attendance/:date`, `DELETE /employees/:id/attendance/:date`. Write needs `SEE.employees`.
+New table `employee_attendance`: `tenantId`, `employeeId`, `date`, `clockIn?`, `clockOut?`, `isWorked`, `leaveReason?` (`sick` | `unpaid`), and snapshots `scheduledStart?`, `scheduledEnd?` (empty on a non-working day), `countEarlyAsOvertime`. Unique on (`tenantId`, `employeeId`, `date`). Endpoints: `GET /employees/:id/attendance?month=YYYY-MM`, `PUT /employees/:id/attendance/:date`, `DELETE /employees/:id/attendance/:date`. Write needs `SEE.employees`.
 
 - **The schedule and the early-arrival choice are snapshotted** when the day is saved. Changing either later does not rewrite past days.
 - A worked day with no times counts the scheduled hours as regular.
@@ -129,13 +129,13 @@ New table `employee_attendance`: `tenantId`, `employeeId`, `date`, `clockIn?`, `
   - **Regular** = the part of in–out inside the scheduled start–end.
   - **Overtime** = the part after the scheduled end, plus the part before the scheduled start when `countEarlyAsOvertime` is on. With it off, time before the start is not paid.
   - On a non-working day every hour is overtime.
-- A day can be leave, with a reason. Unpaid leave adds no hours for an hourly person. A monthly salary stays the full month. The Leave tab lists those days. There is no request or approval.
+- A day can be leave, with a reason. Unpaid leave adds no hours for an hourly person, and takes one working-day share off a monthly salary. Sick leave does not. The Leave tab lists those days. There is no request or approval.
 
 A fingerprint machine is later. It writes the same in and out on the same day row.
 
 ## Not now
 
-Clock-in from a phone, a fingerprint driver, leave requests and approvals, cutting a monthly salary by absences, paying the earned total without typing the amount, a project picker on the profile payout, changing an employee’s salary currency.
+Clock-in from a phone, a fingerprint driver, leave requests and approvals, cutting a monthly salary for days that were never marked, paying the earned total without typing the amount, a project picker on the profile payout, changing an employee’s salary currency.
 
 ## When it ships
 
@@ -165,4 +165,4 @@ Clock-in from a phone, a fingerprint driver, leave requests and approvals, cutti
 - [ ] Today’s Actions employee cost asks for a cash account and moves cash the same way.
 - [ ] Hourly: 09:00–18:00 against a 09:00–17:00 schedule is 8 regular hours and 1 overtime hour. 08:00–17:00 is 8 + 1 with “count early arrival” on, and 8 + 0 with it off. Unpaid leave adds none. No recorded day shows “hours not recorded” and no balance.
 - [ ] Changing the schedule or the early-arrival checkbox does not change a past day’s hours.
-- [ ] Monthly leave does not change the month’s salary.
+- [ ] One unpaid working day takes one share (salary ÷ working days that month) off a monthly salary. A week of them takes five shares. Sick leave, a day off his schedule, and a day with no row leave the month whole.

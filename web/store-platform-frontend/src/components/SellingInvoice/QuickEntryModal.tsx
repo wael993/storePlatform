@@ -46,7 +46,8 @@ import DropdownLabel from '../DropdownLabel'
 import { PAGE_COLORS } from './constants'
 import { useSee } from '../../shared/hooks/useSee'
 import { SEE } from '../../shared/seeFlags'
-import { currencyBalanceOf } from 'store-domain'
+import { currencyBalanceOf, ratesFromCurrencySettings } from 'store-domain'
+import { payoutSalaryRate } from '../../shared/employee'
 
 import { generateId } from '../../offline/utils'
 import {
@@ -73,6 +74,8 @@ interface QuickEntryModalProps {
 	initialProjectId?: string
 	/** Opens the employee-cost or other-cost form instead of the entry tabs. */
 	costKind?: 'employee' | 'other'
+	/** Employee profile payout: the employee is fixed, the name field is locked. */
+	lockedEmployee?: { employeeId: string; name: string }
 	customers: CustomerName[]
 	suppliers: SupplierName[]
 }
@@ -163,6 +166,7 @@ const QuickEntryModal = ({
 	initialPartyName,
 	initialProjectId,
 	costKind,
+	lockedEmployee,
 	customers,
 	suppliers,
 }: QuickEntryModalProps) => {
@@ -289,8 +293,8 @@ const QuickEntryModal = ({
 					costKind === 'employee'
 						? DailyActionType.EMPLOYEE_COST
 						: DailyActionType.OTHER_COST,
-				entityId: '',
-				entityName: '',
+				entityId: lockedEmployee?.employeeId ?? '',
+				entityName: lockedEmployee?.name ?? '',
 			}))
 			return
 		}
@@ -310,6 +314,8 @@ const QuickEntryModal = ({
 		isOpen,
 		mode,
 		costKind,
+		lockedEmployee?.employeeId,
+		lockedEmployee?.name,
 	])
 
 	useEffect(() => {
@@ -783,6 +789,51 @@ const QuickEntryModal = ({
 		t,
 	])
 
+	const salaryRateToPrimary =
+		form.entryType === DailyActionType.EMPLOYEE_COST
+			? payoutSalaryRate({
+					employees,
+					employeeId: form.entityId,
+					currencyId: form.currencyId,
+					rates: ratesFromCurrencySettings(currencySettings ?? null),
+				})
+			: undefined
+
+	// A payout in another currency lowers the balance by its value in the salary currency (docs/reference/employees.md).
+	const payoutInSalaryCurrency = useMemo(() => {
+		if (form.entryType !== DailyActionType.EMPLOYEE_COST) return null
+		const salaryCurrencyId = employees.find(
+			employee => employee.employeeId === form.entityId,
+		)?.balanceCurrencyId
+		if (!salaryCurrencyId || salaryCurrencyId === form.currencyId) return null
+		if (!(entryAmount > 0)) return null
+		const salaryCurrency = displayCurrencyOptions.find(
+			option => option.currencyId === salaryCurrencyId,
+		)
+		if (!salaryCurrency) return null
+		const amount = convertPrimaryAmount(
+			convertToPrimaryAmount(
+				entryAmount,
+				form.currencyId,
+				displayCurrencyOptions,
+			),
+			salaryCurrencyId,
+			displayCurrencyOptions,
+		)
+		return t('employees.payoutInSalaryCurrency', {
+			amount: formatNumber(amount) ?? String(amount),
+			currency: salaryCurrency.name,
+		})
+	}, [
+		displayCurrencyOptions,
+		employees,
+		entryAmount,
+		form.currencyId,
+		form.entityId,
+		form.entryType,
+		t,
+	])
+
 	const cashAccountFieldLabel =
 		form.entryType === DailyActionType.RECEIPT_ENTRY
 			? t('components.sellingInvoices.entries.toAccount')
@@ -861,6 +912,7 @@ const QuickEntryModal = ({
 				form.entryType === DailyActionType.EMPLOYEE_COST
 					? entityName
 					: undefined,
+			salaryRateToPrimary,
 			customerId:
 				form.entryType === DailyActionType.RECEIPT_ENTRY &&
 				entityId &&
@@ -1309,7 +1361,7 @@ const QuickEntryModal = ({
 										selectedOptions={selectedEntityOption}
 										isSingle
 										isSearchable
-										isDisabled={isReadOnly}
+										isDisabled={isReadOnly || Boolean(lockedEmployee)}
 										isLoading={isEntityLoading}
 										onSelect={(values: string[]) => {
 											const selected = entityOptions.find(
@@ -1404,6 +1456,11 @@ const QuickEntryModal = ({
 									}
 								/>
 							</SimpleGrid>
+							{payoutInSalaryCurrency && (
+								<Text mt={3} fontSize="sm" color={PAGE_COLORS.muted}>
+									{payoutInSalaryCurrency}
+								</Text>
+							)}
 							{insufficientCashOutMessage && (
 								<Text mt={3} fontSize="sm" color="red.500">
 									{insufficientCashOutMessage}

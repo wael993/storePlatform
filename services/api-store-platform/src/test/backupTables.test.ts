@@ -1,4 +1,3 @@
-import { createHash } from 'crypto'
 import { getTableConfig, PgTable } from 'drizzle-orm/pg-core'
 import { describe, expect, it } from 'vitest'
 
@@ -10,6 +9,7 @@ import {
 	BEFORE_PRINT_FORMAT_FINGERPRINT,
 	EXCLUDED_TABLES,
 	isRestorableFingerprint,
+	RETIRED_TABLES,
 	upgradeBackupRow,
 } from '../shared/backup/tables'
 
@@ -53,34 +53,20 @@ describe('backup table classification', () => {
 	})
 })
 
-const ADDED_IN_0012 = [
-	'openingAmount:',
-	'openingDate:',
-	'countEarlyAsOvertime:',
-	'salaryRateToPrimary:',
-]
-
 describe('backups from before 0012_employee_balance_attendance', () => {
-	// Pins the constant against the 0012 schema. When a later migration changes a
-	// backed-up table, this goes red: delete this check (the constant is frozen by
-	// then) and pin the new previous fingerprint the same way instead.
-	it('knows the fingerprint of the structure without the employee balance columns', () => {
-		const before = BACKUP_TABLES.filter(
-			table => table.name !== 'employee_attendance',
-		).map(table => ({
-			...table,
-			columns: table.columns.filter(
-				column => !ADDED_IN_0012.some(prefix => column.startsWith(prefix)),
-			),
-		}))
-		const fingerprint = createHash('sha256')
-			.update(JSON.stringify(before))
-			.digest('hex')
-			.slice(0, 16)
-
-		expect(fingerprint).toBe(BEFORE_EMPLOYEE_BALANCE_FINGERPRINT)
+	// The constant was hashed from the committed schema before 0012/0013. It cannot be
+	// derived from today's tables (0013 dropped employee_payouts), so it is pinned as a value.
+	it('accepts the fingerprint of the structure before the employee balance columns', () => {
+		expect(BEFORE_EMPLOYEE_BALANCE_FINGERPRINT).toBe('397485d01cc9e15f')
 		expect(isRestorableFingerprint(BEFORE_EMPLOYEE_BALANCE_FINGERPRINT)).toBe(
 			true,
+		)
+	})
+
+	it('no longer backs up the dropped employee payouts table', () => {
+		expect(RETIRED_TABLES.has('employee_payouts')).toBe(true)
+		expect(BACKUP_TABLES.map(table => table.name)).not.toContain(
+			'employee_payouts',
 		)
 	})
 

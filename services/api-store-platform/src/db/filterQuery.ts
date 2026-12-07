@@ -178,11 +178,6 @@ const CHILD_FIELDS = new Map<PgTable, Record<string, ChildLink>>([
 				link: 'employeeId',
 				parentKey: 'employeeId',
 			},
-			payouts: {
-				table: t.employeePayouts,
-				link: 'employeeId',
-				parentKey: 'employeeId',
-			},
 		},
 	],
 ])

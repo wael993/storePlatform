@@ -55,6 +55,7 @@ import {
 } from '../shared/backup/engine'
 import {
 	BACKUP_TABLES,
+	BEFORE_EMPLOYEE_BALANCE_FINGERPRINT,
 	BEFORE_PRINT_FORMAT_FINGERPRINT,
 } from '../shared/backup/tables'
 
@@ -379,6 +380,79 @@ describe.skipIf(!enabled)('tenant backup and restore (Postgres)', () => {
 		)
 
 		expect(restored.rows).toEqual([{ print_format: 'A4' }])
+		await rm(dir, { recursive: true, force: true })
+	})
+
+	it('restores a backup taken before employee balances and skips its old payout rows', async () => {
+		const dir = await mkdtemp(join(tmpdir(), 'backup-emp-'))
+		const enc = join(dir, 'enc')
+		const plain = join(dir, 'plain')
+		const oldPlain = join(dir, 'old')
+		const employeeId = `${a}-emp`
+
+		await getDb().execute(sql`insert into store.employees
+			(id, tenant_id, employee_id, name, employment_type, start_date, opening_amount, opening_date)
+			values (${employeeId}, ${a}, ${employeeId}, 'Sami', 'full_time', '2025-01-01', '25', '2026-11-01')`)
+
+		await writeTenantArchive(a, 'Tenant A', enc)
+		await decryptArchive(a, enc, plain)
+
+		// Rewrite it as the older structure: old fingerprint, no opening fields, a payouts row.
+		const lines: string[] = []
+
+		for await (const line of readArchive(plain)) lines.push(line)
+		const oldLines = lines.map((line, index) => {
+			if (index === 0) {
+				return JSON.stringify({
+					...JSON.parse(line),
+					schemaFingerprint: BEFORE_EMPLOYEE_BALANCE_FINGERPRINT,
+				})
+			}
+
+			if (!line.startsWith('employees\t')) return line
+
+			const oldRow = JSON.parse(line.slice('employees\t'.length)) as Record<
+				string,
+				unknown
+			>
+
+			delete oldRow.opening_amount
+			delete oldRow.opening_date
+			delete oldRow.count_early_as_overtime
+
+			return `employees\t${JSON.stringify(oldRow)}`
+		})
+		const payoutLine = rowLine(
+			'employee_payouts',
+			JSON.stringify({ tenant_id: a, employee_id: employeeId, payout_id: 'p1' }),
+		)
+
+		await writeFile(
+			oldPlain,
+			oldLines.map(line => `${line}\n`).join('') + payoutLine,
+		)
+
+		const manifest = await validateArchive(a, oldPlain)
+		const lock = await acquireRestoreLock(a)
+
+		await applyArchive(a, oldPlain, lock!, manifest)
+		await releaseRestoreLock(a, lock!)
+
+		const restored = await getDb().execute<{
+			opening_amount: string
+			opening_date: string
+		}>(
+			sql`select opening_amount, opening_date::text from store.employees where employee_id = ${employeeId}`,
+		)
+
+		expect(restored.rows).toHaveLength(1)
+		expect(restored.rows[0].opening_amount).toBe('0')
+		expect(restored.rows[0].opening_date).toMatch(/^\d{4}-\d{2}-01$/)
+
+		await getDb().execute(
+			sql`delete from store.employees where employee_id = ${employeeId}`,
+		)
+
 		await rm(dir, { recursive: true, force: true })
 	})
 

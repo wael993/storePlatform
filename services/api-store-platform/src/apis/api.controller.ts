@@ -286,8 +286,16 @@ import { Brand } from '../models/Brand'
 import { Shelf } from '../models/Shelf'
 import { Warehouse } from '../models/Warehaus'
 import { SyncMutation } from '../models/SyncMutation'
+import { Employee, IEmployee } from '../models/Employee'
+import { salaryCurrencyId } from './employee/employeeBalance'
 
 const OFFLINE_INVOICE_NUMBER_BLOCK = 500
+
+const oldOfflinePayoutError = () =>
+	new BusinessLogicError(
+		ERROR_CODES.BUSINESS_LOGIC.EMPLOYEE_PAYOUT_OLD_OFFLINE_ENTRY,
+		'Employee payout queued by an older app version: enter it again',
+	)
 
 /** createdBy for rows the stock writes create (same fields as before). */
 export const inventoryActor = (requestContext: RequestContext) => ({
@@ -328,6 +336,8 @@ type DailyActionFilterQuery = {
 	expenseIds?: string[]
 	/** expense type ids; entries that store the type's internal code match too */
 	expense?: string[]
+	/** employee ids (the employee profile's payouts) */
+	employee?: string[]
 	invoiceDateFrom?: string
 	invoiceDateTo?: string
 }
@@ -3866,6 +3876,10 @@ export default class ProductController {
 			})
 		}
 
+		if (filters.employee?.length) {
+			dailyActionQueryClauses.push({ employeeId: { $in: filters.employee } })
+		}
+
 		if (invoiceDateFrom || invoiceDateTo) {
 			dailyActionQueryClauses.push({
 				invoiceDate: {
@@ -4199,6 +4213,11 @@ export default class ProductController {
 			requestBody.currencyId,
 			isSyncReplay ? requestBody.exchangeRateToPrimary : undefined,
 		)
+		const salaryRateToPrimary = await this.employeeSalaryRate({
+			tenantId: this.getTenantId(requestContext),
+			requestBody,
+			isSyncReplay,
+		})
 		const dailyActionData = {
 			actionId,
 			warehouseId: scopedWarehouseId,
@@ -4223,6 +4242,7 @@ export default class ProductController {
 			currencyId: requestBody.currencyId,
 			currencyName: requestBody.currencyName,
 			exchangeRateToPrimary,
+			salaryRateToPrimary,
 			cashAccountType:
 				requestBody.entryType === 'OTHER_COST'
 					? undefined
@@ -4311,7 +4331,9 @@ export default class ProductController {
 		const tenantId = this.getTenantId(requestContext)
 		const existing = await pgFindOne<{
 			currencyId?: string
+			employeeId?: string
 			exchangeRateToPrimary?: number
+			salaryRateToPrimary?: number
 		}>(DailyAction, tenantId, { actionId })
 		const exchangeRateToPrimary = await this.dailyActionRate(
 			tenantId,
@@ -4319,6 +4341,12 @@ export default class ProductController {
 			isSyncReplay ? requestBody.exchangeRateToPrimary : undefined,
 			existing,
 		)
+		const salaryRateToPrimary = await this.employeeSalaryRate({
+			tenantId,
+			requestBody,
+			isSyncReplay,
+			existing,
+		})
 		const dailyActionData = {
 			entryType: requestBody.entryType,
 			productId: optionalString(requestBody.productId),
@@ -4341,6 +4369,7 @@ export default class ProductController {
 			currencyId: requestBody.currencyId,
 			currencyName: requestBody.currencyName,
 			exchangeRateToPrimary,
+			salaryRateToPrimary,
 			cashAccountType:
 				requestBody.entryType === 'OTHER_COST'
 					? undefined
@@ -4438,6 +4467,82 @@ export default class ProductController {
 		})
 
 		return { deletedCount: uniqueActionIds.length }
+	}
+
+	/**
+	 * Employee payout in another currency than his salary: the salary currency's settings
+	 * rate, snapshot like `exchangeRateToPrimary` (kept on edit while the payout currency stays).
+	 */
+	private async employeeSalaryRate(params: {
+		tenantId: string
+		requestBody: DailyActionRequestBody
+		isSyncReplay: boolean
+		existing?: {
+			currencyId?: string
+			employeeId?: string
+			salaryRateToPrimary?: number
+		} | null
+	}): Promise<number | undefined> {
+		const { tenantId, requestBody, existing } = params
+
+		if (requestBody.entryType !== DailyActionType.EMPLOYEE_COST)
+			return undefined
+
+		// the old app queued employee costs as notes (no cash account, no salary rate); replaying one now
+		// would take cash out of Daily Cash and value it at the sync day's rate, so it must be entered again
+		if (params.isSyncReplay && !requestBody.cashAccountType) {
+			throw oldOfflinePayoutError()
+		}
+
+		const employee = (await pgFindOne(Employee, tenantId, {
+			employeeId: requestBody.employeeId,
+		})) as IEmployee | null
+
+		if (!employee) {
+			throw new BusinessLogicError(
+				ERROR_CODES.BUSINESS_LOGIC.GENERAL_BUSINESS_LOGIC_ERROR,
+				'Employee not found',
+			)
+		}
+
+		const salaryCurrency = salaryCurrencyId(employee.salaries)
+
+		// without a salary currency the payout could never be valued against his balance later
+		if (!salaryCurrency) {
+			throw new BusinessLogicError(
+				ERROR_CODES.BUSINESS_LOGIC.EMPLOYEE_NO_SALARY,
+				'Set the employee salary before paying out',
+			)
+		}
+
+		if (salaryCurrency === requestBody.currencyId) {
+			return undefined
+		}
+
+		// another employee may have another salary currency: his rate is taken fresh
+		const isSamePayout =
+			existing?.currencyId === requestBody.currencyId &&
+			existing?.employeeId === requestBody.employeeId
+
+		if (
+			params.isSyncReplay &&
+			!(isSamePayout && existing?.salaryRateToPrimary) &&
+			!(Number(requestBody.salaryRateToPrimary) > 0)
+		) {
+			throw oldOfflinePayoutError()
+		}
+
+		return this.dailyActionRate(
+			tenantId,
+			salaryCurrency,
+			params.isSyncReplay ? requestBody.salaryRateToPrimary : undefined,
+			isSamePayout
+				? {
+						currencyId: salaryCurrency,
+						exchangeRateToPrimary: existing.salaryRateToPrimary,
+					}
+				: null,
+		)
 	}
 
 	private async dailyActionRate(
