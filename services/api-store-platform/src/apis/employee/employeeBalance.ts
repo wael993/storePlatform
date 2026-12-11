@@ -217,7 +217,9 @@ const monthlyPayAfterUnpaidLeave = (
 			.map(day => day.date),
 	)
 
-	return (amount * (workingDates.length - unpaidDays.size)) / workingDates.length
+	return (
+		(amount * (workingDates.length - unpaidDays.size)) / workingDates.length
+	)
 }
 
 const hourlyDayEarned = (

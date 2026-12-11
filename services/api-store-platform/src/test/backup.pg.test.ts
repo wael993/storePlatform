@@ -424,7 +424,11 @@ describe.skipIf(!enabled)('tenant backup and restore (Postgres)', () => {
 		})
 		const payoutLine = rowLine(
 			'employee_payouts',
-			JSON.stringify({ tenant_id: a, employee_id: employeeId, payout_id: 'p1' }),
+			JSON.stringify({
+				tenant_id: a,
+				employee_id: employeeId,
+				payout_id: 'p1',
+			}),
 		)
 
 		await writeFile(
