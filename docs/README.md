@@ -38,7 +38,8 @@ and [password reset](backlog/reset-pass.md) (in clarification — do not build t
 | Auth | [rate-limit.md](backlog/rate-limit.md) | AUTH-RATE-1 login rate limit (Redis, real client IP) |
 | Security | [security-audit.md](backlog/security-audit.md) | SA-1…11 audit leads (2026-12-01), each to reproduce then fix; SA-1/2/3/4/5 first |
 | Auth | [reset-pass.md](backlog/reset-pass.md) | Password reset via Superadmin — in clarification, architecture not accepted |
-| Plans | [plans.md](backlog/plans.md) | PLAN-1 Basic / Plus / Premium: preset of existing tenant settings + warehouse/user limits |
+| Plans | [plans.md](backlog/plans.md) | PLAN-1 Basic / Plus / Premium as radio buttons in the superadmin page dialog. Label print, A4, PDF, ledger, import from Plus. RIVO, projects, backup on Premium. Invoice AI paid add-on |
+| Naming | [rivo-rename.md](backlog/rivo-rename.md) | RIVO-1 rename "Reports" to "RIVO" everywhere users see it (en, ar, de, role text, elearning) |
 | Demo | [demo-tenant.md](backlog/demo-tenant.md) | Superadmin demo shop: name, email, password, type, end date (default +7). Badge, banner, full delete. Not the old QR spec |
 
 ## Reference (shipped — read before changing)
