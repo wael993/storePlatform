@@ -37,6 +37,7 @@ type DailyActionFilterQuery = {
 	supplier?: string[]
 	customer?: string[]
 	expense?: string[]
+	employee?: string[]
 	invoiceDateFrom?: string
 	invoiceDateTo?: string
 }
@@ -1728,6 +1729,7 @@ export default class StoreRoutes extends PlatformValidator {
 			supplier: parseArrayQueryParam(request.query.supplier),
 			customer: parseArrayQueryParam(request.query.customer),
 			expense: parseArrayQueryParam(request.query.expense),
+			employee: parseArrayQueryParam(request.query.employee),
 			invoiceDateFrom: parseStringQueryParam(request.query.invoiceDateFrom),
 			invoiceDateTo: parseStringQueryParam(request.query.invoiceDateTo),
 		}

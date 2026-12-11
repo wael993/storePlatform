@@ -1,12 +1,21 @@
-import { VStack } from '@chakra-ui/react'
+import {
+	Box,
+	Icon,
+	Input,
+	InputGroup,
+	InputLeftElement,
+	VStack,
+} from '@chakra-ui/react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import PartnerListActionBar from './PartnerListActionBar'
 import PartnerListDesktop from './PartnerListDesktop'
 import EmptyState from '../../common/EmptyState'
 import { compareBreakpoint } from '../../../shared/utils'
 import { useBreakpoints } from '../../../shared/hooks/useBreakpoints'
-import PartnerListActionBar from './PartnerListActionBar'
 import PartnerListMobil from './PartnerListMobil'
+import { matchesNameOrCode } from '../../list/shared/utils'
+import { AsSearchIcon } from '../../../icons/Search'
 import { useSee } from '../../../shared/hooks/useSee'
 import { SEE } from '../../../shared/seeFlags'
 
@@ -23,6 +32,7 @@ const PartnerListWithActionBar = ({
 	const { canSee } = useSee()
 	const canDelete = canSee(SEE.partnersDelete)
 	const { isMobile } = compareBreakpoint(useBreakpoints())
+	const [searchText, setSearchText] = useState('')
 	const [selectedPartnerIds, setSelectedPartnerIds] = useState<string[]>([])
 	const partnerElements: Partner[] = useMemo(() => {
 		return (
@@ -35,6 +45,12 @@ const PartnerListWithActionBar = ({
 		)
 	}, [partners])
 
+	const filteredPartners = useMemo(
+		() =>
+			partnerElements.filter(partner => matchesNameOrCode(partner, searchText)),
+		[partnerElements, searchText],
+	)
+
 	const onSelect = useCallback((id: string) => {
 		setSelectedPartnerIds(prev =>
 			prev.includes(id)
@@ -45,19 +61,19 @@ const PartnerListWithActionBar = ({
 
 	const onAllItemsSelectedChange = useCallback(() => {
 		setSelectedPartnerIds(prevSelectedIds =>
-			prevSelectedIds.length === partnerElements.length
+			prevSelectedIds.length === filteredPartners.length
 				? []
-				: partnerElements.map(a => a.partnerId),
+				: filteredPartners.map(a => a.partnerId),
 		)
-	}, [partnerElements])
+	}, [filteredPartners])
 
 	useEffect(() => {
 		setSelectedPartnerIds(prevSelectedIds =>
 			prevSelectedIds.filter(id =>
-				partnerElements.some(partner => partner.partnerId === id),
+				filteredPartners.some(partner => partner.partnerId === id),
 			),
 		)
-	}, [partnerElements])
+	}, [filteredPartners])
 
 	if ((!partnerElements || partnerElements.length === 0) && !isLoading) {
 		return (
@@ -69,37 +85,65 @@ const PartnerListWithActionBar = ({
 	}
 
 	return (
-		<VStack w="100%" p={0}>
+		<VStack w="100%" p={0} align="stretch">
+			<Box px={4} mb={3} maxW={{ base: '100%', md: '21rem' }}>
+				<InputGroup size="sm">
+					<InputLeftElement pointerEvents="none">
+						<Icon as={AsSearchIcon} color="#929494" boxSize={5} />
+					</InputLeftElement>
+					<Input
+						value={searchText}
+						onChange={event => setSearchText(event.target.value)}
+						placeholder={t('components.filters.nameOrCodeSearchPlaceholder')}
+						borderRadius="lg"
+						bg="gray.50"
+						border="1px solid"
+						borderColor="#EAEAEA"
+						pl={10}
+						autoComplete="off"
+						spellCheck={false}
+					/>
+				</InputGroup>
+			</Box>
+
 			{canDelete && selectedPartnerIds.length > 0 && (
 				<PartnerListActionBar
 					selectedPartners={
 						(selectedPartnerIds
 							.map(id =>
-								partnerElements?.find(partner => partner.partnerId === id),
+								filteredPartners.find(partner => partner.partnerId === id),
 							)
 							.filter(Boolean) as Partner[]) ?? []
 					}
 				/>
 			)}
-			{isMobile ? (
+
+			{filteredPartners.length === 0 && !isLoading ? (
+				<EmptyState
+					title={t('common.emptyStateTitle')}
+					description={t('common.emptyStateDescription')}
+				/>
+			) : isMobile ? (
 				<PartnerListMobil
-					partners={partnerElements}
+					partners={filteredPartners}
 					isLoading={isLoading}
 					onSelect={onSelect}
 					selectedPartners={selectedPartnerIds}
 					areAllItemsSelected={
-						selectedPartnerIds.length === partnerElements.length
+						filteredPartners.length > 0 &&
+						selectedPartnerIds.length === filteredPartners.length
 					}
 					onAllItemsSelectedChange={onAllItemsSelectedChange}
 				/>
 			) : (
 				<PartnerListDesktop
-					partners={partnerElements}
+					partners={filteredPartners}
 					isLoading={isLoading}
 					onSelect={onSelect}
 					selectedPartners={selectedPartnerIds}
 					areAllItemsSelected={
-						selectedPartnerIds.length === partnerElements.length
+						filteredPartners.length > 0 &&
+						selectedPartnerIds.length === filteredPartners.length
 					}
 					onAllItemsSelectedChange={onAllItemsSelectedChange}
 				/>

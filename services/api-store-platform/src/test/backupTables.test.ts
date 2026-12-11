@@ -1,4 +1,3 @@
-import { createHash } from 'crypto'
 import { getTableConfig, PgTable } from 'drizzle-orm/pg-core'
 import { describe, expect, it } from 'vitest'
 
@@ -6,9 +5,11 @@ import * as store from '../db/schema/store'
 import { isTenantDataChange } from '../shared/backup/dataVersion'
 import {
 	BACKUP_TABLES,
+	BEFORE_EMPLOYEE_BALANCE_FINGERPRINT,
 	BEFORE_PRINT_FORMAT_FINGERPRINT,
 	EXCLUDED_TABLES,
 	isRestorableFingerprint,
+	RETIRED_TABLES,
 	upgradeBackupRow,
 } from '../shared/backup/tables'
 
@@ -52,27 +53,47 @@ describe('backup table classification', () => {
 	})
 })
 
-describe('backups from before 0008_invoice_print_format', () => {
-	// Pins the constant against the 0008 schema. When a later migration changes a
-	// backed-up table, this goes red: delete this check (the constant is frozen by
-	// then) and pin the new previous fingerprint the same way instead.
-	it('knows the fingerprint of the structure without print_format', () => {
-		const before = BACKUP_TABLES.map(table =>
-			table.name === 'invoice_settings'
-				? {
-						...table,
-						columns: table.columns.filter(
-							column => !column.startsWith('printFormat:'),
-						),
-					}
-				: table,
+describe('backups from before 0012_employee_balance_attendance', () => {
+	// The constant was hashed from the committed schema before 0012/0013. It cannot be
+	// derived from today's tables (0013 dropped employee_payouts), so it is pinned as a value.
+	it('accepts the fingerprint of the structure before the employee balance columns', () => {
+		expect(BEFORE_EMPLOYEE_BALANCE_FINGERPRINT).toBe('397485d01cc9e15f')
+		expect(isRestorableFingerprint(BEFORE_EMPLOYEE_BALANCE_FINGERPRINT)).toBe(
+			true,
 		)
-		const fingerprint = createHash('sha256')
-			.update(JSON.stringify(before))
-			.digest('hex')
-			.slice(0, 16)
+	})
 
-		expect(fingerprint).toBe(BEFORE_PRINT_FORMAT_FINGERPRINT)
+	it('no longer backs up the dropped employee payouts table', () => {
+		expect(RETIRED_TABLES.has('employee_payouts')).toBe(true)
+		expect(BACKUP_TABLES.map(table => table.name)).not.toContain(
+			'employee_payouts',
+		)
+	})
+
+	it('restores an older employee at opening 0 from the current business month', () => {
+		const old = { table: 'employees', json: '{"id":"e1","tenant_id":"t"}' }
+
+		expect(JSON.parse(upgradeBackupRow(old, '2027-02-17').json)).toEqual({
+			id: 'e1',
+			tenant_id: 't',
+			opening_amount: 0,
+			opening_date: '2027-02-01',
+			count_early_as_overtime: false,
+		})
+	})
+
+	it('leaves a current employee row untouched', () => {
+		const current = {
+			table: 'employees',
+			json: '{"id":"e1","opening_amount":"25","opening_date":"2026-12-01","count_early_as_overtime":true}',
+		}
+
+		expect(upgradeBackupRow(current, '2027-02-17')).toBe(current)
+	})
+})
+
+describe('backups from before 0008_invoice_print_format', () => {
+	it('still accepts the pre-print-format fingerprint', () => {
 		expect(isRestorableFingerprint(BEFORE_PRINT_FORMAT_FINGERPRINT)).toBe(true)
 		expect(isRestorableFingerprint('0000000000000000')).toBe(false)
 	})

@@ -179,6 +179,9 @@ quota.
 ### RA-BUG-7 — No automated tests (Medium)
 
 **Problem:** No tests for intent, tools, SEE gates, chat validation, or watch.
+_Partly done 2026-12-11: `src/test/reportTools.pg.test.ts` runs `topCustomersByOutstanding` on Postgres, the
+query behind the watch's outstanding section (watch had failed in prod with `filterQuery: unsupported field "remainingAmount" on invoices`, a
+leftover Mongo filter; fixed in `loadOutstandingSales`)._
 
 **How to fix:** Small assert-style tests: `classifyRivoIntent`,
 `canRunReportTool` unauthorized, chat rejects empty/non-user last message,

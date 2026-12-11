@@ -226,6 +226,10 @@ export const employees = store.table(
 			.default(sql`'{}'`),
 		workStart: text(),
 		workEnd: text(),
+		// Balance before openingDate, in the salary currency (docs/backlog/employees.md).
+		openingAmount: numeric().notNull().default('0'),
+		openingDate: date({ mode: 'string' }).notNull(),
+		countEarlyAsOvertime: boolean().notNull().default(false),
 	},
 	t => [uniqueIndex().on(t.tenantId, t.employeeId)],
 )
@@ -250,23 +254,23 @@ export const employeeSalaries = store.table(
 	],
 )
 
-export const employeePayouts = store.table(
-	'employee_payouts',
+/** One row per employee per business day. Schedule fields are snapshots taken when the day is saved. */
+export const employeeAttendance = store.table(
+	'employee_attendance',
 	{
 		...tenantCol,
 		employeeId: text().notNull(),
-		payoutId: text().notNull(),
-		position: integer().notNull(),
 		date: date({ mode: 'string' }).notNull(),
-		amount: numeric().notNull(),
-		currencyId: text().notNull(),
-		currencyName: text().notNull(),
-		note: text(),
+		clockIn: text(),
+		clockOut: text(),
+		isWorked: boolean().notNull().default(false),
+		leaveReason: text(),
+		scheduledStart: text(),
+		scheduledEnd: text(),
+		countEarlyAsOvertime: boolean().notNull().default(false),
+		...timestamps,
 	},
-	t => [
-		primaryKey({ columns: [t.tenantId, t.payoutId] }),
-		index().on(t.tenantId, t.employeeId),
-	],
+	t => [primaryKey({ columns: [t.tenantId, t.employeeId, t.date] })],
 )
 
 // ---------- catalog + stock ----------
@@ -649,6 +653,8 @@ export const dailyActions = store.table(
 		currencyId: text(),
 		currencyName: text(),
 		exchangeRateToPrimary: numeric(),
+		// EMPLOYEE_COST only: settings rate of the employee's salary currency, snapshot at create.
+		salaryRateToPrimary: numeric(),
 		cashAccountType: text(),
 		unitId: text(),
 		unitName: text(),

@@ -74,4 +74,8 @@ changed offline stays the local rate until it is pushed. The full download alrea
 - [ ] In the next Render log: no 14-min rhythm; `GET /api/data/sync/bootstrap` only on entering offline mode or Sync,
       logins show `GET /api/data/sync/changes` instead. Expect one extra bootstrap per offline device right after the
       deploy (no stored `warehouseScopeKey` yet), then none until a user's warehouses change.
+      _Render log 2026-12-05 23:02 → 12-07 18:37: **0** `sync/bootstrap` calls (no 14-min rhythm) ✓, but also
+      **0** `sync/changes` calls across 34 logins, so the login pull is not confirmed. Check before deleting: is any
+      tenant still offline-capable (oneDollar was the one downloading on 11-29), and did the web deploy with this
+      fix go live? Then log in once as an offline-capable user and look for `GET /api/data/sync/changes`._
 - [ ] Ticket deleted.

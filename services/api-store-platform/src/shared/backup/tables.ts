@@ -1,7 +1,9 @@
 import { createHash } from 'crypto'
 import { getTableConfig, PgTable } from 'drizzle-orm/pg-core'
 
+import { config } from '../../config/config'
 import * as store from '../../db/schema/store'
+import { businessDayKey } from '../store-domain/businessDay'
 import type { BackupRow } from './archive'
 
 /** store table name → why it is NOT in a backup. Every other store table is backed up. */
@@ -17,6 +19,9 @@ export const EXCLUDED_TABLES: Record<string, string> = {
 	stock_count_lines:
 		'working count sheet; its stock result lives in inventories + stock_movings',
 }
+
+/** Tables dropped by a migration: older backups still hold their rows, a restore skips them. */
+export const RETIRED_TABLES = new Set(['employee_payouts'])
 
 export type BackupTable = { name: string; columns: string[] }
 
@@ -48,20 +53,57 @@ export const BACKUP_SCHEMA_FINGERPRINT = createHash('sha256')
 /** Backups taken before 0008_invoice_print_format (no invoice_settings.print_format). */
 export const BEFORE_PRINT_FORMAT_FINGERPRINT = '6675424062a55360'
 
+/**
+ * Backups taken before 0012_employee_balance_attendance + 0013_drop_employee_payouts
+ * (no employee opening fields, no attendance table, still employee_payouts). Hashed from the committed schema.
+ */
+export const BEFORE_EMPLOYEE_BALANCE_FINGERPRINT = '397485d01cc9e15f'
+
 export const isRestorableFingerprint = (fingerprint: string) =>
 	fingerprint === BACKUP_SCHEMA_FINGERPRINT ||
+	fingerprint === BEFORE_EMPLOYEE_BALANCE_FINGERPRINT ||
 	fingerprint === BEFORE_PRINT_FORMAT_FINGERPRINT
 
-/**
- * Fills NOT NULL columns added after an older backup was taken: the restore's
- * `json_populate_recordset` would insert null, and the column default does not apply.
- */
-export const upgradeBackupRow = (row: BackupRow): BackupRow => {
-	if (row.table !== 'invoice_settings') return row
+const firstDayOfBusinessMonth = (day: string) => `${day.slice(0, 7)}-01`
 
+const upgradeInvoiceSettingsRow = (row: BackupRow): BackupRow => {
 	const data = JSON.parse(row.json) as Record<string, unknown>
 
 	if (data.print_format != null) return row
 
 	return { ...row, json: JSON.stringify({ ...data, print_format: 'A4' }) }
+}
+
+/** Same values the 0012 migration gave existing employees: opening 0 from the current business month. */
+const upgradeEmployeeRow = (row: BackupRow, today: string): BackupRow => {
+	const data = JSON.parse(row.json) as Record<string, unknown>
+
+	if (data.opening_date != null) return row
+
+	return {
+		...row,
+		json: JSON.stringify({
+			...data,
+			opening_amount: data.opening_amount ?? 0,
+			opening_date: firstDayOfBusinessMonth(today),
+			count_early_as_overtime: data.count_early_as_overtime ?? false,
+		}),
+	}
+}
+
+/**
+ * Fills NOT NULL columns added after an older backup was taken: the restore's
+ * `json_populate_recordset` would insert null, and the column default does not apply.
+ */
+export const upgradeBackupRow = (row: BackupRow, today?: string): BackupRow => {
+	if (row.table === 'invoice_settings') return upgradeInvoiceSettingsRow(row)
+
+	if (row.table === 'employees') {
+		return upgradeEmployeeRow(
+			row,
+			today ?? businessDayKey(new Date(), config.businessTimeZone),
+		)
+	}
+
+	return row
 }

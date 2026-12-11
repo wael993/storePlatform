@@ -103,9 +103,22 @@ Redis TTL, paging the invoice lists ([INV-PAGE-1](later-tickets.md)).
 
 ## Done when
 
-- [ ] Step 1 deployed (Deploy log row in [perf-diagnostics.md](perf-diagnostics.md)): no `invoice_items` slow queries
-      under customers / suppliers / party-balances.
-- [ ] Step 2 deployed: currency-settings median < 300 ms for oneDollar, no `poolWaiting` from it.
-- [ ] Step 3 deployed: customers / suppliers median < 500 ms, party-balances < 1 s for oneDollar;
-      no `loopLagMax` > 1 s caused by them.
+Checked against the Render log 2026-12-05 23:02 → 12-07 18:37 UTC (oneDollar, 200 responses):
+
+- [x] Step 1 deployed: no `invoice_items` slow queries under customers / suppliers / party-balances (0 in the log).
+- [x] Step 2 deployed: currency-settings median **264 ms** (p90 1.0 s; was 2.8 s). `poolWaiting` on 8 of 124 calls,
+      all in page-load bursts, not caused by it.
+- [ ] Step 3 deployed: customers median **238 ms**, suppliers **232 ms** ✓ (were 4.0 / 4.6 s).
+      **party-balances median 2.0 s, p90 2.6 s — misses < 1 s** (was 13.3 s). `loopLagMax` > 1 s still happens
+      (21 minutes > 2 s, worst 3.8 s); 12 of party-balances' 14 calls ran in one of those 21 minutes, so not ✓ yet
+      (see [perf-diagnostics.md → Second window](perf-diagnostics.md)).
 - [ ] Numbers checked against the step-0 snapshot on staging; this ticket deleted.
+
+## Open: the SQL totals are slow on prod
+
+`dashboard/party-balances` spends its time in `sumPartyInvoiceTotals` (`db/repos/invoices.ts`): the
+`select "store"."invoices"."customer_id" as party_id, sum(chosen.amount) … join lateral (…)` query took
+1.3–2.8 s on prod with `poolWaiting=0`, against 0.04 s in the local 10,000-invoice benchmark. So it is the plan,
+not the pool. Next: run `explain (analyze, buffers)` of that query for oneDollar on prod (read-only) and check
+the indexes the lateral join needs (`invoice_currency_amounts (invoice_row_id)`, `invoices (tenant_id, status)`).
+customers / suppliers run the same function and are fast at the median, so compare their plans too.

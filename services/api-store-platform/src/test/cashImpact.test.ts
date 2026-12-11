@@ -175,19 +175,29 @@ describe('cashImpact', () => {
 
 		expect(
 			desiredPostsForDailyAction({
-				entryType: DailyActionType.EMPLOYEE_COST,
-				amount: 4,
-				currencyId: 'usd',
-			}),
-		).toEqual([])
-
-		expect(
-			desiredPostsForDailyAction({
 				entryType: DailyActionType.OTHER_COST,
 				amount: 2,
 				currencyId: 'usd',
 			}),
 		).toEqual([])
+	})
+
+	it('posts an employee payout like an expense, in the currency handed over, on the chosen account', () => {
+		expect(
+			desiredPostsForDailyAction({
+				entryType: DailyActionType.EMPLOYEE_COST,
+				amount: 4,
+				currencyId: 'usd',
+				accountType: CASH_ACCOUNT_TYPES.CASH_RESERVE,
+			}),
+		).toEqual([
+			{
+				accountType: CASH_ACCOUNT_TYPES.CASH_RESERVE,
+				currencyId: 'usd',
+				amount: -4,
+				movementType: CASH_MOVEMENT_TYPES.EXPENSE,
+			},
+		])
 	})
 
 	it('posts receipt/payment/expense to the selected cash account', () => {

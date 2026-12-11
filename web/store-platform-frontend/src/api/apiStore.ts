@@ -32,9 +32,10 @@ import { RootState } from '../store/store'
 import { LabelLayout, LabelTemplate } from '../shared/labelTemplate'
 import {
 	Employee,
-	EmployeePayout,
+	AttendanceDay,
 	EmploymentType,
 	SalaryType,
+	TeamAttendanceDay,
 	Weekday,
 } from '../shared/employee'
 import {
@@ -522,6 +523,8 @@ export interface DailyActionFiltersQueryParams {
 	customer?: string[]
 	/** expense type ids, plus the internal codes older entries stored instead */
 	expense?: string[]
+	/** employee ids: an employee's payouts */
+	employee?: string[]
 	invoiceDateFrom?: string
 	invoiceDateTo?: string
 }
@@ -867,6 +870,8 @@ export interface AddDailyActionRequestBody {
 	expenseName?: string
 	currencyId: string
 	currencyName: string
+	/** EMPLOYEE_COST in another currency: the salary currency's rate now, kept when an offline entry syncs */
+	salaryRateToPrimary?: number
 	cashAccountType?: string
 	unitId?: string
 	unitName?: string
@@ -950,6 +955,7 @@ const buildDailyActionFilterQueryParams = (
 	setArrayParam('supplier', filters.supplier)
 	setArrayParam('customer', filters.customer)
 	setArrayParam('expense', filters.expense)
+	setArrayParam('employee', filters.employee)
 
 	return params
 }
@@ -1856,6 +1862,14 @@ const getQuery = (
 				startDate: string
 				phone?: string
 				address?: string
+				workStart?: string
+				workEnd?: string
+				salary: {
+					type: SalaryType | string
+					amount: number
+					currencyId: string
+					overtimeRate?: number
+				}
 			}
 		>({
 			query: body => ({ url: 'employees', method: 'POST', body }),
@@ -1876,6 +1890,8 @@ const getQuery = (
 					workingDays: Weekday[] | string[]
 					workStart: string
 					workEnd: string
+					openingAmount: number
+					countEarlyAsOvertime: boolean
 				}>
 			}
 		>({
@@ -1906,44 +1922,67 @@ const getQuery = (
 			}),
 			invalidatesTags: ['employees', 'employee'],
 		}),
-		addEmployeePayout: builder.mutation<
-			Employee,
-			{
-				employeeId: string
-				body: Omit<EmployeePayout, 'payoutId' | 'currencyName'>
-			}
+		getEmployeeAttendance: builder.query<
+			AttendanceDay[],
+			{ employeeId: string; month: string }
 		>({
-			query: ({ employeeId, body }) => ({
-				url: `employees/${employeeId}/payouts`,
+			query: ({ employeeId, month }) => ({
+				url: `employees/${employeeId}/attendance`,
+				method: 'GET',
+				params: { month },
+			}),
+			transformResponse: (response: { data: AttendanceDay[] }) => response.data,
+			providesTags: ['employee-attendance'],
+		}),
+		getTeamAttendance: builder.query<TeamAttendanceDay[], string>({
+			query: month => ({
+				url: 'employees/attendance',
+				method: 'GET',
+				params: { month },
+			}),
+			transformResponse: (response: { data: TeamAttendanceDay[] }) =>
+				response.data,
+			providesTags: ['employee-attendance'],
+		}),
+		markAllEmployeesPresent: builder.mutation<
+			{ data: TeamAttendanceDay[] },
+			string
+		>({
+			query: date => ({
+				url: `employees/attendance/${date}/all-present`,
 				method: 'POST',
-				body,
 			}),
-			invalidatesTags: ['employees', 'employee'],
+			invalidatesTags: ['employee-attendance', 'employees', 'employee'],
 		}),
-		updateEmployeePayout: builder.mutation<
-			Employee,
+		saveEmployeeAttendanceDay: builder.mutation<
+			AttendanceDay,
 			{
 				employeeId: string
-				payoutId: string
-				body: Omit<EmployeePayout, 'payoutId' | 'currencyName'>
+				date: string
+				body: {
+					clockIn?: string
+					clockOut?: string
+					isWorked?: boolean
+					leaveReason?: string
+				}
 			}
 		>({
-			query: ({ employeeId, payoutId, body }) => ({
-				url: `employees/${employeeId}/payouts/${payoutId}`,
-				method: 'PATCH',
+			query: ({ employeeId, date, body }) => ({
+				url: `employees/${employeeId}/attendance/${date}`,
+				method: 'PUT',
 				body,
 			}),
-			invalidatesTags: ['employees', 'employee'],
+			invalidatesTags: ['employee-attendance', 'employees', 'employee'],
 		}),
-		deleteEmployeePayout: builder.mutation<
-			Employee,
-			{ employeeId: string; payoutId: string }
+		deleteEmployeeAttendanceDay: builder.mutation<
+			{ deleted: true },
+			{ employeeId: string; date: string }
 		>({
-			query: ({ employeeId, payoutId }) => ({
-				url: `employees/${employeeId}/payouts/${payoutId}`,
+			query: ({ employeeId, date }) => ({
+				url: `employees/${employeeId}/attendance/${date}`,
 				method: 'DELETE',
 			}),
-			invalidatesTags: ['employees', 'employee'],
+			invalidatesTags: ['employee-attendance', 'employees', 'employee'],
 		}),
 
 		createPartner: builder.mutation<
@@ -2496,6 +2535,8 @@ const getQuery = (
 				'selling-invoices',
 				'buying-invoices',
 				'cash-accounts',
+				'employees',
+				'employee',
 			],
 		}),
 
@@ -2522,6 +2563,8 @@ const getQuery = (
 				'selling-invoices',
 				'buying-invoices',
 				'cash-accounts',
+				'employees',
+				'employee',
 			],
 		}),
 
@@ -2542,6 +2585,8 @@ const getQuery = (
 				'selling-invoices',
 				'buying-invoices',
 				'cash-accounts',
+				'employees',
+				'employee',
 			],
 		}),
 
@@ -3538,9 +3583,11 @@ export const {
 	useCreateEmployeeMutation,
 	useUpdateEmployeeMutation,
 	useAddEmployeeSalaryMutation,
-	useAddEmployeePayoutMutation,
-	useUpdateEmployeePayoutMutation,
-	useDeleteEmployeePayoutMutation,
+	useGetEmployeeAttendanceQuery,
+	useGetTeamAttendanceQuery,
+	useMarkAllEmployeesPresentMutation,
+	useSaveEmployeeAttendanceDayMutation,
+	useDeleteEmployeeAttendanceDayMutation,
 	useCreatePartnerMutation,
 	useDeletePartnerMutation,
 	useBulkDeletePartnersMutation,

@@ -262,13 +262,6 @@ const INVERSE: Record<string, Inverse> = {
 				true,
 			)
 
-			setList(
-				doc,
-				'payouts',
-				childDocs(t.employeePayouts, children.get(t.employeePayouts), mine),
-				true,
-			)
-
 			return doc
 		},
 	},
@@ -385,7 +378,6 @@ const CHILD_LINKS = new Map<
 				link: 'employeeId',
 				parentKey: 'employeeId',
 			},
-			{ table: t.employeePayouts, link: 'employeeId', parentKey: 'employeeId' },
 		],
 	],
 	[

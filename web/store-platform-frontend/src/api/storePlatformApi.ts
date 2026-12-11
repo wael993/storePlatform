@@ -64,6 +64,7 @@ export type TagType =
 	| 'frontend-resources'
 	| 'employees'
 	| 'employee'
+	| 'employee-attendance'
 	| 'subscription'
 	| 'renewal-requests'
 	| 'subscription-payment'
@@ -112,6 +113,7 @@ const tagTypes: TagType[] = [
 	'frontend-resources',
 	'employees',
 	'employee',
+	'employee-attendance',
 	'subscription',
 	'renewal-requests',
 	'subscription-payment',

@@ -6,7 +6,10 @@ import {
 	FormLabel,
 	Heading,
 	HStack,
+	Icon,
 	Input,
+	InputGroup,
+	InputLeftElement,
 	Modal,
 	ModalBody,
 	ModalCloseButton,
@@ -16,36 +19,43 @@ import {
 	ModalOverlay,
 	Select,
 	Spinner,
-	Table,
-	Tbody,
-	Td,
+	Tab,
 	Text,
-	Th,
-	Thead,
-	Tr,
+	TabList,
+	Tabs,
 	useDisclosure,
+	VStack,
 } from '@chakra-ui/react'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import { AddSquareIcon } from '../icons/AddSquare'
 import CustomBreadcrumb from '../CustomBreadcrumb'
+import EmptyState from '../common/EmptyState'
+import { AsSearchIcon } from '../../icons/Search'
 import {
 	useCreateEmployeeMutation,
+	useGetCurrencySettingsQuery,
 	useGetEmployeesQuery,
 } from '../../api/apiStore'
 import { BreadCrumbItem } from '../../shared/globalEnums'
 import { buildRoutePath, generateBreadcrumbs } from '../../shared/routes'
 import {
+	defaultSalaryType,
 	EMPLOYMENT_TYPES,
-	Employee,
+	EmploymentType,
 	isTerminated,
-	todayCalendarDate,
+	SALARY_TYPES,
+	SalaryType,
+	todayBusinessDay,
 } from '../../shared/employee'
+import { getTranslatedApiErrorMessage } from '../../offline/getApiErrorMessage'
 import { hoverFocusActiveButtonStyles } from '../../theme/styles'
-import { compareLanguage, formatNumber } from '../../shared/utils'
+import { compareLanguage } from '../../shared/utils'
 import { useSee } from '../../shared/hooks/useSee'
 import { SEE } from '../../shared/seeFlags'
+import EmployeeList from './EmployeeList'
+import TeamAttendance from './TeamAttendance'
 
 const styles = {
 	wrapper: { width: '100%', flexDir: 'column', paddingBottom: '1rem' },
@@ -54,15 +64,38 @@ const styles = {
 		fontSize: '1.5rem',
 		fontWeight: 700,
 		marginTop: '0.4rem',
+		overflow: 'hidden',
+		textOverflow: 'ellipsis',
+		display: 'block',
+		whiteSpace: 'nowrap',
 		paddingX: '1rem',
 	},
 	addButton: { ...hoverFocusActiveButtonStyles, gap: '0.25rem' },
-	tab: {
-		borderRadius: 0,
-		fontWeight: 700,
-		fontSize: '0.875rem',
+	addButtonText: { fontSize: '0.875rem', fontWeight: 700, color: '#1E1E1E' },
+	search: {
+		borderRadius: 'lg',
+		bg: 'gray.50',
+		border: '1px solid',
+		borderColor: '#EAEAEA',
+		pl: 10,
+	},
+	divider: {
+		borderBottom: '1px solid #EAEAEA',
+		marginTop: '1px',
+		marginRight: { base: '0', md: '0.5rem' },
+	},
+	selectIcon: {
+		'& + div': {
+			left: '0.75rem',
+			right: 'auto',
+		},
 	},
 } satisfies StylesObject
+
+const PAGE_TABS = ['current', 'terminated', 'attendance'] as const
+type PageTab = (typeof PAGE_TABS)[number]
+
+type CurrencyOption = { currencyId: string; name: string }
 
 const EmployeesPage = () => {
 	const { t, i18n } = useTranslation()
@@ -74,14 +107,35 @@ const EmployeesPage = () => {
 	const { data: employees = [], isLoading } = useGetEmployeesQuery()
 	const [createEmployee, { isLoading: isCreating }] =
 		useCreateEmployeeMutation()
-	const [tab, setTab] = useState<'current' | 'terminated'>('current')
+	const { data: currencySettings } = useGetCurrencySettingsQuery(undefined, {
+		skip: !isOpen,
+	})
+	const [tab, setTab] = useState<PageTab>('current')
 	const [search, setSearch] = useState('')
 	const [name, setName] = useState('')
-	const [employmentType, setEmploymentType] = useState('full_time')
-	const [startDate, setStartDate] = useState(todayCalendarDate())
+	const [employmentType, setEmploymentType] =
+		useState<EmploymentType>('full_time')
+	const [startDate, setStartDate] = useState(todayBusinessDay())
 	const [phone, setPhone] = useState('')
 	const [address, setAddress] = useState('')
+	const [salaryType, setSalaryType] = useState<SalaryType>('monthly')
+	const [salaryAmount, setSalaryAmount] = useState('')
+	const [salaryCurrencyId, setSalaryCurrencyId] = useState('')
+	const [overtimeRate, setOvertimeRate] = useState('')
+	const [workStart, setWorkStart] = useState('')
+	const [workEnd, setWorkEnd] = useState('')
 	const [error, setError] = useState('')
+
+	const currencies = useMemo(
+		() =>
+			[
+				currencySettings?.primaryCurrency,
+				...(currencySettings?.secondaryCurrencies ?? []),
+			].filter(Boolean) as CurrencyOption[],
+		[currencySettings],
+	)
+	const selectedCurrencyId = salaryCurrencyId || currencies[0]?.currencyId || ''
+	const isHourly = salaryType === 'hourly'
 
 	const rows = useMemo(() => {
 		const needle = search.trim().toLowerCase()
@@ -89,8 +143,8 @@ const EmployeesPage = () => {
 			const onTerminatedTab = tab === 'terminated'
 			if (isTerminated(employee) !== onTerminatedTab) return false
 			if (!needle) return true
-			return [employee.name, employee.phone ?? '', employee.employeeId].some(
-				value => value.toLowerCase().includes(needle),
+			return [employee.name, employee.phone ?? ''].some(value =>
+				value.toLowerCase().includes(needle),
 			)
 		})
 		if (tab === 'terminated') {
@@ -104,10 +158,21 @@ const EmployeesPage = () => {
 	const resetModal = () => {
 		setName('')
 		setEmploymentType('full_time')
-		setStartDate(todayCalendarDate())
+		setStartDate(todayBusinessDay())
 		setPhone('')
 		setAddress('')
+		setSalaryType('monthly')
+		setSalaryAmount('')
+		setSalaryCurrencyId('')
+		setOvertimeRate('')
+		setWorkStart('')
+		setWorkEnd('')
 		setError('')
+	}
+
+	const closeModal = () => {
+		resetModal()
+		onClose()
 	}
 
 	const handleCreate = async () => {
@@ -119,20 +184,29 @@ const EmployeesPage = () => {
 				startDate,
 				phone: phone || undefined,
 				address: address || undefined,
+				workStart: isHourly ? workStart.slice(0, 5) : undefined,
+				workEnd: isHourly ? workEnd.slice(0, 5) : undefined,
+				salary: {
+					type: salaryType,
+					amount: Number(salaryAmount),
+					currencyId: selectedCurrencyId,
+					overtimeRate:
+						isHourly && overtimeRate !== '' ? Number(overtimeRate) : undefined,
+				},
 			}).unwrap()
-			resetModal()
-			onClose()
+			closeModal()
 			navigate(buildRoutePath.employeeById(created.employeeId))
 		} catch (err) {
-			const failed = err as { data?: { message?: string } }
-			setError(failed?.data?.message || t('employees.saveFailed'))
+			setError(getTranslatedApiErrorMessage(err, t, t('employees.saveFailed')))
 		}
 	}
 
-	const salaryLabel = (employee: Employee) => {
-		if (!employee.currentSalary) return '—'
-		return `${formatNumber(employee.currentSalary.amount) ?? employee.currentSalary.amount} ${employee.currentSalary.currencyName}`
-	}
+	const isCreateDisabled =
+		!name.trim() ||
+		!startDate ||
+		!(Number(salaryAmount) > 0) ||
+		!selectedCurrencyId ||
+		(isHourly && (!workStart || !workEnd))
 
 	return (
 		<Flex sx={styles.wrapper}>
@@ -144,9 +218,9 @@ const EmployeesPage = () => {
 			</Flex>
 			<HStack
 				justify="space-between"
-				mb={{ base: '1.5rem', md: '2rem' }}
-				flexWrap="wrap"
-				gap={3}
+				mb={{ base: '1.5rem', md: '4rem' }}
+				flexWrap={{ base: 'wrap', md: 'nowrap' }}
+				gap={{ base: 3, md: 0 }}
 			>
 				<Heading sx={styles.title} variant="h5">
 					{t('components.pageHeaders.employees')}
@@ -158,77 +232,57 @@ const EmployeesPage = () => {
 						sx={styles.addButton}
 						variant="ghost"
 					>
-						<Text fontSize="0.875rem" fontWeight={700} color="#1E1E1E">
-							{t('employees.add')}
-						</Text>
+						<Text sx={styles.addButtonText}>{t('employees.add')}</Text>
 					</Button>
 				)}
 			</HStack>
-			<HStack px="1rem" mb={4} flexWrap="wrap" gap={3}>
-				<Button
-					sx={styles.tab}
-					variant={tab === 'current' ? 'solid' : 'outline'}
-					onClick={() => setTab('current')}
-				>
-					{t('employees.currentTab')}
-				</Button>
-				<Button
-					sx={styles.tab}
-					variant={tab === 'terminated' ? 'solid' : 'outline'}
-					onClick={() => setTab('terminated')}
-				>
-					{t('employees.terminatedTab')}
-				</Button>
-				<Input
-					maxW="18rem"
-					value={search}
-					onChange={event => setSearch(event.target.value)}
-					placeholder={t('employees.search')}
-				/>
-			</HStack>
 			{isLoading && <Spinner ml="1rem" />}
-			<Box px="1rem" overflowX="auto">
-				<Table size="sm">
-					<Thead>
-						<Tr>
-							<Th>{t('employees.name')}</Th>
-							<Th>{t('employees.employmentType')}</Th>
-							<Th>{t('employees.status')}</Th>
-							<Th>{t('employees.startDate')}</Th>
-							<Th>{t('employees.currentSalary')}</Th>
-						</Tr>
-					</Thead>
-					<Tbody>
-						{rows.map(employee => (
-							<Tr
-								key={employee.employeeId}
-								cursor="pointer"
-								onClick={() =>
-									navigate(buildRoutePath.employeeById(employee.employeeId))
-								}
-							>
-								<Td>{employee.name}</Td>
-								<Td>{t(`employees.types.${employee.employmentType}`)}</Td>
-								<Td>{t(`employees.statuses.${employee.status}`)}</Td>
-								<Td>{employee.startDate}</Td>
-								<Td>{salaryLabel(employee)}</Td>
-							</Tr>
-						))}
-					</Tbody>
-				</Table>
-				{!isLoading && rows.length === 0 && (
-					<Text mt={4} color="gray.500">
-						{t('employees.empty')}
-					</Text>
+			<Box sx={styles.divider} />
+			<VStack w="100%" p={0} align="stretch">
+				<Tabs
+					size="sm"
+					index={PAGE_TABS.indexOf(tab)}
+					onChange={index => setTab(PAGE_TABS[index])}
+					paddingX="1rem"
+					mb={2}
+				>
+					<TabList>
+						<Tab>{t('employees.currentTab')}</Tab>
+						<Tab>{t('employees.terminatedTab')}</Tab>
+						<Tab>{t('employees.tabs.attendance')}</Tab>
+					</TabList>
+				</Tabs>
+				{tab === 'attendance' ? (
+					<TeamAttendance employees={employees} />
+				) : (
+					<>
+						<Box px={4} mb={3} maxW={{ base: '100%', md: '21rem' }}>
+							<InputGroup size="sm">
+								<InputLeftElement pointerEvents="none">
+									<Icon as={AsSearchIcon} color="#929494" boxSize={5} />
+								</InputLeftElement>
+								<Input
+									sx={styles.search}
+									value={search}
+									onChange={event => setSearch(event.target.value)}
+									placeholder={t('employees.search')}
+									autoComplete="off"
+									spellCheck={false}
+								/>
+							</InputGroup>
+						</Box>
+						{!isLoading && rows.length === 0 ? (
+							<EmptyState
+								title={t('common.emptyStateTitle')}
+								description={t('employees.empty')}
+							/>
+						) : (
+							<EmployeeList employees={rows} isLoading={isLoading} />
+						)}
+					</>
 				)}
-			</Box>
-			<Modal
-				isOpen={isOpen}
-				onClose={() => {
-					resetModal()
-					onClose()
-				}}
-			>
+			</VStack>
+			<Modal isOpen={isOpen} onClose={closeModal}>
 				<ModalOverlay />
 				<ModalContent>
 					<ModalHeader>{t('employees.add')}</ModalHeader>
@@ -250,14 +304,13 @@ const EmployeesPage = () => {
 						<FormControl mb={3} isRequired>
 							<FormLabel>{t('employees.employmentType')}</FormLabel>
 							<Select
-								sx={{
-									'& + div': {
-										left: '0.75rem',
-										right: 'auto',
-									},
-								}}
+								sx={styles.selectIcon}
 								value={employmentType}
-								onChange={event => setEmploymentType(event.target.value)}
+								onChange={event => {
+									const nextType = event.target.value as EmploymentType
+									setEmploymentType(nextType)
+									setSalaryType(defaultSalaryType(nextType))
+								}}
 							>
 								{EMPLOYMENT_TYPES.map(type => (
 									<option key={type} value={type}>
@@ -288,6 +341,93 @@ const EmployeesPage = () => {
 								onChange={event => setAddress(event.target.value)}
 							/>
 						</FormControl>
+						<Text fontWeight={700} mt={4} mb={2}>
+							{t('employees.currentSalary')}
+						</Text>
+						<HStack mb={3} align="flex-end">
+							<FormControl isRequired>
+								<FormLabel>{t('employees.salaryType')}</FormLabel>
+								<Select
+									sx={styles.selectIcon}
+									value={salaryType}
+									onChange={event =>
+										setSalaryType(event.target.value as SalaryType)
+									}
+								>
+									{SALARY_TYPES.map(type => (
+										<option key={type} value={type}>
+											{t(`employees.salaryTypes.${type}`)}
+										</option>
+									))}
+								</Select>
+							</FormControl>
+							<FormControl isRequired>
+								<FormLabel>{t('employees.currency')}</FormLabel>
+								<Select
+									sx={styles.selectIcon}
+									value={selectedCurrencyId}
+									onChange={event => setSalaryCurrencyId(event.target.value)}
+								>
+									{currencies.map(currency => (
+										<option
+											key={currency.currencyId}
+											value={currency.currencyId}
+										>
+											{currency.name}
+										</option>
+									))}
+								</Select>
+							</FormControl>
+						</HStack>
+						<HStack mb={3} align="flex-end">
+							<FormControl isRequired>
+								<FormLabel>
+									{isHourly
+										? t('employees.amountPerHour')
+										: t('employees.amountPerMonth')}
+								</FormLabel>
+								<Input
+									type="number"
+									min={0}
+									value={salaryAmount}
+									onChange={event => setSalaryAmount(event.target.value)}
+								/>
+							</FormControl>
+							{isHourly && (
+								<FormControl>
+									<FormLabel>{t('employees.overtimeRate')}</FormLabel>
+									<Input
+										type="number"
+										min={0}
+										value={overtimeRate}
+										onChange={event => setOvertimeRate(event.target.value)}
+									/>
+								</FormControl>
+							)}
+						</HStack>
+						{isHourly && (
+							<HStack mb={3}>
+								<FormControl isRequired>
+									<FormLabel>{t('employees.workStart')}</FormLabel>
+									<Input
+										type="time"
+										value={workStart}
+										onChange={event => setWorkStart(event.target.value)}
+									/>
+								</FormControl>
+								<FormControl isRequired>
+									<FormLabel>{t('employees.workEnd')}</FormLabel>
+									<Input
+										type="time"
+										value={workEnd}
+										onChange={event => setWorkEnd(event.target.value)}
+									/>
+								</FormControl>
+							</HStack>
+						)}
+						<Text fontSize="sm" color="gray.500" mb={3}>
+							{t('employees.salaryCurrencyFixedHint')}
+						</Text>
 						{error && (
 							<Text color="red.500" fontSize="sm">
 								{error}
@@ -295,19 +435,13 @@ const EmployeesPage = () => {
 						)}
 					</ModalBody>
 					<ModalFooter>
-						<Button
-							mr={3}
-							onClick={() => {
-								resetModal()
-								onClose()
-							}}
-						>
+						<Button mr={3} onClick={closeModal}>
 							{t('common.cancel')}
 						</Button>
 						<Button
 							colorScheme="blue"
 							isLoading={isCreating}
-							isDisabled={!name.trim() || !startDate}
+							isDisabled={isCreateDisabled}
 							onClick={handleCreate}
 						>
 							{t('common.save')}

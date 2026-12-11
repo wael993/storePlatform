@@ -117,6 +117,29 @@ export default class EmployeeRoutes {
 				})),
 			)
 
+		// Team routes before `/employees/:id`, or Express would read "attendance" as an id
+		app.route(`${this.baseRoute}/employees/attendance`).get(
+			...guard,
+			this.send(async (request, requestContext) => ({
+				status: 200,
+				body: await this.employeeController.getTeamAttendance(
+					request.query.month,
+					requestContext,
+				),
+			})),
+		)
+
+		app.route(`${this.baseRoute}/employees/attendance/:date/all-present`).post(
+			...guard,
+			this.send(async (request, requestContext) => ({
+				status: 200,
+				body: await this.employeeController.markAllPresent(
+					request.params.date,
+					requestContext,
+				),
+			})),
+		)
+
 		app
 			.route(`${this.baseRoute}/employees/:id`)
 			.get(
@@ -153,27 +176,27 @@ export default class EmployeeRoutes {
 			})),
 		)
 
-		app.route(`${this.baseRoute}/employees/:id/payouts`).post(
+		app.route(`${this.baseRoute}/employees/:id/attendance`).get(
 			...guard,
 			this.send(async (request, requestContext) => ({
-				status: 201,
-				body: await this.employeeController.postPayout(
+				status: 200,
+				body: await this.employeeController.getAttendance(
 					request.params.id,
+					request.query.month,
 					requestContext,
-					request.body,
 				),
 			})),
 		)
 
 		app
-			.route(`${this.baseRoute}/employees/:id/payouts/:payoutId`)
-			.patch(
+			.route(`${this.baseRoute}/employees/:id/attendance/:date`)
+			.put(
 				...guard,
 				this.send(async (request, requestContext) => ({
 					status: 200,
-					body: await this.employeeController.patchPayout(
+					body: await this.employeeController.putAttendanceDay(
 						request.params.id,
-						request.params.payoutId,
+						request.params.date,
 						requestContext,
 						request.body,
 					),
@@ -183,9 +206,9 @@ export default class EmployeeRoutes {
 				...guard,
 				this.send(async (request, requestContext) => ({
 					status: 200,
-					body: await this.employeeController.deletePayout(
+					body: await this.employeeController.deleteAttendanceDay(
 						request.params.id,
-						request.params.payoutId,
+						request.params.date,
 						requestContext,
 					),
 				})),

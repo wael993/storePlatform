@@ -182,7 +182,10 @@ const PartyActivityTable = ({
 	const canSetContractCost = party === 'project' && canSee(SEE.projectsAdd)
 	// an expense type's entries: a read-only list with no invoices, no balance and no create buttons
 	const isExpenseType = party === 'expense'
-	const columnCount = isExpenseType ? 9 : 10
+	// an employee's payouts: EMPLOYEE_COST entries only, with one "Add payout" button
+	const isEmployee = party === 'employee'
+	const isEntriesOnly = isExpenseType || isEmployee
+	const columnCount = isEntriesOnly ? 9 : 10
 	const [filter, setFilter] = useState<PartyActivityFilter>('all')
 	const [currentPage, setCurrentPage] = useState(1)
 	const [detailInvoiceId, setDetailInvoiceId] = useState<string | null>(null)
@@ -627,7 +630,9 @@ const PartyActivityTable = ({
 							<Text fontSize="lg" fontWeight={700} color="gray.900">
 								{isExpenseType
 									? t('expenseType.entries.title')
-									: t('components.customer.invoices')}
+									: isEmployee
+										? t('employees.payouts')
+										: t('components.customer.invoices')}
 							</Text>
 							<Badge
 								bg="#DBEAFE"
@@ -641,7 +646,21 @@ const PartyActivityTable = ({
 								{totalCount}
 							</Badge>
 						</HStack>
-						{!isExpenseType && (
+						{isEmployee && canAddEntry ? (
+							<Button
+								size="sm"
+								bg={PAGE_COLORS.primary}
+								color="white"
+								fontWeight={600}
+								_hover={{ bg: '#1D4ED8' }}
+								onClick={() => openCost('employee')}
+								isDisabled={!isOperational}
+								title={blockedTitle}
+							>
+								{t('employees.addPayout')}
+							</Button>
+						) : null}
+						{!isEntriesOnly && (
 							<HStack spacing={2} flexWrap="wrap" justify="flex-end">
 								{canAddBuying && party !== 'project' ? (
 									<Button
@@ -803,7 +822,7 @@ const PartyActivityTable = ({
 							</HStack>
 						)}
 					</Flex>
-					{!isExpenseType && (
+					{!isEntriesOnly && (
 						<Flex gap={2} flexWrap="wrap">
 							{FILTERS.map(tab => {
 								const isActive = filter === tab
@@ -883,7 +902,7 @@ const PartyActivityTable = ({
 										<Th isNumeric whiteSpace="nowrap">
 											{t('components.sellingInvoices.columns.due')}
 										</Th>
-										{!isExpenseType && (
+										{!isEntriesOnly && (
 											<Th isNumeric whiteSpace="nowrap">
 												{t('components.sellingInvoices.columns.balance')}
 											</Th>
@@ -908,7 +927,9 @@ const PartyActivityTable = ({
 												<Text color={PAGE_COLORS.muted}>
 													{isExpenseType
 														? t('expenseType.entries.empty')
-														: t('components.sellingInvoices.empty')}
+														: isEmployee
+															? t('employees.noPayouts')
+															: t('components.sellingInvoices.empty')}
 												</Text>
 											</Td>
 										</Tr>
@@ -994,7 +1015,7 @@ const PartyActivityTable = ({
 														<Td isNumeric color={PAGE_COLORS.muted}>
 															—
 														</Td>
-														{!isExpenseType && (
+														{!isEntriesOnly && (
 															<Td
 																isNumeric
 																fontWeight={600}
@@ -1269,6 +1290,11 @@ const PartyActivityTable = ({
 					entryMode === 'create' && party === 'project' ? partyId : undefined
 				}
 				costKind={entryMode === 'create' ? costKind : undefined}
+				lockedEmployee={
+					entryMode === 'create' && isEmployee
+						? { employeeId: partyId, name: partyName }
+						: undefined
+				}
 				customers={customers}
 				suppliers={suppliers}
 			/>

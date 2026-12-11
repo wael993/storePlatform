@@ -370,20 +370,12 @@ export const SPECS: Spec[] = [
 		model: 'Employee',
 		table: t.employees,
 		scope: 'tenant',
-		flatten: doc => without(doc, 'salaries', 'payouts'),
+		flatten: doc => without(doc, 'salaries'),
 		children: doc => [
 			{
 				table: t.employeeSalaries,
 				docs: list(doc.salaries).map(s => ({
 					...s,
-					employeeId: doc.employeeId,
-				})),
-				parent: doc,
-			},
-			{
-				table: t.employeePayouts,
-				docs: list(doc.payouts).map(p => ({
-					...p,
 					employeeId: doc.employeeId,
 				})),
 				parent: doc,

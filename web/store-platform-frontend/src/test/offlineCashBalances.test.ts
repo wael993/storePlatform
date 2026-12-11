@@ -137,6 +137,23 @@ describe('offline cash balances', () => {
 		).toEqual([{ accountType: 'cash_reserve', currencyId: 'usd', amount: 10 }])
 	})
 
+	it('takes a pending employee payout off the chosen account in the currency handed over', () => {
+		expect(
+			cashPostsFromPendingCreate(
+				'dailyAction',
+				{
+					warehouseId: 'w1',
+					entryType: 'EMPLOYEE_COST',
+					employeeId: 'e1',
+					cashAccountType: 'daily_cash',
+					singleUnitPrice: '4',
+					currencyId: 'usd',
+				},
+				rates,
+			),
+		).toEqual([{ accountType: 'daily_cash', currencyId: 'usd', amount: -4 }])
+	})
+
 	it('moves a pending exchange between currencies inside one account', () => {
 		const posts = cashPostsFromPendingCreate(
 			'cashExchange',

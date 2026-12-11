@@ -39,15 +39,6 @@ export interface EmployeeSalary {
 	overtimeRate?: number
 }
 
-export interface EmployeePayout {
-	payoutId: string
-	date: string
-	amount: number
-	currencyId: string
-	currencyName: string
-	note?: string
-}
-
 export interface IEmployee {
 	_id: string
 	tenantId: string
@@ -62,8 +53,12 @@ export interface IEmployee {
 	workingDays: Weekday[]
 	workStart?: string
 	workEnd?: string
+	/** Balance before `openingDate`, in the salary currency. Positive = we owe him. */
+	openingAmount: number
+	/** Business day `YYYY-MM-DD`; months before it are inside `openingAmount`. */
+	openingDate: string
+	countEarlyAsOvertime: boolean
 	salaries: EmployeeSalary[]
-	payouts: EmployeePayout[]
 	createdBy: {
 		_id: string
 		displayName: string
@@ -92,9 +87,17 @@ export type EmployeeDto = {
 	workingDays: Weekday[]
 	workStart?: string
 	workEnd?: string
+	openingAmount: number
+	openingDate: string
+	countEarlyAsOvertime: boolean
 	salaries: EmployeeSalary[]
-	payouts: EmployeePayout[]
 	currentSalary?: EmployeeSalary
+	/** Salary currency; null balance = no salary yet, or hourly with no recorded day. */
+	balance: number | null
+	balanceCurrencyId?: string
+	isHoursNotRecorded: boolean
+	/** A payout of his has no saved rates (broken data): no balance, instead of a wrong one. */
+	isBalanceUnavailable: boolean
 }
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
@@ -130,21 +133,24 @@ export const isCalendarDate = (value: unknown): value is string => {
 export const isClockTime = (value: unknown): value is string =>
 	typeof value === 'string' && TIME_RE.test(value)
 
-export const todayCalendarDate = (now = new Date()): string =>
-	now.toISOString().slice(0, 10)
-
+/** Salary row in effect on that day. Rows are in save order, so a later row on the same date (a correction) wins. */
 export const currentSalary = (
 	salaries: EmployeeSalary[],
-	onDate = todayCalendarDate(),
+	onDate: string,
 ): EmployeeSalary | undefined =>
-	[...salaries]
-		.filter(salary => salary.effectiveDate <= onDate)
-		.sort((left, right) =>
-			right.effectiveDate.localeCompare(left.effectiveDate),
-		)[0]
+	salaries.reduce<EmployeeSalary | undefined>(
+		(found, salary) =>
+			salary.effectiveDate <= onDate &&
+			(!found || salary.effectiveDate >= found.effectiveDate)
+				? salary
+				: found,
+		undefined,
+	)
 
-export const hasHourlyPay = (salaries: EmployeeSalary[]): boolean =>
-	currentSalary(salaries)?.type === 'hourly'
+export const hasHourlyPay = (
+	salaries: EmployeeSalary[],
+	today: string,
+): boolean => currentSalary(salaries, today)?.type === 'hourly'
 
 export const assertHourlySchedule = (
 	workStart?: string,
@@ -299,43 +305,14 @@ export const parseSalaryInput = (
 	}
 }
 
-export const parsePayoutInput = (
-	value: unknown,
-): Omit<EmployeePayout, 'payoutId' | 'currencyName'> => {
-	if (!value || typeof value !== 'object') {
-		throw new Error('Payout is required')
-	}
+export const resolveEmploymentDates = (params: {
+	status: EmployeeStatus
+	startDate: unknown
+	endDate: unknown
+	today: string
+}): { startDate: string; endDate?: string } => {
+	const { status, startDate, endDate, today } = params
 
-	const input = value as Record<string, unknown>
-	const amount = Number(input.amount)
-
-	if (!Number.isFinite(amount) || amount <= 0) {
-		throw new Error('Payout amount must be greater than 0')
-	}
-
-	const currencyId = parseOptionalText(input.currencyId)
-
-	if (!currencyId) {
-		throw new Error('Payout currency is required')
-	}
-
-	if (!isCalendarDate(input.date)) {
-		throw new Error('Payout date is required')
-	}
-
-	return {
-		date: input.date,
-		amount,
-		currencyId,
-		note: parseOptionalText(input.note),
-	}
-}
-
-export const resolveEmploymentDates = (
-	status: EmployeeStatus,
-	startDate: unknown,
-	endDate: unknown,
-): { startDate: string; endDate?: string } => {
 	if (!isCalendarDate(startDate)) {
 		throw new Error('Start date is required')
 	}
@@ -343,7 +320,7 @@ export const resolveEmploymentDates = (
 	if (status === 'terminated') {
 		const resolvedEnd =
 			endDate === undefined || endDate === null || endDate === ''
-				? todayCalendarDate()
+				? today
 				: endDate
 
 		if (!isCalendarDate(resolvedEnd)) {
@@ -370,7 +347,29 @@ export const resolveEmploymentDates = (
 	return { startDate, endDate: undefined }
 }
 
-export const toEmployeeDto = (employee: IEmployee): EmployeeDto => ({
+export const parseOpeningAmount = (value: unknown): number => {
+	const amount = Number(value)
+
+	if (value === '' || value === null || !Number.isFinite(amount)) {
+		throw new Error('Opening amount must be a number')
+	}
+
+	return amount
+}
+
+export const parseBoolean = (value: unknown, field: string): boolean => {
+	if (typeof value !== 'boolean') {
+		throw new Error(`${field} must be true or false`)
+	}
+
+	return value
+}
+
+export const toEmployeeDto = (
+	employee: IEmployee,
+	balance: EmployeeBalanceView,
+	today: string,
+): EmployeeDto => ({
 	employeeId: employee.employeeId,
 	name: employee.name,
 	phone: employee.phone,
@@ -382,10 +381,23 @@ export const toEmployeeDto = (employee: IEmployee): EmployeeDto => ({
 	workingDays: employee.workingDays,
 	workStart: employee.workStart,
 	workEnd: employee.workEnd,
+	openingAmount: Number(employee.openingAmount ?? 0),
+	openingDate: employee.openingDate,
+	countEarlyAsOvertime: Boolean(employee.countEarlyAsOvertime),
 	salaries: employee.salaries,
-	payouts: employee.payouts,
-	currentSalary: currentSalary(employee.salaries),
+	currentSalary: currentSalary(employee.salaries, today),
+	balance: balance.balance,
+	balanceCurrencyId: balance.currencyId,
+	isHoursNotRecorded: balance.isHoursNotRecorded,
+	isBalanceUnavailable: Boolean(balance.isBalanceUnavailable),
 })
+
+export type EmployeeBalanceView = {
+	balance: number | null
+	currencyId?: string
+	isHoursNotRecorded: boolean
+	isBalanceUnavailable?: boolean
+}
 
 const SalarySchema = new Schema(
 	{
@@ -396,18 +408,6 @@ const SalarySchema = new Schema(
 		currencyName: { type: String, required: true },
 		effectiveDate: { type: String, required: true },
 		overtimeRate: { type: Number },
-	},
-	{ _id: false },
-)
-
-const PayoutSchema = new Schema(
-	{
-		payoutId: { type: String, required: true },
-		date: { type: String, required: true },
-		amount: { type: Number, required: true },
-		currencyId: { type: String, required: true },
-		currencyName: { type: String, required: true },
-		note: { type: String },
 	},
 	{ _id: false },
 )
@@ -431,8 +431,10 @@ const EmployeeSchema = new Schema(
 		workingDays: { type: [String], default: [] },
 		workStart: { type: String },
 		workEnd: { type: String },
+		openingAmount: { type: Number, default: 0 },
+		openingDate: { type: String, required: true },
+		countEarlyAsOvertime: { type: Boolean, default: false },
 		salaries: { type: [SalarySchema], default: [] },
-		payouts: { type: [PayoutSchema], default: [] },
 	},
 	{ timestamps: true },
 )

@@ -89,6 +89,11 @@ is for party valuation, not the ledger.
 | Receipt | To account | + |
 | Payment | From account | − |
 | Expense | From account | − |
+| Employee cost (salary payout) | From account | − |
+
+Employee cost leaves the chosen account like an expense, in the currency handed over (same
+short-balance check in Quick Entry). Other cost on a project posts no cash. See
+[employees.md](employees.md).
 
 ## Migration
 

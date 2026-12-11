@@ -172,10 +172,7 @@ const loadOutstandingSales = async (tenantId: string, period?: Period) => {
 		tenantId,
 		countedMatch({
 			...(period ? { issuedAt: { $gte: period.start, $lte: period.end } } : {}),
-			$or: [
-				{ 'currencyAmounts.remainingAmount': { $gt: 0 } },
-				{ remainingAmount: { $gt: 0 } },
-			],
+			'currencyAmounts.remainingAmount': { $gt: 0 },
 		}),
 		{
 			select: {
@@ -183,7 +180,6 @@ const loadOutstandingSales = async (tenantId: string, period?: Period) => {
 				customerId: 1,
 				customerName: 1,
 				currencyAmounts: 1,
-				remainingAmount: 1,
 			},
 			limit: MAX_INVOICES + 1,
 		},

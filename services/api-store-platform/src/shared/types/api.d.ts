@@ -83,6 +83,7 @@ interface DailyAction {
 	currencyId: string
 	currencyName: string
 	exchangeRateToPrimary?: number
+	salaryRateToPrimary?: number
 	cashAccountType?: string
 	unitId?: string
 	unitName?: string
@@ -113,6 +114,8 @@ interface DailyActionRequestBody {
 	currencyName: string
 	/** Rate the device stamped when it queued the entry offline; used on sync replay only. */
 	exchangeRateToPrimary?: number
+	/** EMPLOYEE_COST: salary-currency rate stamped before; used on sync replay only. */
+	salaryRateToPrimary?: number
 	/** Cash account for receipt/payment/expense. Defaults to daily_cash. */
 	cashAccountType?: string
 	unitId?: string

@@ -67,7 +67,7 @@ task · blank = not run. Problems found go to [Issues found](#issues-found) (S-n
 | 5.4   | Product import (new tenant, no products): upload, map, master data, preview, commit | Products, stock and master data created; retry after failure creates no duplicates | ✓   |                                             |
 | 5.5 ★ | Customers, suppliers with opening balance                                           | Balance shown in party activity                                                    | ✓   |                                             |
 | 5.6   | Partners, projects                                                                  | Create, edit; used ones cannot be deleted                                          | ✓   |                                             |
-| 5.7   | Employee: create, salary, payout ×2 quickly, reactivate a terminated one            | Both payouts kept; end date cleared                                                | ✓   |                                             |
+| 5.7   | Employee: create with salary, payout from the Salary tab ×2 quickly (one in another currency), reactivate a terminated one | Two payouts, each leaves its cash account once; balance and circle drop by the payout in salary currency; end date cleared |     |                                             |
 
 ## 6. Money and stock (core)
 
