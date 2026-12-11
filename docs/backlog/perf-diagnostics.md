@@ -190,7 +190,7 @@ Out of scope for this track: PERM-1 and the optimistic-UI work.
 | 2026-11-26 | `PERF_DIAGNOSTICS=true` | baseline starts |
 | _(deploy day)_ | Redis moved to the new Frankfurt database, TTL still 60 s (previous Render TTL: ___) | `cache=` per request drops; hit rate unchanged |
 | _(deploy + ~1 day)_ | `REDIS_CACHE_TTL_SECONDS` 60 → 600 | catalog / list hit rate up; watch evicted keys |
-| _(deploy day)_ | PERF-BOOT-1 (web + `sync/changes`) + PERF-BAL-1 steps 1–3 (API) | no 14-min `sync/bootstrap` rhythm; no `invoice_items` slow queries under customers / suppliers / party-balances |
+| _(before 12-05, seen in log)_ | PERF-BOOT-1 (web + `sync/changes`) + PERF-BAL-1 steps 1–3 (API) | no 14-min `sync/bootstrap` rhythm; no `invoice_items` slow queries under customers / suppliers / party-balances — **both confirmed** in the 12-05 → 12-07 log |
 | | | |
 
 ## History counts (run once on prod, read-only)
@@ -232,7 +232,7 @@ grep -h '\[PERF\] slow query' "${L[@]}" | sed -E 's/.*slow query ([0-9]+)ms.*sql
 
 # pool queue and event-loop blocking per minute (worst first)
 grep -h '\[PERF\] minute' "${L[@]}" | grep -o 'maxPoolWaiting=[0-9]*' | sort -t= -k2 -rn | uniq -c | head
-grep -h '\[PERF\] minute' "${L[@]}" | awk '{for(i=1;i<=NF;i++) if($i~/loopLagMax=/){v=$i; gsub(/[^0-9]/,"",v); if(v>500) print $1, $i}}' | head
+grep -h '\[PERF\] minute' "${L[@]}" | awk '{for(i=1;i<=NF;i++) if($i~/^loopLagMax=/){v=substr($i,12)+0; if(v>500) print $1, $2, $i}}'   # +0: compare as a number, not text
 
 # cache hit/miss per list (sum over the window)
 grep -h '\[PERF\] minute' "${L[@]}" | grep -o 'cache: .*' | tr ' ' '\n' | grep '=' | awk -F'[=hm/]' '{h[$1]+=$2; m[$1]+=$4} END{for(k in h) print k, h[k]"h", m[k]"m"}'
@@ -308,13 +308,63 @@ its p90 comes from bursts when suppliers, catalog and bootstrap run at the same 
 
 ### Fix tickets
 
-0. **[PERF-BOOT-1](perf-bootstrap-refresh.md)** — stop the 14-min full offline download (fixed in code, deploy first).
+0. **[PERF-BOOT-1](perf-bootstrap-refresh.md)** — stop the 14-min full offline download (deployed, rhythm gone;
+   login `sync/changes` pull not seen yet).
 1. bound selling / buying invoices — both ~1 s median now; keep as [INV-PAGE-1](later-tickets.md).
 2. **[PERF-BAL-1](perf-party-balances.md)** — party balances and currency delete check without the full history
-   (step 1 in code; steps 2–3 next).
+   (steps 1–3 deployed; customers / suppliers / currency-settings meet their targets, party-balances 2.0 s still open).
 3. Redis TTL 60 → 600 (Deploy log row, then compare `cache:` hits).
 4. catalog payload (641 kb, 99 calls in 13 h) — after PERF-BAL-1.
 5. pool size — not needed (see above).
+
+### Second window — after PERF-BOOT-1 and PERF-BAL-1 (2026-12-05 23:02 → 12-07 18:37 UTC, ~43 h)
+
+`renderlogs.md` export, 8,882 lines, 2,551 `[PERF] minute` lines. Requests per tenant: oneDollar 2,529, Ehssan 1,149,
+Action Zone 386, rivo testing 141, Super Admin Control 68.
+
+| oneDollar endpoint (200) | 11-29 median | now median / p90 | n |
+|---|---|---|---|
+| customers | 4.0 s | **0.24 s** / 0.95 s | 134 |
+| suppliers | 4.6 s | **0.23 s** / 1.0 s | 66 |
+| currency-settings | 2.8 s | **0.26 s** / 1.0 s | 87 |
+| dashboard/party-balances | 13.3 s | **2.0 s** / 2.6 s | 14 |
+| selling-invoices | 1.0 s | 0.76 s / 5.0 s | 208 |
+| buying-invoices | 1.3 s | 0.22 s / 0.96 s | 51 |
+| products/catalog | 0.9 s | 0.89 s / 1.5 s | 563 |
+| sync/bootstrap | 15 calls | **0 calls** | – |
+
+- **Healthy:** no 5xx, no aborted requests, no `23505`, `40P01` or timeouts; no `/projects 403`; no refresh-race
+  bursts (31 refresh 401s spread out, 17 logouts). The 401s are expired tokens; the 422s are one "Amount exceeds
+  available balance" and one "Publication date/time is required". The 20 403s:
+  - 8 super admin opening tenant pages, 2 a rivo testing owner on super-admin release notes — expected.
+  - **10 oneDollar admin (`1571a1ad`) `GET /partners` ("Role cannot see partners") — not expected:** a screen
+    asks for partners without checking `SEE.partners` first (same pattern as the old `/projects 403`). Find the
+    caller in the web app and skip the query when the role cannot see partners.
+- **Event loop — not fixed:** 32 minutes with `loopLagMax` > 500 ms, **21 of them > 2 s**, worst **3.8 s** at
+  12-07 07:31 (same minute: oneDollar `selling-invoices` 8.2 s for 9 kb with 3.5 s in the DB, heap 80 MB,
+  RSS 180 MB). A minute line at `hh:mm:36` covers the 60 s before it. Requests over 1 s inside the 21 > 2 s
+  minutes (minutes / calls): `selling-invoices` 20 / 51, `products` 13 / 13, `products/catalog` 12 / 19,
+  **`party-balances` 12 / 12 (12 of its 14 calls)**, `inventory` 11 / 11, `products/notifications` 10 / 12.
+  Example: 12-06 14:36:43
+  `GET /inventory` 2.6 s, 1,368 kb → 3.6 s stall in the 14:37 minute line. Keep the diagnostics until the
+  stall fix ticket is written from these minutes.
+- **Pool:** `maxPoolWaiting` 0 in 2,467 of 2,551 minutes, worst 14. 452 of 520 slow queries ran with `poolWaiting=0`.
+- **Memory:** RSS 118–186 MB, heap 39–80 MB; peaks in the stall minutes, back to ~125–155 MB after. No leak.
+- **Bug found and fixed (2026-12-11):** `GET /reports/watch` answered 409 (`filterQuery: unsupported field
+  "remainingAmount" on invoices`): `loadOutstandingSales` in `shared/reportAi/tools.ts` still filtered on the Mongo
+  top-level field. Test: `src/test/reportTools.pg.test.ts`.
+- **Still open:**
+  - party-balances 2.0 s: the SQL totals query itself is slow on prod (1.3–2.8 s, `poolWaiting=0`) — see
+    [PERF-BAL-1 → Open](perf-party-balances.md).
+  - Big payloads in the stall minutes: `products/catalog` 563 oneDollar calls — user 4f14e300 483 × 642 kb (up to
+    43 / h: two 5-min polls 8 s apart, two devices or tabs, plus navigation fetches), 1571a1ad 63 × 536 kb,
+    01d18f75 17 × 642 kb; and `GET /inventory` 191 × **1,368 kb**, never with a filter (`qs=`). Look at both in
+    fix ticket 4, inventory first.
+  - Cache `products:list` 221 hits / 511 misses (~30 %): TTL still looks like 60 s → fix ticket 3 not done yet.
+  - Bursts where trivial SQL is slow (`count(*)` on customers 5.7 s, `offline_sync_states` 2.8 s) with
+    `poolWaiting=0`, clustered at 12-06 10:10 and 12-07 11:20 / 12:20: check the Render Postgres metrics
+    (CPU / IO) for those minutes.
+  - `sync/changes` never called (see [PERF-BOOT-1](perf-bootstrap-refresh.md)).
 
 ## Removal checklist (after the analysis)
 
